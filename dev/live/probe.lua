@@ -23,6 +23,11 @@
 --                           "the ground" is a floor that is its column's
 --                           ground (ground_at). steps: the floors on the
 --                           shortest such way.
+--   live_cols(x0, y0, x1, y1)  "COL <x> <y> <64 chars>" for each column of
+--                           the box with something solid in it, z 0 first:
+--                           '#' solid, '.' air -- the live map as it is now
+--                           (bot/tools/vxlcols prints a .vxl file the same
+--                           way: diff the two to see what was built or dug)
 
 if (LIVE_PROBE ~= nil) then return; end
 
@@ -125,4 +130,15 @@ function live_climb(x, y, z, r)
 		end
 	end
 	log("CLIMB no %d (no way down to the ground within %d)", #queue, r);
+end
+
+function live_cols(x0, y0, x1, y1)
+	for y = y0, y1 do
+		for x = x0, x1 do
+			local c = {};
+			for z = 0, 63 do c[#c + 1] = solid(x, y, z) and "#" or "."; end
+			local line = table.concat(c);
+			if (line:find("#", 1, true)) then log("COL %d %d %s", x, y, line); end
+		end
+	end
 end

@@ -1630,10 +1630,20 @@ static void ev_set(bc_engine *e, int pid, const char *text)
 				z->team = (uint8_t)(team == 1 || team == 2 ? team : 0);
 				z->x0 = (int16_t)(x0 < x1 ? x0 : x1); z->x1 = (int16_t)(x0 < x1 ? x1 : x0);
 				z->y0 = (int16_t)(y0 < y1 ? y0 : y1); z->y1 = (int16_t)(y0 < y1 ? y1 : y0);
+				z->z0 = 0; z->z1 = 63;
+				{
+					const char *zs = strstr(one, " z ");
+					int z0, z1;
+
+					if (zs && sscanf(zs + 3, "%d %d", &z0, &z1) == 2) {
+						z->z0 = (int8_t)(z0 < z1 ? z0 : z1);
+						z->z1 = (int8_t)(z0 < z1 ? z1 : z0);
+					}
+				}
 				z->no_dig = (uint8_t)(nd || !nb);
 				z->no_build = (uint8_t)(nb || !nd);
 			} else {
-				bc_engine_log(e, 2, "zone: \"%.60s\" is not \"x0 y0 x1 y1 [nodig] [nobuild] [team N]\" (or no room, %d at most): ignored", one, BC_ZONES_MAX);
+				bc_engine_log(e, 2, "zone: \"%.60s\" is not \"x0 y0 x1 y1 [z z0 z1] [nodig] [nobuild] [team N]\" (or no room, %d at most): ignored", one, BC_ZONES_MAX);
 			}
 			r = end ? end + 1 : NULL;
 			while (r && *r == ' ') r++;

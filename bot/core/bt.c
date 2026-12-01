@@ -1446,7 +1446,20 @@ static void note_worth(bt_state *s, int o, float score, float weight, double luc
 	memcpy(&s->s[o], &w, sizeof w);
 }
 
-static int pick_choose(const bt_forest *f, int i, bt_state *s, const bt_ctx *c)
+/* the options a pick tried and found it could not do, this tick (an
+ * option's index); they are no choice until the next */
+enum { TRIED_MAX = 64 };
+typedef struct { int o[TRIED_MAX], n; } tried;
+
+static int was_tried(const tried *t, int o)
+{
+	int k;
+	for (k = 0; t && k < t->n; k++)
+		if (t->o[k] == o) return 1;
+	return 0;
+}
+
+static int pick_choose(const bt_forest *f, int i, bt_state *s, const bt_ctx *c, const tried *t)
 {
 	const bnode *n = &f->nodes[i];
 	int o, best = -1;
@@ -1455,6 +1468,7 @@ static int pick_choose(const bt_forest *f, int i, bt_state *s, const bt_ctx *c)
 		const bnode *on = &f->nodes[o];
 		float sc = score_of(on, c);
 		double w, luck, held = 1.0;
+		if (was_tried(t, o)) continue;
 		if (!(sc > 0)) {
 			if (s->trace) note_worth(s, o, sc, weight_of(c, on->trait), 0.0, 1.0);
 			continue;
@@ -1485,14 +1499,14 @@ static double identity_draw(uint64_t identity, int32_t key)
  * no option has a score above 0. A `*u` below 0 is not drawn yet: it is
  * drawn from the bot's dice if there is something to draw from, and
  * written back. */
-static int roll_choose(const bt_forest *f, int i, bt_state *s, const bt_ctx *c, double *u)
+static int roll_choose(const bt_forest *f, int i, bt_state *s, const bt_ctx *c, double *u, const tried *t)
 {
 	const bnode *n = &f->nodes[i];
 	double sum = 0, acc = 0;
 	int o, last = -1;
 	for (o = i + 1; o < n->end; o = f->nodes[o].end) {
 		const bnode *on = &f->nodes[o];
-		float sc = score_of(on, c);
+		float sc = was_tried(t, o) ? 0.0f : score_of(on, c);
 		if (s->trace) note_worth(s, o, sc, weight_of(c, on->trait), *u < 0 ? 0.0 : *u, 1.0);
 		if (sc > 0) { sum += (double)sc * weight_of(c, on->trait) * on->factor; last = o; }
 	}
@@ -1510,7 +1524,7 @@ static int roll_choose(const bt_forest *f, int i, bt_state *s, const bt_ctx *c, 
 	/* (the scores are asked a second time: once a choice, and they are facts) */
 	for (o = i + 1; o < n->end; o = f->nodes[o].end) {
 		const bnode *on = &f->nodes[o];
-		float sc = score_of(on, c);
+		float sc = was_tried(t, o) ? 0.0f : score_of(on, c);
 		if (!(sc > 0)) continue;
 		acc += (double)sc * weight_of(c, on->trait) * on->factor;
 		if (*u * sum < acc) return o;
@@ -1547,7 +1561,7 @@ static bt_status tick(const bt_forest *f, int i, bt_state *s, const bt_ctx *c)
 				if (n->roll == BT_ROLL_ONCE && c->identity) sl->t = identity_draw(c->identity, n->trait);
 				else if (sl->t >= 0) sl->t = -1.0 - (double)draw(c);   /* drawn once; kept as -(1 + u) */
 				u = sl->t < 0 ? -sl->t - 1.0 : sl->t;
-				best = roll_choose(f, i, s, c, &u);
+				best = roll_choose(f, i, s, c, &u, NULL);
 				if (best < 0) return BT_FAILURE;                       /* nothing to draw yet: asked again */
 				sl->run = best + 1;
 			}
@@ -1555,26 +1569,41 @@ static bt_status tick(const bt_forest *f, int i, bt_state *s, const bt_ctx *c)
 			sl->cur = r == BT_RUNNING ? sl->run : 0;
 			return r;
 		}
-		if (sl->cur == 0 || s->now - sl->t >= n->every) {
-			int best;
-			if (n->roll == BT_ROLL_EACH) {
-				double u = -1.0;
-				best = roll_choose(f, i, s, c, &u);     /* a draw at every choice, from the bot's dice */
-			} else best = pick_choose(f, i, s, c);
-			/* (the option's child is stopped, not the option: its slot
-			 * holds nothing but what pick_choose noted there) */
-			if (best < 0) {
-				if (sl->cur) stop_range(f, sl->cur, s, c, 0);
+		{
+			/* A CHOICE IS OF WHAT CAN BE DONE: an option chosen this tick
+			 * whose child answers FAILURE at once is no choice -- the next
+			 * best is tried, the same tick, until one runs or ends well or
+			 * none is left (an option that ran and then failed ends the
+			 * choice, as any end does: the next tick chooses afresh) */
+			tried t;
+			int choosing = sl->cur == 0 || s->now - sl->t >= n->every;
+			t.n = 0;
+			for (;;) {
+				if (choosing) {
+					int best;
+					if (n->roll == BT_ROLL_EACH) {
+						double u = -1.0;
+						best = roll_choose(f, i, s, c, &u, &t);     /* a draw at every choice, from the bot's dice */
+					} else best = pick_choose(f, i, s, c, &t);
+					/* (the option's child is stopped, not the option: its slot
+					 * holds nothing but what pick_choose noted there) */
+					if (best < 0) {
+						if (sl->cur) stop_range(f, sl->cur, s, c, 0);
+						sl->cur = 0;
+						return BT_FAILURE;
+					}
+					if (sl->cur != best + 1) {
+						if (sl->cur) stop_range(f, sl->cur, s, c, 0);
+						sl->cur = best + 1;
+					}
+					sl->t = s->now;
+				}
+				r = tick(f, sl->cur, s, c);        /* the option's one child is at (option index + 1) */
+				if (r != BT_FAILURE || !choosing || t.n >= TRIED_MAX) break;
+				t.o[t.n++] = sl->cur - 1;
 				sl->cur = 0;
-				return BT_FAILURE;
 			}
-			if (sl->cur != best + 1) {
-				if (sl->cur) stop_range(f, sl->cur, s, c, 0);
-				sl->cur = best + 1;
-			}
-			sl->t = s->now;
 		}
-		r = tick(f, sl->cur, s, c);        /* the option's one child is at (option index + 1) */
 		if (r != BT_RUNNING) sl->cur = 0;
 		return r;
 	}

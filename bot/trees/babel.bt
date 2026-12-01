@@ -59,12 +59,12 @@ select
 			tree babel_stranded
 		option none under_fire x10            # being shot at
 			tree babel_under_fire
-		option none enemy_visible 3 x5        # somebody in sight, or just gone behind something: the fight it is in
-			tree babel_contact
-		option none leader_ordered x3.5       # its leader (a person's build ping, a bot leader's order) wants a stair to a spot: a part of it each; none free for this one: by him
+		option none leader_ordered x6         # its leader (a person's build ping, a bot leader's order) wants a stair to a spot: a part of it each; none free for this one: by him. Over the fight in sight: in babel somebody is nearly always in sight, and an enemy in sight is shot at whatever it does (the building waits while he is)
 			select
 				do build_part leader
 				do follow leader
+		option none enemy_visible 3 x5        # somebody in sight, or just gone behind something: the fight it is in
+			tree babel_contact
 		option none fact stairs_wanted x2     # its team's stair was cut lately: a leader orders one more, up to the platform's edge over its spawn
 			seq
 				if is_leader

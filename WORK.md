@@ -68,6 +68,10 @@ DONE (commit), BLOCKED (on what).
 | 33 | "Do bots aim properly on crouched people?": no -- the spot went lower on a crouched man (in the ground at his feet); now on the body he has (1.35 under the eye crouched, what is over the sea wading) | DONE (653315b: aim.c, tests/stance_test.c); ctf_test's six a side now 16 matches, at least 7 capture (measured on Mac and Alpine) |
 | 34 | "Bots turn at team-mates' noise": every hearing path filtered mates but one -- a collapse a mate's dig caused was heard as from nobody | REVIEW (engine.c map_changed takes the edit's maker; tests/hearing_test.c) |
 | 35 | lib_bot's hit judge (bot bullets; LSd judges none itself) had a body 1.35 over the eye to 2.25 under whatever the stance: the head band over the real head, a crouched man's legs in the ground. Now the server's body (0.45 over, 2.25 / 1.35 under) cut at the client's hit-box heights; brain_sim.h's bs_ray_hits the same. FIXME: it mirrors LSd's geometry -- tests/hit_judge_test.lua pins demoncore's boxclipmove, check_collision, change_crouch, try_uncrouch by fnv1a32 and fails on an LSd bump that changes them (dev/bump-lsd.sh runs it): then make both judges match again | REVIEW (lib_bot.lua judge; brain_sim.h; tests/hit_judge_test.lua) |
+| 36 | Ordered stairs FROM THE ASKER TO THE TARGET, connected face to face (babel's platform: reached, its no-build ring); a `pick` whose chosen option fails at once tries the next; leader_ordered over enemy_visible in babel | REVIEW (geometry done, sim green; live: ordered right every time, built whole in 1-2 of 3 in 150 s -- the rest is item 38's building) |
+| 37 | "bots' construction does not work on ctf or tdm" | TODO (step 2; first lead: engine_bots_edit empty = "none" = may_build 0 for every build word) |
+| 38 | Babel construction erratic: single lines that never connect; blueprints built whole and connected, not stopped at reachability nor replaced by route-builds | TODO (step 3) |
+| 39 | "On my way" (fr/es/zh/ru) from a free bot when a person or leader orders; one says when all are busy | TODO (step 4) |
 
 ## Log
 
@@ -1220,3 +1224,40 @@ DONE (commit), BLOCKED (on what).
   editor, for "before" shots), e2e.py (one real run on Docker that checks
   nothing is left), duel.bt (the owner's example); the README's "Looking
   at it without a screen".
+- 2026-12-01 (brain agent, items 36-39, step 1 of 4: item 36 and the
+  inherited fixes; took over a stopped agent's uncommitted work and
+  reviewed it). ORDERED STAIRS FROM THE ASKER TO THE TARGET
+  (skill_build.c, A STAIR TO HERE): the spot is the solid voxel the
+  ping touches (a ping lies on a face: the underside of a platform read
+  as the ground under it was "off the map"); the top step is before THE
+  FACE PINGED (live: a top put on the side toward him, on a ledge, made
+  a one-voxel "stair"), joined to it face to face; the spot inside a mass
+  (an underside, a hill's top): joined to the edge of the floor over it,
+  at its level; only a zone round that level (babel_plus now says the
+  platform's ring, `zone ... z z0 z1 nobuild`: zones are boxes) makes it
+  a stair to REACH the floor, a step under it. The way down is a SEARCH
+  (stair_from): a step a column and a voxel, room to stand and walk,
+  where his team may build, never in his way, may turn and come round
+  over itself -- its foot on the floor HE stands on, the nearest him, a
+  turn worth 8 columns (live: from a walkway under babel's platform the
+  straight line ran off it to the ground, 85 voxels). A `pick` tries
+  the next best when its choice fails at once (bt.c, inherited, kept);
+  babel.bt: leader_ordered x6 over enemy_visible. Tried and backed out:
+  the trees' net (`select` / `limit 1` / `do seek`: the tick the limit
+  ends the root answers FAILURE, "idle" in a sample) moved into the top
+  pick as its last option -- right, but every pick draws luck once more,
+  and seed-tuned scenarios (ctf_test carrier, engine_test missile) drew
+  other roles: for step 3, with those tests made independent of the
+  draw. Tests: order_test (7 scenarios, each live bug failing first),
+  pick_test (4). TOOLING (kept): bot/tools/vxlcols (a .vxl's
+  grounds / columns), the probe's live_cols, live-babel.sh on babel_arena
+  (cases a real client's raycast accepts; the map check by rotation; the
+  longest idle runs; the live map round a stair that does not climb),
+  dev/alpine-bot.sh; documented in bot-live-debug 4b. LIVE (babel_arena,
+  20 a team, L10, 10 min, the three cases): master 5e79be0 idle 0.255,
+  blocks 148/190 a minute, stairs 0 of 3 ("off the map", none ordered);
+  the tree, two runs: idle 0.297 / 0.189, blocks 155-240 / 171-180,
+  stairs 2 of 3 / 1 of 3 built whole, climbed and joined (all three
+  ordered on the right geometry every run), 0 errors. OPEN for step 3: builders "no way to where it is put from" for
+  parts on a raised walkway (orders built whole in 1-3 of 3 per run);
+  LSd's raycast refuses a ping at exactly x.50 y.50 ("open air").

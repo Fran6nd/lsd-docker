@@ -234,6 +234,14 @@ pick every=2 sticky=0.25 noise=0.1
   this bot, now, and ticks the child of the best one.
 - It answers what that child answers. When the child ends (SUCCESS or
   FAILURE) the choice is over: the next tick chooses afresh.
+- **A choice is of what can be done.** An option chosen this tick whose
+  child answers FAILURE at once (a fight with nobody to reach, a part
+  with none free) is no choice: the next best is tried the same tick,
+  and so on; only when none can be done does `pick` answer FAILURE. (A
+  child that ran and then failed ends the choice, as above.) Before
+  this, the best option failing every tick kept the bot doing nothing
+  at all -- live in babel, a fifth of the bots' time. With `roll=each`
+  the draw is made again among the rest.
 - While the child is RUNNING, `pick` goes on ticking it without asking,
   until `every` seconds have passed since the choice; then it chooses
   again. If another option now wins, the one left is
@@ -1465,7 +1473,7 @@ comment, SETTINGS, has the detail):
 | `archetype_table` | the text of an `archetypes.txt` | the kinds of player, read over the files' ([section 11](#11-characters-traits-archetypes-weights)) |
 | `edit` * | `none`, `dig`, `build`, `all` | what a route may do to the map |
 | `spend` | a number | blocks a route may use (50) |
-| `zone` | `x0 y0 x1 y1 [nodig] [nobuild] [team N]`, more after `;`, or `clear` | the rectangles where routes and edit words do not edit (both, when neither is said), for everybody or for team N's bots; each set is the whole list |
+| `zone` | `x0 y0 x1 y1 [z z0 z1] [nodig] [nobuild] [team N]`, more after `;`, or `clear` | the boxes where routes and edit words do not edit (both, when neither is said): a rectangle of columns, from z0 to z1 (the whole column unless said), for everybody or for team N's bots; each set is the whole list |
 | `protect` | `x y z` | a voxel the server will refuse to change |
 | `water` | `lethal`, `safe`; `water.damage` a number | what wading costs |
 | `fire` | `hold`, or nothing | the server forbids all fire: no bot pulls a trigger or strikes a blow, whatever its tree does (a tree decides what a bot goes to do; this is the server's rule, as the water is). A server at peace sets it beside `fact.peace`, which the shipped trees read to stop fights and grenades |

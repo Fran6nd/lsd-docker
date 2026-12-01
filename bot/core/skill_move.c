@@ -216,7 +216,7 @@ static int dig_out(bc_bot *b)
 	const bl_player *me = bc_me(b);
 	bc_body body;
 	bc_nav_node floor;
-	int x, y, z, k, dig = e->may_dig, team = me->team;
+	int x, y, z, dig = e->may_dig, team = me->team;
 	float eye[3];
 
 	if (b->edit >= 0)
@@ -239,13 +239,8 @@ static int dig_out(bc_bot *b)
 		if (z < 1 || bc_nav_protect_has(&e->protect, x, y, z))
 			return 0;
 
-		for (k = 0; k < e->nzones; k++) {
-			const bc_nav_zone *zn = &e->zones[k];
-
-			if (x >= zn->x0 && x <= zn->x1 && y >= zn->y0 && y <= zn->y1 && zn->no_dig &&
-			    (zn->team == 0 || zn->team == team))
-				return 0;
-		}
+		if (bc_nav_zoned(e->zones, e->nzones, team, x, y, z, 1))
+			return 0;
 		eye[0] = me->pos.x; eye[1] = me->pos.y; eye[2] = me->pos.z;
 		if (!bc_nav_sees_edit_from(e->map, floor, eye, x, y, z, 0))
 			return 0;

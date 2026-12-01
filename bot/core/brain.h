@@ -688,10 +688,12 @@ bc_blueprint *bc_blueprint_for(bc_bot *b, const char *name);
  * world's, its leaders' orders --, which its routes leave alone (nav.h,
  * policy.parts); taken again when the blueprints change */
 const bc_nav_protect *bc_parts_for(bc_engine *e, int team);
-/* A LEADER's order of a structure (a prefab) at a point, its front
- * toward him (look: the way from him to it): the blueprint "order<pid>" his
- * squad builds. 1 posted (skill_build.c). */
-int bc_order_build(bc_engine *e, int leader, const char *structure, bl_vec3 at, bl_vec3 look);
+/* A LEADER's order: the blueprint "order<pid>" his squad builds. A
+ * structure (a prefab) set on the solid voxel (x, y, z), its front toward
+ * him (look: the way from him to it); "stairs", a stair from where he
+ * stands up onto the floor over that voxel (skill_build.c, A STAIR TO
+ * HERE). 1 posted. */
+int bc_order_build(bc_engine *e, int leader, const char *structure, int x, int y, int z, bl_vec3 look);
 /* a ping "Build <structure> [here]" naming a structure botd loaded: a
  * leader's order there; 1 if it was such a ping (a non-leader's is
  * ignored, and still 1: it is no place to go) */

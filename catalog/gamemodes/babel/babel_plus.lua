@@ -543,8 +543,14 @@ local function tell_bots()
 		-- broken in its own tower area, nothing built in the other's (a
 		-- carrier home through its own area dug there, was refused, and
 		-- dug again for an hour). One setting, the whole list.
+		-- The platform's columns, and its own layer one round it, where
+		-- nobody builds (platform_forbids_building): a stair ordered to the
+		-- platform cannot be joined to it, only reach it from a step under
+		-- that layer, as babel's own stairs do.
 		local zones = {string.format("%d %d %d %d", 256 - babel_width / 2, 256 - babel_height / 2,
-			255 + babel_width / 2, 255 + babel_height / 2)};
+			255 + babel_width / 2, 255 + babel_height / 2),
+			string.format("%d %d %d %d z %d %d nobuild", 255 - babel_width / 2, 255 - babel_height / 2,
+			256 + babel_width / 2, 256 + babel_height / 2, babel_z, babel_z)};
 		for team = 1, 2 do
 			for _, z in ipairs((babel_protect_zones or {})[team] or {}) do
 				zones[#zones + 1] = string.format("%d %d %d %d nodig team %d", z[1].x, z[1].y, z[2].x, z[2].y, team);

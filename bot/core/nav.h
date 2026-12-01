@@ -252,16 +252,23 @@ int bc_nav_moves_measure(bc_nav_moves *t, bc_map *scratch);
 
 typedef struct bc_nav_node { int16_t x, y, z; } bc_nav_node;
 
-/* A rectangle of columns (corners included) where edits are refused: a
- * gamemode's rule known in advance -- babel's towers, a spawn. */
+/* A box of voxels (corners included) where edits are refused: a
+ * gamemode's rule known in advance -- babel's towers, a spawn, the layer
+ * round its platform. A rectangle of columns, from z0 to z1 (the whole
+ * column by default). */
 typedef struct bc_nav_zone {
 	int16_t x0, y0, x1, y1;
+	int8_t z0, z1;
 	uint8_t no_dig, no_build;
 	uint8_t team;               /* 0: everybody's; 1 or 2: that team's only
 	                               (a mode's rule for one side: babel's own
 	                               tower area, never dug by its team) */
 	uint8_t pad_;
 } bc_nav_zone;
+
+/* is an edit of (x, y, z) -- a dig, else a build -- refused to `team`
+ * by one of the n zones? The one rule every edit asks (nav_plan.c) */
+int bc_nav_zoned(const bc_nav_zone *zones, int n, int team, int x, int y, int z, int dig);
 
 /* Voxels the server refused to let somebody edit, learned one at a time.
  * A bit per column first, so the common answer ("no") is one load. */

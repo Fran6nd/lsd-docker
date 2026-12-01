@@ -252,9 +252,11 @@ do
 	run(15);
 	eq(last("edit", nil), "all", "edit=all, for a tower is built");
 	eq(sets_of("edit"), 1, "said once");
-	eq(last("zone", nil), "206 240 305 271; 128 240 225 271 nodig team 1; 128 240 225 271 nobuild team 2; "
+	eq(last("zone", nil), "206 240 305 271; 205 239 306 272 z 1 1 nobuild; "
+		.. "128 240 225 271 nodig team 1; 128 240 225 271 nobuild team 2; "
 		.. "287 240 383 271 nodig team 2; 287 240 383 271 nobuild team 1",
-		"one zone list: the platform for everybody; each tower area undug by its team and unbuilt by the other");
+		"one zone list: the platform for everybody, and its layer one round it unbuilt; "
+		.. "each tower area undug by its team and unbuilt by the other");
 	eq(sets_of("zone"), 1, "said once");
 	-- team 1's stair: step k at (205 - k, 240, 2 + k), down to the ground at 50
 	-- each team's, once for the team: the world's "<name>@<team>"

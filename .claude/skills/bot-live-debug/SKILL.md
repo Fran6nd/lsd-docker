@@ -96,6 +96,26 @@ no Lua error or engine trouble in the log. Everything it saw stays in
 `OUT` (samples.txt, server.log, person-<case>.log, climb.txt). Run it
 before and after a change to bots, and give both numbers.
 
+Its default CASES are for the map `babel_arena` (in the demo's map
+folder; copy it out with a read-only mount of the volume, never through
+the demo's container). The map check is that the rotation holds one map:
+the server writes its own copy, never byte for byte the file. For a
+before/after, build master into an image of its own (`git archive
+<commit> | tar -x -C <dir>`, copy `lsd/` in, `docker build -t
+lsd-docker:<yours>`) and pass `IMAGE=`.
+
+Looking at a map: `bot/tools/vxlcols <map.vxl> tops x0 y0 x1 y1 [step]`
+(the first solid z of each column, a grid: where to stand, what to
+ping) and `... cols x0 y0 x1 y1` (each column as 64 characters, z 0
+first). On the running server the probe's `live_cols(x0, y0, x1, y1)`
+prints the live map the same way (`COL x y ...`): what was built or dug
+since, e.g. why a stair said "built whole" does not climb.
+
+Before a live run, the engine as the image builds it: `dev/alpine-bot.sh`
+(Alpine's gcc, `make all tools test` in a throwaway container; targets as
+arguments) -- the Mac's clang lets warnings through that stop the image's
+build.
+
 The person alone, on any running server (its options in
 `dev/person/person.c`'s header):
 

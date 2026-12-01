@@ -312,15 +312,15 @@ int nav_move_fits(const bc_nav_moves *t, const bc_map *m, int mvi, bc_nav_node f
 /* ---------------------------------------------------------------- */
 /* Edit moves                                                        */
 
-static int zoned(const bc_nav_policy *pol, int x, int y, int dig)
+int bc_nav_zoned(const bc_nav_zone *zones, int n, int team, int x, int y, int z, int dig)
 {
 	int i;
 
-	for (i = 0; i < pol->nzones; i++) {
-		const bc_nav_zone *z = &pol->zones[i];
+	for (i = 0; i < n; i++) {
+		const bc_nav_zone *zn = &zones[i];
 
-		if (x >= z->x0 && x <= z->x1 && y >= z->y0 && y <= z->y1 &&
-		    (z->team == 0 || z->team == pol->team) && (dig ? z->no_dig : z->no_build))
+		if (x >= zn->x0 && x <= zn->x1 && y >= zn->y0 && y <= zn->y1 && z >= zn->z0 && z <= zn->z1 &&
+		    (zn->team == 0 || zn->team == team) && (dig ? zn->no_dig : zn->no_build))
 			return 1;
 	}
 	return 0;
@@ -332,7 +332,7 @@ static int may_edit(const bc_nav_policy *pol, int x, int y, int z, int dig)
 		return 0;
 	if (!pol)
 		return 1;
-	if (zoned(pol, x, y, dig))
+	if (bc_nav_zoned(pol->zones, pol->nzones, pol->team, x, y, z, dig))
 		return 0;
 	if (pol->parts && bc_nav_protect_has(pol->parts, x, y, z) &&
 	    !(x == pol->parts_but.x && y == pol->parts_but.y && z == pol->parts_but.z))
