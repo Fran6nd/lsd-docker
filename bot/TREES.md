@@ -469,9 +469,14 @@ limit 12
 	do investigate
 ```
 
-`limit 1` over a last resort (`limit 1` / `do seek`, as the shipped
-trees end) makes a branch that never holds on for more than a second, so
-the node above it is asked again.
+`limit 1` over a last resort (`limit 1` / `do seek` under a `select`)
+makes a branch that never holds on for more than a second, so the node
+above it is asked again -- but the tick it ends, the `select` answers
+FAILURE and the bot does nothing. The shipped trees put their net in
+their top `pick` instead, as its last option (`option none always x0.01`
+/ `do seek`): a pick tries the next best when one fails, so the net is
+taken the tick nothing above it can be done, and given up at the next
+choice where something can.
 
 ### tree
 
@@ -1471,7 +1476,7 @@ comment, SETTINGS, has the detail):
 | `traits` * | `aggression:2,caution:0.5` | each named trait's weight multiplied, on top of the bot's own roll; for all and for one the two multiply |
 | `archetypes` | `camper:2,pusher:3` | the mix characters are drawn from |
 | `archetype_table` | the text of an `archetypes.txt` | the kinds of player, read over the files' ([section 11](#11-characters-traits-archetypes-weights)) |
-| `edit` * | `none`, `dig`, `build`, `all` | what a route may do to the map |
+| `edit` * | `none`, `dig`, `build`, `all` | what a ROUTE may do to the map on its way somewhere; not the words that build or dig (a structure's part, a cover, a perch, a cut): those are the tree's, as a player's edits, and go by the server's rules alone -- but `build_at`, a route that builds its way |
 | `spend` | a number | blocks a route may use (50) |
 | `zone` | `x0 y0 x1 y1 [z z0 z1] [nodig] [nobuild] [team N]`, more after `;`, or `clear` | the boxes where routes and edit words do not edit (both, when neither is said): a rectangle of columns, from z0 to z1 (the whole column unless said), for everybody or for team N's bots; each set is the whole list |
 | `protect` | `x y z` | a voxel the server will refuse to change |

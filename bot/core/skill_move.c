@@ -134,6 +134,15 @@ int bc_move_to_raw(bc_bot *b, bl_vec3 pos, float radius)
 	return move_to(b, pos, radius, 1);
 }
 
+/* ...and that floor laid by this move itself, if it is not there, whatever
+ * the routes may do (`edit`): the floor is the word's, as a block it puts
+ * (build_part's next part, build_perch's next step); nothing else is
+ * built on the way, whatever `edit` allows */
+int bc_move_onto(bc_bot *b, bl_vec3 pos)
+{
+	return move_to(b, pos, 0.0f, 2);
+}
+
 /* CROWDS (NAV-STATUS (todo 4): nav is per bot and knows nothing of other
  * bodies). Two bodies are in each other when their boxes overlap: less
  * than a body's width (0.9) apart across, on one floor. */
@@ -256,7 +265,7 @@ static int dig_out(bc_bot *b)
 			ac.action = BL_B_DESTROY;
 			if (e->host.action)
 				e->host.action(e->host.ctx, BL_AC_BLOCK, b->pid, &ac, sizeof ac);
-			e->stats.edits++;
+			bc_edit_sent(b, x, y, z, x, y, z, 0, 1);
 			mv->edit_at = e->now + 0.4;
 		}
 		return 1;
@@ -435,6 +444,14 @@ static int fill_policy(bc_bot *b, bc_nav_policy *p, bc_nav_danger *danger)
 	}
 	if (e->now < b->mv.noedit_until)
 		dig = build = 0;
+	if (b->mv.exact == 2) {
+		/* a word stands on a floor it lays (bc_move_onto): that floor,
+		 * and nothing else built on the way -- a structure is climbed
+		 * as it goes up, not pillared beside (what the routes may
+		 * otherwise build, `edit`, is for going somewhere) */
+		build = 1;
+		p->build_goal_only = 1;
+	}
 	p->may_dig = (uint8_t)dig;
 	p->may_build = (uint8_t)build;
 	/* water that hurts: nav prices it by the second, lets a body already
@@ -448,7 +465,7 @@ static int fill_policy(bc_bot *b, bc_nav_policy *p, bc_nav_danger *danger)
 	p->dig_secs = 0.70f - 0.40f * lv->dig;
 	p->build_secs = 0.85f - 0.30f * lv->dig;
 	p->h_weight = e->plan_greed;
-	p->goal_exact_z = b->mv.exact;
+	p->goal_exact_z = b->mv.exact != 0;
 	/* shut in (bc_move_to): only a local search, bounded by what is round
 	 * the body */
 	if (e->now < b->mv.shut_until)
@@ -520,7 +537,7 @@ static void plan_done(bc_bot *b, int st)
 
 		mv->join = 0;
 		mv->pol.scope = 0;
-		mv->pol.goal_exact_z = mv->exact;
+		mv->pol.goal_exact_z = mv->exact != 0;
 		bc_engine_search_release(e, b);
 		if (st != BC_NAV_DONE || !r) {
 			/* no way onto it (or it has gone): this goal is searched alone */
@@ -797,7 +814,7 @@ void bc_movers_plan(bc_engine *e)
 		}
 		if (!bc_nav_plan_begin(e->search[s], e->moves, e->map, &mv->pol, cur, goal, radius)) {
 			mv->pol.scope = 0;
-			mv->pol.goal_exact_z = mv->exact;
+			mv->pol.goal_exact_z = mv->exact != 0;
 			mv->state = BC_MV_FAILED;
 			mv->retry_at = e->now + 0.5;
 			continue;
@@ -881,7 +898,7 @@ static void send_block(bc_bot *b, int x, int y, int z, int action)
 	a.action = (uint8_t)action;
 	if (b->e->host.action)
 		b->e->host.action(b->e->host.ctx, BL_AC_BLOCK, b->pid, &a, sizeof a);
-	b->e->stats.edits++;
+	bc_edit_sent(b, x, y, z, x, y, z, action == BL_B_BUILD, 1);
 }
 
 /* A bridge's steps ahead that make one straight line from (x, y, z). */
@@ -921,7 +938,7 @@ static int try_line(bc_bot *b, const bc_nav_cmd *cmd)
 		a.x2 = last.x; a.y2 = last.y; a.z2 = last.z;
 		if (e->host.action)
 			e->host.action(e->host.ctx, BL_AC_LINE, b->pid, &a, sizeof a);
-		e->stats.edits++;
+		bc_edit_sent(b, first.x, first.y, first.z, last.x, last.y, last.z, 1, 1);
 	}
 	return 1;
 }

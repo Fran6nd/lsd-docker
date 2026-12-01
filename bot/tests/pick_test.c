@@ -162,6 +162,39 @@ static void test_roll(void)
 	rig_close(&r);
 }
 
+/* THE NET, AS THE SHIPPED TREES HAVE IT (live, babel, 2026-12-01: with a
+ * `select` over the pick and `limit 1` over the net, a bot nothing could
+ * be done for answered FAILURE -- did nothing -- the tick the limit ended,
+ * every second: `lsdctl bots list` "idle"). The net as the pick's last
+ * option: every option above failing, the net runs and the pick never
+ * answers FAILURE; something possible again, it is chosen at the next
+ * choice. */
+static void test_net(void)
+{
+	static const char *NET =
+		"pick every=1 sticky=0 noise=0\n"
+		"\toption none sc 0\n\t\tdo act 0\n"
+		"\toption none sc 1\n\t\tdo act 1\n"
+		"\toption none sc 2\n\t\tdo act 2\n"
+		"\toption none sc 3\n\t\tdo act 3\n";
+	Rig r;
+	Bot b;
+	int k, fails = 0;
+
+	printf("the net as a pick's last option: never a tick with nothing\n");
+	bot_init(&b);
+	b.sc[0] = 1.0f; b.sc[1] = 1.0f; b.sc[2] = 1.0f; b.sc[3] = 0.01f;     /* option 3: the net */
+	b.ret[0] = b.ret[1] = b.ret[2] = BT_FAILURE;
+	if (!rig_open(&r, NET, &b)) return;
+	for (k = 0; k < 100; k++) fails += rig_tick(&r, 0.1f) == BT_FAILURE;
+	CHECK(fails == 0);
+	CHECK(b.calls[3] == 100);
+	b.ret[1] = BT_RUNNING;                       /* something can be done again */
+	for (k = 0; k < 10; k++) rig_tick(&r, 0.1f);
+	CHECK(b.calls[1] > 0 && b.stops[3] >= 1);
+	rig_close(&r);
+}
+
 int main(void)
 {
 	int i;
@@ -174,6 +207,7 @@ int main(void)
 	test_none();
 	test_ran_then_failed();
 	test_roll();
+	test_net();
 	bt_vocab_free(vocab);
 	printf("%d checks, %d failed\n", checks, failed);
 	return failed != 0;

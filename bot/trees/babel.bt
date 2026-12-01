@@ -30,8 +30,8 @@
 # would drop the most, a block line from the ground up beside the middle
 # of what would fall.
 #   fact breach      1 when the other team's stair is worth breaking
-# and sends edit=all (a tower is built), and these only when engine bots
-# are playing. Who carries the intel the engine reads from the world:
+# and sends edit=dig (routes dig; the stair is built, as a structure),
+# and these only when engine bots are playing. Who carries the intel the engine reads from the world:
 # babel's one intel is the one both teams go for (`carrying_intel`,
 # `their_intel_carried` -- a mate has it --, `our_intel_taken` -- one of
 # theirs has it).
@@ -43,42 +43,41 @@
 # few on the platform wait for the intel's return there.
 
 tree babel:
-select
-	pick every=1 sticky=0.2 noise=0
-		option none fact peace x1000          # the players voted peace: nobody fights
-			tree babel_peace
-		option none grenade_near x100         # a grenade at its feet: run
-			do evade
-		option none harmful_water x60         # wading in water that hurts: out, first
-			do leave_water
-		option none has_order x30             # the server said so
-			do obey
-		option none carrying_intel x40        # it has the intel: home with it, wide of the enemies it knows
-			do carry_home
-		option none stranded x20              # no way from here: hold and watch, shoot from there
-			tree babel_stranded
-		option none under_fire x10            # being shot at
-			tree babel_under_fire
-		option none leader_ordered x6         # its leader (a person's build ping, a bot leader's order) wants a stair to a spot: a part of it each; none free for this one: by him. Over the fight in sight: in babel somebody is nearly always in sight, and an enemy in sight is shot at whatever it does (the building waits while he is)
-			select
-				do build_part leader
-				do follow leader
-		option none enemy_visible 3 x5        # somebody in sight, or just gone behind something: the fight it is in
-			tree babel_contact
-		option none fact stairs_wanted x2     # its team's stair was cut lately: a leader orders one more, up to the platform's edge over its spawn
-			seq
-				if is_leader
-				cooldown 120
-					do order_build stairs @platform_edge
-		option teamwork ping_called x3        # a team-mate called: there
-			tree babel_answer
-		option none just_spawned 3 x4         # just spawned: up at the platform's edge over its spawn first -- the other side's spawn-killers stand there (and an enemy in sight is shot at first)
-			do watch @platform_edge 3
-		option aggression our_intel_taken x1.5     # one of theirs carries it: cut him off
-			do intercept
-		option none always                    # the game
-			tree babel_role
-	limit 1
+pick every=1 sticky=0.2 noise=0
+	option none fact peace x1000              # the players voted peace: nobody fights
+		tree babel_peace
+	option none grenade_near x100             # a grenade at its feet: run
+		do evade
+	option none harmful_water x60             # wading in water that hurts: out, first
+		do leave_water
+	option none has_order x30                 # the server said so
+		do obey
+	option none carrying_intel x40            # it has the intel: home with it, wide of the enemies it knows
+		do carry_home
+	option none stranded x20                  # no way from here: hold and watch, shoot from there
+		tree babel_stranded
+	option none under_fire x10                # being shot at
+		tree babel_under_fire
+	option none leader_ordered x6             # its leader (a person's build ping, a bot leader's order) wants a stair to a spot: a part of it each; none free for this one: by him. Over the fight in sight: in babel somebody is nearly always in sight, and an enemy in sight is shot at whatever it does (the building waits while he is)
+		select
+			do build_part leader
+			do follow leader
+	option none enemy_visible 3 x5            # somebody in sight, or just gone behind something: the fight it is in
+		tree babel_contact
+	option none fact stairs_wanted x2         # its team's stair was cut lately: a leader orders one more, up to the platform's edge over its spawn
+		seq
+			if is_leader
+			cooldown 120
+				do order_build stairs @platform_edge
+	option teamwork ping_called x3            # a team-mate called: there
+		tree babel_answer
+	option none just_spawned 3 x4             # just spawned: up at the platform's edge over its spawn first -- the other side's spawn-killers stand there (and an enemy in sight is shot at first)
+		do watch @platform_edge 3
+	option aggression our_intel_taken x1.5    # one of theirs carries it: cut him off
+		do intercept
+	option none always                        # the game
+		tree babel_role
+	option none always x0.01                  # nothing else can be done: the net, chosen again with the rest at every choice
 		do seek                               # the net: the enemy's base
 
 # Peace (the server's `fact peace`): no bot starts a fight, throws a

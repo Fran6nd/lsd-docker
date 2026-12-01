@@ -22,6 +22,20 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y luajit
       - run: dev/test.sh
 
+  engine:
+    name: Bot engine (build and tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Not `submodules:` -- checkout fetches them shallow, and upstream's
+      # server speaks dumb HTTP, which cannot serve a shallow fetch.
+      - name: Submodules
+        run: git submodule update --init --recursive
+      # every scenario on the simulated server, and the performance gate
+      # (perf_test: the planner's cost an expansion and the engine's round
+      # time on a real babel map, against a calibration of the machine)
+      - run: make -C bot CFLAGS=-O2 all tools test
+
   shell:
     name: Shell lint
     runs-on: ubuntu-latest

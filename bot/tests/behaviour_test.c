@@ -770,19 +770,19 @@ static void test_shot_heading_away(void)
 /* SHOT AT IN THE OPEN, NO COVER IN VIEW (the owner: "they should
  * sometimes create cover"): on the tdm tree, a bot of the builder's
  * character walls up where it stands, toward the man, and is hidden from
- * him crouched behind it; one of other character does not; with building
- * not allowed, nobody does. Every block a face it saw. */
-static void wall_pass(uint32_t seed, const char *edit, int *built, int *hidden, int *refused)
+ * him crouched behind it -- whatever the routes may do (the setting
+ * edit: routes only, not the words); one of other character does not;
+ * where the server lets nobody build (a zone over it all), nobody does.
+ * Every block a face it saw. */
+static void wall_pass(uint32_t seed, const char *setting, int *built, int *hidden, int *refused)
 {
 	bs_sim *s = field(4, 160.5f, 330.5f);
 	bl_vec3 from;
 	int i;
-	char t[32];
 
 	bs_start(s);
 	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
-	snprintf(t, sizeof t, "edit=%s", edit);
-	bs_set(s, BL_NO_PLAYER, t);
+	bs_set(s, BL_NO_PLAYER, setting);
 	bs_set(s, BL_NO_PLAYER, "tree=tdm");
 	bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, seed, 230.5f, 256.5f, 1, 0);
 	bs_add(s, 1, 0, 2, 5, BL_GUN_RIFLE, 1, 270.5f, 256.5f, -1, 0);
@@ -814,31 +814,35 @@ static void wall_pass(uint32_t seed, const char *edit, int *built, int *hidden, 
 static void test_build_cover(void)
 {
 	uint32_t seed = 1;
-	int k, walls_b = 0, hid_b = 0, walls_n = 0, walls_off = 0, refused = 0, n = 6;
+	int k, walls_b = 0, hid_b = 0, walls_r = 0, walls_n = 0, walls_off = 0, refused = 0, n = 6;
 
 	printf("shot at in the open: a wall where it stands (tdm)\n");
 	for (k = 0; k < n; k++) {
 		int built, hidden, ref;
 
 		seed = seed_with(BC_T_BUILDER, 2.0f, 3.0f, seed + 1);
-		wall_pass(seed, "all", &built, &hidden, &ref);
+		wall_pass(seed, "edit=all", &built, &hidden, &ref);
 		walls_b += built >= 2;
 		hid_b += hidden > 60;
 		refused += ref;
-		wall_pass(seed, "none", &built, &hidden, &ref);
+		wall_pass(seed, "edit=none", &built, &hidden, &ref);
+		walls_r += built >= 2;
+		wall_pass(seed, "zone=0 0 511 511 nobuild", &built, &hidden, &ref);
 		walls_off += built > 0;
 	}
 	for (k = 0; k < n; k++) {
 		int built, hidden, ref;
 
 		seed = seed_with(BC_T_BUILDER, 0.2f, 0.6f, seed + 1);
-		wall_pass(seed, "all", &built, &hidden, &ref);
+		wall_pass(seed, "edit=all", &built, &hidden, &ref);
 		walls_n += built > 0;
 		refused += ref;
 	}
-	printf("  %d builders: %d walled up, %d hidden from him crouched behind it a second or more; edits off: %d built;\n"
-	       "  %d of other character: %d built; refused for sight: %d\n", n, walls_b, hid_b, walls_off, n, walls_n, refused);
+	printf("  %d builders: %d walled up, %d hidden from him crouched behind it a second or more; routes not editing: %d walled up;\n"
+	       "  building forbidden by the server: %d built; %d of other character: %d built; refused for sight: %d\n",
+	       n, walls_b, hid_b, walls_r, walls_off, n, walls_n, refused);
 	CHECK(walls_b * 3 >= n * 2 && hid_b * 3 >= n * 2);
+	CHECK(walls_r * 3 >= n * 2);
 	CHECK(walls_off == 0);
 	CHECK(walls_n * 3 <= n);
 	CHECK(refused == 0);

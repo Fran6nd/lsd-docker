@@ -54,8 +54,16 @@
  *
  * Output, one line per event, for a test to read:
  *   INFO  ...                 connection, handshake, join, arrival
- *   STATE id=N team=T alive=A pos=X,Y,Z ori=X,Y,Z   once a second, the
- *                             server's view of this player (WorldUpdate)
+ *   STATE id=N team=T alive=A pos=X,Y,Z ori=X,Y,Z ups=U   once a
+ *                             second, the server's view of this player
+ *                             (WorldUpdate) and how many World Updates
+ *                             came in that second: the update rate a
+ *                             player sees (its client's "UPS")
+ *   UPS   n=N secs=S mean=M min=L p10=P maxgap=G   at the end: the World
+ *                             Updates a second over the seconds it was in
+ *                             the game (alive or not), their mean, the
+ *                             lowest second, the tenth percentile, and the
+ *                             longest wait between two (seconds)
  *   CHAT  type=T from=N: text every chat line received
  *   PING  from=N at X,Y,Z: reason   a Teamplay ping relayed to it
  *   SAID  text                a --say line, as it goes out
@@ -225,6 +233,10 @@ static struct {
 	double said_at;
 
 	double last_pos_sent, last_state_print;
+	unsigned wu_second;          /* World Updates since the last STATE line */
+	unsigned wu_per[4096];       /* each whole second's count, for the UPS line */
+	int wu_n;
+	double wu_last, wu_gap;      /* the last World Update's time, the longest wait */
 	unsigned char unknown_seen[256];
 } g = {.me = -1, .team = -1};
 
@@ -698,6 +710,12 @@ static void on_teamplay(const uint8_t *d, size_t len)
 
 static void on_world_update(const uint8_t *d, size_t len)
 {
+	double t = now();
+
+	if (g.joined && g.wu_last > 0.0 && t - g.wu_last > g.wu_gap)
+		g.wu_gap = t - g.wu_last;
+	g.wu_last = t;
+	g.wu_second++;
 	size_t n = (len - 1) / 24;
 	if (g.me < 0 || (size_t)g.me >= n)
 		return;
@@ -847,11 +865,39 @@ static void on_packet(const uint8_t *d, size_t len)
 static void print_state(void)
 {
 	if (g.seen && g.alive)
-		printf("STATE id=%d team=%d alive=1 pos=%.2f,%.2f,%.2f ori=%.3f,%.3f,%.3f\n",
+		printf("STATE id=%d team=%d alive=1 pos=%.2f,%.2f,%.2f ori=%.3f,%.3f,%.3f ups=%u\n",
 			g.me, g.team, g.srv_pos.x, g.srv_pos.y, g.srv_pos.z,
-			g.srv_ori.x, g.srv_ori.y, g.srv_ori.z);
+			g.srv_ori.x, g.srv_ori.y, g.srv_ori.z, g.wu_second);
 	else
-		printf("STATE id=%d team=%d alive=%d\n", g.me, g.team, g.alive);
+		printf("STATE id=%d team=%d alive=%d ups=%u\n", g.me, g.team, g.alive, g.wu_second);
+	if (g.joined && g.wu_n < (int)(sizeof g.wu_per / sizeof g.wu_per[0]))
+		g.wu_per[g.wu_n++] = g.wu_second;
+	g.wu_second = 0;
+}
+
+static int cmp_u(const void *a, const void *b)
+{
+	unsigned x = *(const unsigned *)a, y = *(const unsigned *)b;
+
+	return (x > y) - (x < y);
+}
+
+/* the update rate it saw, over the whole seconds after the join (the
+ * first one, partly before, left out) */
+static void print_ups(void)
+{
+	unsigned v[4096];
+	int n = g.wu_n - 1, i;
+	double sum = 0.0;
+
+	if (n < 1) {
+		printf("UPS   n=0\n");
+		return;
+	}
+	memcpy(v, g.wu_per + 1, (size_t)n * sizeof v[0]);
+	for (i = 0; i < n; i++) sum += v[i];
+	qsort(v, (size_t)n, sizeof v[0], cmp_u);
+	printf("UPS   n=%.0f secs=%d mean=%.1f min=%u p10=%u maxgap=%.3f\n", sum, n, sum / n, v[0], v[n / 10], g.wu_gap);
 }
 
 /* Alive, where it was asked to be, and aiming where it was asked to, by
@@ -1059,6 +1105,7 @@ int main(int argc, char **argv)
 		tick(now(), started);
 	}
 
+	print_ups();
 	printf("INFO  leaving\n");
 	disconnect();
 	enet_host_destroy(g.host);

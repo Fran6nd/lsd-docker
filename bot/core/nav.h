@@ -344,6 +344,10 @@ typedef struct bc_nav_policy {
 	 * is to lay itself (its exact goal's floor; x -1: none) */
 	const bc_nav_protect *parts;
 	bc_nav_node parts_but;
+	/* only `parts_but` may be built: a word that stands on a floor it
+	 * lays -- the next part of a structure, a walkway's next step --
+	 * builds that floor and nothing else on its way (bc_move_onto) */
+	uint8_t build_goal_only;
 	const bc_nav_fail *fail;            /* or NULL */
 	double now;                         /* for `fail`'s expiries */
 	/* WATER THAT HURTS: health a second a wading body loses (the server's

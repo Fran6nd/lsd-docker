@@ -288,7 +288,10 @@ typedef struct bc_bot {
 	bc_gaze gaze;
 	struct { double until, edit_at; uint8_t started; int8_t dx, dy; uint8_t n_cut; uint8_t blast; uint8_t line; uint8_t pad_[2];
 	         bc_nav_node line_to;   /* line set: the build is a block line to here (build_part's runs) */
-	         bc_nav_node from; bc_nav_node cut[2]; } bld;    /* build_at, dig_at, build_perch, dig_weakest (skill_build.c) */
+	         bc_nav_node from; bc_nav_node cut[2];
+	         /* stands it found no way to, lately: skipped by the next
+	          * stand search (edit_stand), for another */
+	         bc_nav_node nostand[4]; double nostand_until[4]; uint8_t nostand_k, pad2_[7]; } bld;    /* build_at, dig_at, build_perch, dig_weakest (skill_build.c) */
 	bc_cover_q cq;
 	struct { uint8_t phase, crouch, tries, peeking, has_peek, view, pad_[2];
 	         double until, peek_at, peek_until, seen_since, go_since, asked_at; bl_vec3 goal, peek; } tc;
@@ -439,6 +442,10 @@ struct bc_engine {
 	bc_nav_protect protect;
 	bc_nav_protect parts[2];        /* each team's blueprints' voxels, for its routes (bc_parts_for) */
 	uint32_t parts_version;         /* the blueprints' version they were taken at, + 1 */
+	/* the edits sent this minute, by kind (BC_ED_*: logged each minute,
+	 * bc_edit_sent) */
+	uint32_t edit_min[6];
+	double edit_said_at;
 	bc_nav_zone zones[BC_ZONES_MAX];
 	int nzones;
 	int nsearch;
@@ -554,6 +561,10 @@ int bc_move_to(bc_bot *b, bl_vec3 pos, float radius);
 /* The same to the very floor under `pos`, there or not (no snapping to
  * the nearest place to stand): what build_at builds its way to. */
 int bc_move_to_raw(bc_bot *b, bl_vec3 pos, float radius);
+/* ...and that floor laid by the move if it is not there, whatever the
+ * setting edit lets routes do -- only that floor (skill_move.c): a
+ * building word's own block, stood on */
+int bc_move_onto(bc_bot *b, bl_vec3 pos);
 void bc_move_stop(bc_bot *b);
 /* PLAN: every bot waiting for a route, longest first. */
 void bc_movers_plan(bc_engine *e);
@@ -688,6 +699,14 @@ bc_blueprint *bc_blueprint_for(bc_bot *b, const char *name);
  * world's, its leaders' orders --, which its routes leave alone (nav.h,
  * policy.parts); taken again when the blueprints change */
 const bc_nav_protect *bc_parts_for(bc_engine *e, int team);
+/* AN EDIT SENT, counted: a block (x0..x1 one voxel) or a line from
+ * (x0, y0, z0) to (x1, y1, z1), built or dug, by a route of the planner
+ * or by a word of the tree; a build that is a part of a blueprint its
+ * team builds (bc_parts_for) is counted as such. Each minute the engine
+ * logs them: what a team builds as its structures, and what its routes
+ * lay to get somewhere (engine.c, EDITS A MINUTE) */
+enum { BC_ED_ROUTE_BUILD, BC_ED_ROUTE_PART, BC_ED_WORD_BUILD, BC_ED_WORD_PART, BC_ED_ROUTE_DIG, BC_ED_WORD_DIG };
+void bc_edit_sent(bc_bot *b, int x0, int y0, int z0, int x1, int y1, int z1, int build, int route);
 /* A LEADER's order: the blueprint "order<pid>" his squad builds. A
  * structure (a prefab) set on the solid voxel (x, y, z), its front toward
  * him (look: the way from him to it); "stairs", a stair from where he

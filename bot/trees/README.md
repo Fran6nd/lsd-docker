@@ -456,7 +456,10 @@ seq
 - **`option none always`** at the end of a pick can always be chosen:
   without it, a pick whose scores are all 0 fails.
 - **`limit 1` / `do seek`** under the pick is the net: whatever happened
-  above, a bot goes somewhere.
+  above, a bot goes somewhere. (The shipped trees put the net in the pick
+  itself, as its last option -- `option none always x0.01` / `do seek` --
+  so that not even the tick the limit ends is one with nothing to do:
+  TREES.md, `limit`.)
 - A file may hold several trees; `tree mine_duty` as a node means "that
   tree, here".
 

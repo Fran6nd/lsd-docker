@@ -190,10 +190,12 @@ msgid "Intel here"
 msgstr "Inteligencia aquí"
 
 #: catalog/libs/callouts/callouts/babel.lua
+#: catalog/libs/callouts/callouts/default.lua
 msgid "Build stairs here"
 msgstr "Construir escalera aquí"
 
 #: catalog/libs/callouts/callouts/babel.lua
+#: catalog/libs/callouts/callouts/default.lua
 msgid "Your squad of bots builds a stair up to here"
 msgstr "Tu escuadrón de bots construye una escalera hasta aquí"
 

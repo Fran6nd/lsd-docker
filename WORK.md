@@ -1261,3 +1261,27 @@ DONE (commit), BLOCKED (on what).
   ordered on the right geometry every run), 0 errors. OPEN for step 3: builders "no way to where it is put from" for
   parts on a raised walkway (orders built whole in 1-3 of 3 per run);
   LSd's raycast refuses a ping at exactly x.50 y.50 ("open air").
+- 2026-12-01 (brain agent, PERFORMANCE: "100 us an expansion" on the
+  owner's demo, image d8f408c, babel 40 bots, ~10 UPS). MEASURED, one
+  thing at a time on the Docker VM: d8f408c's code on the demo's own map
+  (its engine copy, read from the volume), 20 a team: 1.0-1.6 us an
+  expansion, 60 rounds/s, p99 7.5-9 ms, the person's client 30.1 World
+  Updates a second (lowest second 29); on babel_arena, 40 a team: 1.3-2.4
+  us, p99 11-15 ms. The sim (perf_test, below) on d8f408c: 100 units an
+  expansion (bound 600). No regression of the code reproduces; at the
+  time of the owner's numbers this agent was running, on the same VM,
+  live servers of 40-80 bots one after another, the Alpine build of every
+  test and Docker builds -- the planner's cost is measured in wall time,
+  and a starved VM ("woke 50 ms late") reads as dearer expansions. The
+  one step-1 cost found: an ordered stair's search took up to 15 ms of a
+  round on the demo's map (eight tops searched in full): its steps are now
+  bounded over all tops (STAIR_SPENT), 7 ms at most there. GATES (each
+  fails the run): perf_test.c in `make -C bot test` (babel as babel_plus
+  lays it, 20 a team, 60 s; an expansion, the round's mean and p99, an
+  order's time, in units of a calibration measured in the same run; a
+  zone check made 60x dearer fails three bounds); dev/live-bots.sh: every
+  minute of botd >= 55 rounds/s and p99 <= 16.7 ms, the person's client
+  >= 90% of 30 World Updates a second and no wait over 0.5 s (person.c
+  counts them: `ups=` each second, a `UPS` line at the end); ci.yml's
+  `engine` job runs `make -C bot all tools test` on every push. Live
+  checks from now on: one container at a time, no build beside them.

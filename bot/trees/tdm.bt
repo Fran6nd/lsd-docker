@@ -17,29 +17,28 @@
 #     only: a shotgun is never one.
 
 tree tdm:
-select
-	pick every=1 sticky=0.2 noise=0
-		option none fact peace x1000          # the players voted peace: nobody fights
-			tree tdm_peace
-		option none grenade_near x100         # a grenade at its feet: run
-			do evade
-		option none harmful_water x60         # wading in water that hurts: out, first
-			do leave_water
-		option none has_order x30             # the server said so
-			do obey
-		option none stranded x20              # no way from here (a roof, no edits): hold and watch, shoot from there
-			tree tdm_stranded
-		option none under_fire x10            # being shot at
-			tree tdm_under_fire
-		option none enemy_visible x5          # somebody in sight
-			tree tdm_contact
-		option none leader_ordered x2         # its leader (a person's build ping, or a bot leader) ordered a structure: a part of it each; none free for this one: by him
-			select
-				do build_part leader
-				do follow leader
-		option none always                    # nobody in sight: its role (a searcher goes to look at a noise)
-			tree tdm_duty
-	limit 1
+pick every=1 sticky=0.2 noise=0
+	option none fact peace x1000              # the players voted peace: nobody fights
+		tree tdm_peace
+	option none grenade_near x100             # a grenade at its feet: run
+		do evade
+	option none harmful_water x60             # wading in water that hurts: out, first
+		do leave_water
+	option none has_order x30                 # the server said so
+		do obey
+	option none stranded x20                  # no way from here (a roof, no edits): hold and watch, shoot from there
+		tree tdm_stranded
+	option none under_fire x10                # being shot at
+		tree tdm_under_fire
+	option none enemy_visible x5              # somebody in sight
+		tree tdm_contact
+	option none leader_ordered x2             # its leader (a person's build ping, or a bot leader) ordered a structure: a part of it each; none free for this one: by him
+		select
+			do build_part leader
+			do follow leader
+	option none always                        # nobody in sight: its role (a searcher goes to look at a noise)
+		tree tdm_duty
+	option none always x0.01                  # nothing else can be done: the net, chosen again with the rest at every choice
 		do seek                               # the net: the enemy's base
 
 # Peace (the server says `fact peace` while the players have voted it): no

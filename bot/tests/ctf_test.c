@@ -318,6 +318,9 @@ static void test_carrier_runs(void)
 		bs_add(s, 0, 1, 1, 6, BL_GUN_SMG, 41, 290.5f, 250.5f, -1, 0);
 		if (pass) bs_add(s, 1, 0, 2, 5, BL_GUN_RIFLE, 1, 250.5f, 236.5f, 0, 1);
 		bs_set(s, BL_NO_PLAYER, "tree=ctf");
+		/* a keen runner: that it goes for their intel at all is not the
+		 * point here, nor left to its role's draw */
+		bs_set(s, 0, "traits=objective:4");
 		for (i = 0; i < 60 * 60 && capped < 0; i++) {
 			if (pass) s->p[1].hp = 100;
 			bs_step(s);

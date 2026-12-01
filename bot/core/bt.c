@@ -1473,7 +1473,7 @@ static int pick_choose(const bt_forest *f, int i, bt_state *s, const bt_ctx *c, 
 			if (s->trace) note_worth(s, o, sc, weight_of(c, on->trait), 0.0, 1.0);
 			continue;
 		}
-		luck = 1.0 + n->noise * (2.0 * draw(c) - 1.0);
+		luck = n->noise > 0.0f ? 1.0 + n->noise * (2.0 * draw(c) - 1.0) : 1.0;   /* no noise: no luck drawn */
 		w = (double)sc * weight_of(c, on->trait) * on->factor * luck;
 		if (s->s[i].cur == o + 1) { held = 1.0 + n->sticky; w *= held; }
 		if (s->trace) note_worth(s, o, sc, weight_of(c, on->trait), luck, held);

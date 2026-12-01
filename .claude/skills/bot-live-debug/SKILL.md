@@ -76,27 +76,33 @@ found: sleeps wake late on Docker Desktop).
 
 ## 4b. Measure it live, repeatably (and as a person)
 
-`dev/live-babel.sh <map.vxl>` is the live end-to-end check: a server of
-its own (container and volume `lsd-live-<pid>`, the first free port from
-32890; built from the working tree, or `IMAGE=lsd-docker:demo` for what
-the demo runs), babel on that map, `BOTS` (20) a team at `LEVEL` (10),
-for `MINUTES` (10). It loads `dev/live/probe.lua` into the server (it
-counts blocks placed and captures per team, and walks the map: a
-column's ground, whether a body can climb from the ground to a voxel)
-and samples every bot's running leaf (`lsdctl bots list`) and place. A
-SCRIPTED PERSON (`dev/person/`: a real 0.75 client over ENet, claiming
-Teamplay and Player Limit) joins team 1 and, case after case (`CASES`),
-stands where a case says and sends `/pingmark <spot> Build stairs here`,
-as the pie menu does. It prints the share of each leaf, idle
-bot-samples (holding, or not moved over two samples while not
-fighting), blocks a minute per team, each case's order as the engine
+`dev/live-bots.sh <gamemode> <map.vxl>` is the live end-to-end check: a
+server of its own (container and volume `lsd-live-<pid>`, the first free
+port from 32890; built from the working tree, or `IMAGE=lsd-docker:demo`
+for what the demo runs), the gamemode (babel, ctf, tdm...) on that map,
+`BOTS` (20) a team at `LEVEL` (10), for `MINUTES` (10). It loads
+`dev/live/probe.lua` into the server (it counts blocks placed and
+captures per team, and walks the map: a column's ground, whether a body
+can climb from the ground to a voxel) and samples every bot's running
+leaf (`lsdctl bots list`) and place. A SCRIPTED PERSON (`dev/person/`: a
+real 0.75 client over ENet, claiming Teamplay and Player Limit) joins
+team 1 and, case after case (`CASES`: `<name> <stand x y> <spot x y z>
+[structure]`), stands where a case says and sends `/pingmark <spot> Build
+<structure> here`, as the pie menu does. It prints the share of each
+leaf, idle bot-samples (holding, or not moved over two samples while not
+fighting), the longest idle runs, blocks a minute per team, how many of
+the blocks the bots built went into a STRUCTURE (a blueprint: a stair,
+an order) and how many were LOOSE (a route's own way, a cover) -- the
+engine's `edits a minute` log lines --, each case's order as the engine
 logged it, and checks: idle <= `IDLE_MAX`, blocks >= `BLOCKS_MIN`, each
-ordered stair climbable from the ground to its top within `STAIR_SECS`,
-no Lua error or engine trouble in the log. Everything it saw stays in
-`OUT` (samples.txt, server.log, person-<case>.log, climb.txt). Run it
-before and after a change to bots, and give both numbers.
+order built whole within `CASE_SECS` (a stair also climbable from the
+ground to its top and joined to what was pinged), no Lua error or engine
+trouble in the log. Everything it saw stays in `OUT` (samples.txt,
+server.log, person-<case>.log, climb.txt, structures.txt). Run it before
+and after a change to bots, for babel, ctf and tdm, and give the numbers.
 
-Its default CASES are for the map `babel_arena` (in the demo's map
+Its default CASES are for the map `babel_arena`, in babel and in other
+modes (in the demo's map
 folder; copy it out with a read-only mount of the volume, never through
 the demo's container). The map check is that the rotation holds one map:
 the server writes its own copy, never byte for byte the file. For a
@@ -104,10 +110,18 @@ before/after, build master into an image of its own (`git archive
 <commit> | tar -x -C <dir>`, copy `lsd/` in, `docker build -t
 lsd-docker:<yours>`) and pass `IMAGE=`.
 
+Other cases (another map, another mode): try them first with
+`dev/ping-check.sh <gamemode> <map.vxl> "<cases>"` -- a server of its own,
+the person at each stand, and what the server answered (teamplay's
+ping debug: "refused, wall in the way" / "nothing there" / accepted) and
+the order the engine took. A ping at a face the eye cannot see (a top
+face from below it) is refused, as is a point at exactly x.50 y.50.
+
 Looking at a map: `bot/tools/vxlcols <map.vxl> tops x0 y0 x1 y1 [step]`
 (the first solid z of each column, a grid: where to stand, what to
 ping) and `... cols x0 y0 x1 y1` (each column as 64 characters, z 0
-first). On the running server the probe's `live_cols(x0, y0, x1, y1)`
+first), `... ray ex ey ez px py pz` (the first solid voxel on the line from
+an eye to a point). On the running server the probe's `live_cols(x0, y0, x1, y1)`
 prints the live map the same way (`COL x y ...`): what was built or dug
 since, e.g. why a stair said "built whole" does not climb.
 
@@ -129,6 +143,35 @@ feet stand on. A ping lands ON A FACE (x, y or z a whole number): a sim
 test that pings a voxel's middle does not test what a client sends.
 `map_rotation` is a string (`lsdctl set map_rotation <name>`): a list
 there is ignored and the map folder's name order plays instead.
+
+### 4c. Performance gates (the owner: such a bug must fail testing)
+
+Three gates, each failing the run:
+
+1. **Sim, every push** (`make -C bot test`, ci.yml's `engine` job):
+   `bot/tests/perf_test.c` plays babel as babel_plus lays it (platform,
+   zones, each team's stair as a blueprint, routes that dig) with 20
+   bots a team for 60 s, and bounds the planner's cost an expansion
+   (time in its jobs / expansions) and the round (think time: mean and
+   p99 against 16.7 ms). Bounds are in units of a CALIBRATION measured
+   in the same run (a dependent walk over 8 MB), so a slow runner moves
+   the unit, not the verdict. On generated hills by default (no map is in
+   the repository); `BC_TEST_MAPS=<dir>` with `babel_arena.vxl`: that map
+   too. A zone check made 60 times dearer fails all three bounds.
+2. **Live** (`dev/live-bots.sh`): botd's health lines (one a minute):
+   every minute >= `ROUNDS_MIN` (55) rounds a second and its p99 <=
+   `P99_MAX` (16.7 ms); and the person's client (dev/person counts World
+   Updates: `ups=` on each STATE line, a `UPS ... maxgap=` line at the
+   end): its lowest mean >= 90% of `UPS` (30) and no wait between two
+   updates over `GAP_MAX` (0.5 s). The UPS a client sees is part of every
+   live check.
+3. **CI**: ci.yml's `engine` job builds the engine and runs every scenario
+   (Ubuntu's gcc) on every push.
+
+While measuring live, run ONE thing at a time: a live server, a Docker
+build, the Alpine build and the Mac's `make test` all share the machine
+with the owner's demo (its botd says "woke 50 ms late" when starved, and
+the planner's cost an expansion, measured in wall time, climbs with it).
 
 ## 5. Reproduce before fixing
 

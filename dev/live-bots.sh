@@ -1,31 +1,44 @@
 #!/bin/sh
-# dev/live-babel.sh -- bots on a real server, measured, with a person's
+# dev/live-bots.sh -- bots on a real server, measured, with a person's
 # build pings: the live end-to-end check of what the bots do
 #
-#   dev/live-babel.sh <map.vxl>
+#   dev/live-bots.sh <gamemode> <map.vxl>
 #
 # Starts a server of its own (container and volume lsd-live-<pid>, a free
-# UDP port; never the demo), babel on the given map, BOTS engine bots a
-# team at LEVEL; loads dev/live/probe.lua into it (counts and reads only)
-# and for MINUTES samples, every few seconds, what each bot is doing (its
-# tree's running leaf, `lsdctl bots list`) and where it is. A scripted
-# PERSON (dev/person: a real client over the network) joins team 1 and,
-# one case after another, stands where a case says and pings its spot
-# "Build stairs here" through /pingmark, as the pie menu does. Then it
-# says what it measured and checks it:
+# UDP port; never the demo), the gamemode (babel, ctf, tdm...) on the
+# given map, BOTS engine bots a team at LEVEL; loads dev/live/probe.lua
+# into it (counts and reads only) and for MINUTES samples, every few
+# seconds, what each bot is doing (its tree's running leaf, `lsdctl bots
+# list`) and where it is. A scripted PERSON (dev/person: a real client
+# over the network) joins team 1 and, one case after another, stands where
+# a case says and pings its spot "Build <structure> here" through
+# /pingmark, as the pie menu does. Then it says what it measured and
+# checks it:
 #
 #   idle         share of the living bots' samples spent holding (`hold`,
 #                `idle`) or not moved a voxel over two samples running
 #                (some 15 s) doing anything but fighting  <= IDLE_MAX
 #   blocks       voxels each team placed a minute      >= BLOCKS_MIN
-#   order        each case's stair, within STAIR_SECS of the ping: the
-#                engine took the order, said it built whole, and a body
-#                can walk from the ground up to its top step (the probe's
-#                own search, not the engine's); a stair connected to what
-#                was pinged has its top step solid, face to face with the
-#                voxel the engine said it joins (one to reach babel's
-#                platform, a step under its edge: the climb is the test)
+#                (babel: both teams, a tower each; another mode: the
+#                person's team, whose orders are built)
+#   structures   of the blocks the bots built, the share that went into a
+#                structure (a blueprint: a stair, an order) rather than
+#                loose (a route's own way somewhere, a cover, a perch) --
+#                the engine's "edits a minute" lines; said, not checked
+#   order        each case's structure, within CASE_SECS of the ping: the
+#                engine took the order and said it built whole; a stair,
+#                moreover, a body can walk from the ground up to its top
+#                step (the probe's own search, not the engine's) and, one
+#                connected to what was pinged, its top step is solid, face
+#                to face with the voxel the engine said it joins (one to
+#                reach babel's platform, a step under its edge: the climb
+#                is the test)
 #   errors       no Lua error, no script crash in the server's log
+#   rounds       botd's health lines (one a minute): every one at
+#                >= ROUNDS_MIN rounds a second, its p99 round <= P99_MAX ms
+#   ups          what the person's client saw (dev/person: World Updates
+#                counted a second): over each case, a mean >= 90% of UPS
+#                (the server's rate) and no wait between two > GAP_MAX s
 #
 # Exits 0 when every check passes, 1 otherwise; the samples, the server's
 # log and the person's are kept in OUT (and, for a stair that does not
@@ -37,33 +50,40 @@
 #                (lsd-docker:live)
 #   BOTS (20) LEVEL (10) MINUTES (10) INTERVAL (5: seconds between samples)
 #   PING_AT (60)     seconds from the bots' arrival to the first case
-#   STAIR_SECS (150) a case's time: its ping, then its stair reached
+#   CASE_SECS (150)  a case's time: its ping, then its structure built
 #   CASES        the pings, ';' between cases, each
-#                  "<name> <stand x> <stand y> <spot x> <spot y> <spot z>"
+#                  "<name> <stand x> <stand y> <spot x> <spot y> <spot z> [structure]"
 #                (the person stands on the ground of column stand x, y and
 #                aims at the spot: a point on a face, as a client's ping
-#                is); unset, the BABEL_CASES below, for the map
-#                babel_arena (a babel map of the demo's catalog)
-#   IDLE_MAX (0.30) BLOCKS_MIN (20)
+#                is; the structure is stairs unless said); unset, the
+#                cases below for the gamemode, on the map babel_arena
+#                (dev/ping-check.sh tries cases on another map)
+#   IDLE_MAX (0.30) BLOCKS_MIN (babel 20, else 5) ROUNDS_MIN (55)
+#   P99_MAX (16.7) UPS (30: the server's) GAP_MAX (0.5)
 #   OUT          where to keep what was measured (a new temporary folder)
 #   PORT         the UDP port (unset: 32890 and up, the first free)
 set -eu
 cd "$(dirname "$0")/.."
 
-if [ $# -ne 1 ] || [ ! -f "$1" ]; then
+if [ $# -ne 2 ] || [ ! -f "$2" ]; then
 	sed -n '3,4p' "$0" >&2
 	exit 2
 fi
-MAP=$1
+MODE=$1
+MAP=$2
 
 BOTS=${BOTS:-20}
 LEVEL=${LEVEL:-10}
 MINUTES=${MINUTES:-10}
 INTERVAL=${INTERVAL:-5}
 PING_AT=${PING_AT:-60}
-STAIR_SECS=${STAIR_SECS:-150}
+CASE_SECS=${CASE_SECS:-150}
 IDLE_MAX=${IDLE_MAX:-0.30}
-BLOCKS_MIN=${BLOCKS_MIN:-20}
+ROUNDS_MIN=${ROUNDS_MIN:-55}
+P99_MAX=${P99_MAX:-16.7}
+UPS=${UPS:-30}
+GAP_MAX=${GAP_MAX:-0.5}
+if [ "$MODE" = babel ]; then BLOCKS_MIN=${BLOCKS_MIN:-20}; else BLOCKS_MIN=${BLOCKS_MIN:-5}; fi
 # On babel_arena: the platform's underside by its west edge, pinged from
 # the walkway under it; its west face, from the walkway (both a stair to
 # REACH the platform: nobody builds round it); and away from the platform
@@ -72,8 +92,13 @@ BLOCKS_MIN=${BLOCKS_MIN:-20}
 # client's ping is refused otherwise -- and LSd's raycast misses a point
 # at exactly a voxel's middle, x.50 y.50: a case avoids them).
 BABEL_CASES="underside 203 250 207.78 250.63 2.00;face 200 252 206.00 252.63 1.37;wall 190 243 196.00 243.37 28.63"
-CASES=${CASES:-$BABEL_CASES}
-OUT=${OUT:-$(mktemp -d "${TMPDIR:-/tmp}/live-babel.XXXXXX")}
+# On babel_arena in another mode (ctf, tdm): a mirador and a bunker on the
+# flat ground west of the arena, and the stair to the walkway's wall.
+ARENA_CASES="mirador 110 230 118.37 230.63 52.00 mirador;bunker 110 233 124.37 233.63 52.00 bunker;wall 190 243 196.00 243.37 28.63"
+if [ -z "${CASES:-}" ]; then
+	if [ "$MODE" = babel ]; then CASES=$BABEL_CASES; else CASES=$ARENA_CASES; fi
+fi
+OUT=${OUT:-$(mktemp -d "${TMPDIR:-/tmp}/live-bots.XXXXXX")}
 NAME=lsd-live-$$
 mkdir -p "$OUT"
 
@@ -89,25 +114,27 @@ if [ -z "${PORT:-}" ]; then
 fi
 
 cleanup() {
+	[ -z "${CASES_PID:-}" ] || kill "$CASES_PID" 2>/dev/null || true
 	docker logs "$NAME" >"$OUT/server.log" 2>&1 || true
 	docker rm -f "$NAME" >/dev/null 2>&1 || true
 	docker volume rm "$NAME" >/dev/null 2>&1 || true
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 1' INT TERM          # (stopped: the EXIT trap cleans up)
 
-fail_setup() { echo "live-babel: $*" >&2; exit 1; }
+fail_setup() { echo "live-bots: $*" >&2; exit 1; }
 ctl() { docker exec "$NAME" lsdctl "$@"; }
 lua() { ctl exec "exec $1"; }        # what it log()s comes back, among the console's own lines
 now() { date +%s; }
 
-echo "setting up $NAME (port $PORT): babel, $BOTS bots a team at level $LEVEL, map $(basename "$MAP")"
+echo "setting up $NAME (port $PORT): $MODE, $BOTS bots a team at level $LEVEL, map $(basename "$MAP")"
 docker run --rm -v "$NAME:/data" "$IMAGE" setup --defaults >/dev/null || fail_setup "setup"
 MAPDIR=$(cd "$(dirname "$MAP")" && pwd)
 docker run --rm -v "$NAME:/data" -v "$MAPDIR:/m:ro" -e MAPFILE="$(basename "$MAP")" \
-	-e BOTS="$BOTS" -e LEVEL="$LEVEL" --entrypoint sh "$IMAGE" -c '
+	-e BOTS="$BOTS" -e LEVEL="$LEVEL" -e MODE="$MODE" --entrypoint sh "$IMAGE" -c '
 	set -e
 	cp "/m/$MAPFILE" /tmp/live.vxl
-	lsdctl gamemode babel --yes --no-restart
+	lsdctl gamemode "$MODE" --yes --no-restart
 	lsdctl set masterlist_enabled false --no-restart
 	lsdctl bots "$BOTS" --no-restart
 	lsdctl set engine_bots_level "$LEVEL" --no-restart
@@ -133,43 +160,65 @@ echo "bots in at $(date '+%H:%M:%S'); measuring for $MINUTES minutes in $OUT"
 
 # --- the person's cases, one after another, in the background ---------------
 # Each: the person stands on the ground at the case's column and pings its
-# spot; it stays STAIR_SECS. Then the order the engine said it took for him
-# ("order of #<his id>: stairs ... top X Y Z") is looked at: can a body
-# walk from the ground up to that top step (the probe's own search)?
+# spot; it stays CASE_SECS. Then the order the engine said it took for him
+# ("order of #<his id>: <structure> ...") is looked at: built whole? and a
+# stair ("... top X Y Z"): can a body walk from the ground up to that top
+# step (the probe's own search)?
 : >"$OUT/cases.txt"
 : >"$OUT/climb.txt"
-orders() { docker logs "$NAME" 2>&1 | grep -E 'engine: order of #[0-9]+: stairs' || true; }
+orders() { docker logs "$NAME" 2>&1 | grep -E 'engine: order of #[0-9]+: ' || true; }
 run_cases() {
 	sleep "$PING_AT"
-	echo "$CASES" | tr ';' '\n' | while read -r cname sx sy tx ty tz; do
+	echo "$CASES" | tr ';' '\n' | {
+	person=
+	while read -r cname sx sy tx ty tz what; do
 		[ -n "$cname" ] || continue
+		# the last case's person gone first (it stays its whole time)
+		[ -z "$person" ] || wait "$person" 2>/dev/null || true
+		what=${what:-stairs}
 		g=$(lua "live_ground($sx, $sy)" </dev/null | awk '/^GROUND/{print $4}')
 		lx=$(printf '%.2f' "$tx"); ly=$(printf '%.2f' "$ty"); lz=$(printf '%.2f' "$tz")
 		pin="$lx $ly $lz"
 		before=$(orders | wc -l)
 		wholes=$(docker logs "$NAME" 2>&1 | grep -c ": built whole" || true)
 		echo "CASE $cname at $(($(now) - START)) s: stand $sx $sy $g, spot $pin" >>"$OUT/cases.txt"
-		# team 1 is the wire's team 0
+		# team 1 is the wire's team 0; the person stays CASE_SECS, and the
+		# order is looked at as soon as the engine says it is built whole
+		# (a structure in a fight's way may be shot down later: what is
+		# measured is that it was built, whole and joined), else at the end
 		dev/person/run.sh "$NAME" --name "Tester" --team 0 --at "$sx" "$sy" "$g" \
-			--look "$lx" "$ly" "$lz" --say "/pingmark $pin Build stairs here" --stay "$STAIR_SECS" \
-			</dev/null >"$OUT/person-$cname.log" 2>&1 || true
-		me=$(sed -n 's/.*player id \([0-9]*\).*/\1/p' "$OUT/person-$cname.log" | head -1)
+			--look "$lx" "$ly" "$lz" --say "/pingmark $pin Build $what here" --stay "$CASE_SECS" \
+			</dev/null >"$OUT/person-$cname.log" 2>&1 &
+		person=$!
+		me=
+		while kill -0 "$person" 2>/dev/null; do
+			[ -n "$me" ] || me=$(sed -n 's/.*player id \([0-9]*\).*/\1/p' "$OUT/person-$cname.log" | head -1)
+			[ -n "$me" ] && docker logs "$NAME" 2>&1 | grep ": built whole" | sed -n "$((wholes + 1)),\$p" \
+				| grep -q "engine: order$me: built whole" && break
+			sleep 3
+		done
+		[ -n "$me" ] || me=$(sed -n 's/.*player id \([0-9]*\).*/\1/p' "$OUT/person-$cname.log" | head -1)
 		said=$(orders | sed -n "$((before + 1)),\$p" | grep "order of #$me:" | tail -1)
 		echo "  engine: ${said:-nothing}" >>"$OUT/cases.txt"
-		top=$(echo "$said" | sed -n 's/.* top \([0-9]* [0-9]* [0-9]*\).*/\1/p')
-		if [ -z "$top" ]; then
+		case "$said" in *" voxels") ;; *)
 			# what the person was told after it spoke, or why it never did
 			why=$(sed -n '/^SAID/,$p' "$OUT/person-$cname.log" | grep -m1 -E '^CHAT  type=2' | grep -v '> /pingmark' || true)
 			grep -q '^SAID' "$OUT/person-$cname.log" || why="it never got there: $(grep -m1 '^WARN' "$OUT/person-$cname.log" || echo 'no WARN')"
-			echo "ORDER $cname: no stair ordered${why:+ (person: $why)}" >>"$OUT/climb.txt"
+			echo "ORDER $cname: no $what ordered${why:+ (person: $why)}" >>"$OUT/climb.txt"
+			continue ;;
+		esac
+		# built whole within its time (the engine says so); a stair, a body
+		# climbs from the ground to its top step, and -- a stair CONNECTED
+		# to the spot -- that step is solid and shares a face with the voxel
+		# pinged (one to REACH a floor, babel's platform, needs only the
+		# climb: its top is a step under the floor's edge)
+		whole=$(docker logs "$NAME" 2>&1 | grep ": built whole" | sed -n "$((wholes + 1)),\$p" | grep -c "engine: order$me: built whole" || true)
+		top=$(echo "$said" | sed -n 's/.* top \([0-9]* [0-9]* [0-9]*\).*/\1/p')
+		if [ -z "$top" ]; then
+			ok=no; [ "$whole" -gt 0 ] && ok=yes
+			echo "ORDER $cname: $what, built whole $whole: BUILT $ok, $(($(now) - START)) s" >>"$OUT/climb.txt"
 			continue
 		fi
-		# built whole within its time (the engine says so), a body climbs
-		# from the ground to its top step, and -- a stair CONNECTED to the
-		# spot -- that step is solid and shares a face with the voxel pinged
-		# (one to REACH a floor, babel's platform, needs only the climb: its
-		# top is a step under the floor's edge)
-		whole=$(docker logs "$NAME" 2>&1 | grep ": built whole" | sed -n "$((wholes + 1)),\$p" | grep -c "engine: order$me: built whole" || true)
 		read -r top_x top_y top_z <<EOF
 $top
 EOF
@@ -190,8 +239,10 @@ EOF
 		esac
 		ok=no
 		[ "$whole" -gt 0 ] && case "$c" in "CLIMB yes"*) [ "$joined" != "not joined" ] && ok=yes ;; esac
-		echo "ORDER $cname: top $top, built whole $whole, $c, $joined: STAIR $ok, $(($(now) - START)) s" >>"$OUT/climb.txt"
+		echo "ORDER $cname: stairs, top $top, built whole $whole, $c, $joined: BUILT $ok, $(($(now) - START)) s" >>"$OUT/climb.txt"
 	done
+	wait
+	}
 }
 run_cases &
 CASES_PID=$!
@@ -249,15 +300,32 @@ first=$(head -1 "$OUT/report.txt"); last=$(tail -1 "$OUT/report.txt")
 echo "$first"; echo "$last"
 mins=$(echo "$last" | awk '{sub("t=", "", $2); print ($2 > 0 ? $2 / 60 : 1)}')
 echo "$last" | awk -v m="$mins" '{printf "BLOCKS a minute: team 1 %.1f, team 2 %.1f; captures %d %d\n", $4 / m, $5 / m, $7, $8}' | tee "$OUT/blocks.txt"
+# what the bots built, structure or loose (the engine's "edits a minute")
+grep 'engine: edits a minute' "$OUT/server.log" | awk '
+	{ for (i = 1; i <= NF; i++) { if ($i == "built" && $(i + 2) == "for") s += $(i + 1); if ($(i + 1) == "loose") l += $i; if ($i == "dug") d += $(i + 1) } }
+	END { printf "BUILT by the bots: %d for structures, %d loose (%.0f%% structures); %d dug\n", s, l, s + l ? 100 * s / (s + l) : 0, d }' \
+	| tee "$OUT/structures.txt"
 echo
 echo "== the person's orders =="
 cat "$OUT/cases.txt" "$OUT/climb.txt"
 CLIMB_N=$(grep -c '^ORDER' "$OUT/climb.txt" || true)
-CLIMB_OK=$(grep -c 'STAIR yes' "$OUT/climb.txt" || true)
+CLIMB_OK=$(grep -c 'BUILT yes' "$OUT/climb.txt" || true)
 ERRORS=$(grep -cE 'attempt to|stack traceback|crashed on|on_load failed|engine: trouble' "$OUT/server.log" || true)
 echo
 echo "== errors in the server's log: $ERRORS =="
 grep -E 'attempt to|stack traceback|crashed on|on_load failed|engine: trouble' "$OUT/server.log" | sort | uniq -c | sort -rn | head -10
+
+# what a round cost botd, and what a player's client got
+echo
+echo "== botd's rounds and the person's updates =="
+grep 'botd: health:' "$OUT/server.log" | sed -n 's/.*health: \([0-9]*\) rounds\/s, round mean \([0-9.]*\) p50 [0-9.]* p99 \([0-9.]*\) worst \([0-9.]*\) ms.* \([0-9.]*\) us an expansion).*/\1 \2 \3 \4 \5/p' \
+	>"$OUT/rounds.txt"
+awk '{ n++; if (n == 1 || $1 < r) r = $1; if ($3 > p) p = $3; if ($4 > w) w = $4; e += $5 }
+	END { printf "ROUNDS %d minutes: lowest %d rounds/s, highest p99 %.1f ms, worst round %.1f ms, %.2f us an expansion (mean)\n", n, r, p, w, n ? e / n : 0 }' \
+	"$OUT/rounds.txt" | tee -a "$OUT/rounds.txt"
+cat "$OUT"/person-*.log 2>/dev/null | awk '/^UPS/ { for (i = 2; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
+	k++; if (k == 1 || v["mean"] < m) m = v["mean"]; if (v["maxgap"] > g) g = v["maxgap"]; if (k == 1 || v["min"] < lo) lo = v["min"] }
+	END { printf "UPSSEEN %d cases: lowest mean %.1f a second, lowest second %d, longest wait %.3f s\n", k, m, lo, g }' | tee "$OUT/ups.txt"
 
 # --- the checks -------------------------------------------------------------------
 ok=1
@@ -266,7 +334,21 @@ idle=$(awk '/^IDLE/{print $2}' "$OUT/idle.txt")
 b1=$(awk '{print $6}' "$OUT/blocks.txt" | tr -d ,); b2=$(awk '{print $9}' "$OUT/blocks.txt" | tr -d ';')
 echo
 check "$(awk -v a="$idle" -v b="$IDLE_MAX" 'BEGIN{print (a <= b) ? 1 : 0}')" "idle share $idle <= $IDLE_MAX"
-check "$(awk -v a="$b1" -v c="$b2" -v b="$BLOCKS_MIN" 'BEGIN{print (a >= b && c >= b) ? 1 : 0}')" "blocks a minute $b1 / $b2 >= $BLOCKS_MIN"
-check "$([ "$CLIMB_N" -gt 0 ] && [ "$CLIMB_OK" = "$CLIMB_N" ] && echo 1 || echo 0)" "ordered stairs built whole, climbed, joined to the spot: $CLIMB_OK of $CLIMB_N cases"
+if [ "$MODE" = babel ]; then
+	check "$(awk -v a="$b1" -v c="$b2" -v b="$BLOCKS_MIN" 'BEGIN{print (a >= b && c >= b) ? 1 : 0}')" "blocks a minute $b1 / $b2 >= $BLOCKS_MIN"
+else
+	check "$(awk -v a="$b1" -v b="$BLOCKS_MIN" 'BEGIN{print (a >= b) ? 1 : 0}')" "blocks a minute by the person's team $b1 >= $BLOCKS_MIN (the other $b2)"
+fi
+check "$([ "$CLIMB_N" -gt 0 ] && [ "$CLIMB_OK" = "$CLIMB_N" ] && echo 1 || echo 0)" "ordered structures built whole (stairs: climbed, joined to the spot): $CLIMB_OK of $CLIMB_N cases"
 check "$([ "$ERRORS" = 0 ] && echo 1 || echo 0)" "no errors in the server's log"
+read -r rn rlow rp99 <<EOF
+$(awk '/^ROUNDS/{print $2, $5, $9}' "$OUT/rounds.txt")
+EOF
+check "$(awk -v n="${rn:-0}" -v r="${rlow:-0}" -v p="${rp99:-99}" -v rm="$ROUNDS_MIN" -v pm="$P99_MAX" 'BEGIN{print (n > 0 && r >= rm && p <= pm) ? 1 : 0}')" \
+	"botd's rounds: the lowest minute $rlow rounds/s >= $ROUNDS_MIN, the highest p99 $rp99 ms <= $P99_MAX"
+read -r un umean ugap <<EOF
+$(awk '/^UPSSEEN/{print $2, $6, $14}' "$OUT/ups.txt")
+EOF
+check "$(awk -v n="${un:-0}" -v m="${umean:-0}" -v g="${ugap:-99}" -v u="$UPS" -v gm="$GAP_MAX" 'BEGIN{print (n > 0 && m >= 0.9 * u && g <= gm) ? 1 : 0}')" \
+	"the person's World Updates: the lowest mean $umean a second >= 90% of $UPS, the longest wait $ugap s <= $GAP_MAX"
 [ "$ok" = 1 ]

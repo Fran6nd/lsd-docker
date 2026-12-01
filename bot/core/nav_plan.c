@@ -334,6 +334,8 @@ static int may_edit(const bc_nav_policy *pol, int x, int y, int z, int dig)
 		return 1;
 	if (bc_nav_zoned(pol->zones, pol->nzones, pol->team, x, y, z, dig))
 		return 0;
+	if (!dig && pol->build_goal_only && !(x == pol->parts_but.x && y == pol->parts_but.y && z == pol->parts_but.z))
+		return 0;
 	if (pol->parts && bc_nav_protect_has(pol->parts, x, y, z) &&
 	    !(x == pol->parts_but.x && y == pol->parts_but.y && z == pol->parts_but.z))
 		return 0;

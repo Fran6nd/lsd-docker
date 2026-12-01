@@ -685,6 +685,10 @@ static void on_command(bs_sim *s, int pid, const char *text)
 	}
 }
 
+/* a man who fights whoever he sees, and uses his items as each says */
+static const char *GUNNER = "tree=tree gunner:\nselect\n\tdo fight\n\tdo hold self 99\n"
+                            "tree gunner_also:\nseq\n\talways\n\t\ttree items\n";
+
 static void test_items(void)
 {
 	bs_sim *s = arena(4);
@@ -774,12 +778,15 @@ static void test_items(void)
 	CHECK(s->p[0].cmds > s->p[1].cmds * 2 && s->p[1].cmds >= 1);
 	bs_free(s);
 
-	/* a missile: a man in sight and open sky; the aim stays on him */
+	/* a missile: a man in sight and open sky; the aim stays on him. (A
+	 * tree of one choice -- fight him -- with the items beside it: what
+	 * a whole game's tree would choose instead hangs on its draws, and
+	 * a pick's draws change with any option added anywhere above) */
 	s = bs_new(G, 4);
 	bs_start(s);
 	bs_add(s, 0, 1, 1, 7, 0, 33, 215.5f, 256.5f, 1, 0);
 	bs_add(s, 1, 0, 2, 5, 0, 1, 262.5f, 256.5f, -1, 0);
-	bs_set(s, BL_NO_PLAYER, "tree=tdm");
+	bs_set(s, BL_NO_PLAYER, GUNNER);
 	bs_set(s, BL_NO_PLAYER, "item.missile.tree=if enemy_visible\nif sky_clear\ndo use missile enemy");
 	bs_set(s, BL_NO_PLAYER, "item.missile.guide=4");
 	bs_set(s, 0, "item.missile=1");
@@ -820,7 +827,7 @@ static void test_items(void)
 	bs_add(s, 1, 0, 2, 5, 0, 1, 262.5f, 256.5f, -1, 0);
 	bs_box(s, 180, 230, G - 7, 300, 282, G - 7, 1);
 	bs_start(s);
-	bs_set(s, BL_NO_PLAYER, "tree=tdm");
+	bs_set(s, BL_NO_PLAYER, GUNNER);
 	bs_set(s, BL_NO_PLAYER, "item.missile.tree=if enemy_visible\nif sky_clear\ndo use missile enemy");
 	bs_set(s, 0, "item.missile=1");
 	for (i = 0; i < 60 * 5; i++) {

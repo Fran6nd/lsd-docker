@@ -101,13 +101,20 @@ static bt_status hold_block(bc_bot *b, bt_status r)
 	return r;
 }
 
-static int may_edit(const bc_bot *b, int dig)
+/* WHAT THE SETTING `edit` IS: what a bot's ROUTES may do to the map on
+ * their way somewhere (nav.h, the policy). A word that builds or digs --
+ * a structure's part, a cover, a perch's walkway, a cut, a put -- is the
+ * tree's decision to edit, as a player's, and goes by the server's rules
+ * alone (zones, protected voxels, what the filter refused: the same for
+ * a person); `edit` does not turn it off (it did: with the setting empty
+ * by default, nothing a tree asked to build was ever built in ctf or
+ * tdm). Only build_at, a ROUTE that builds its way to a floor, asks
+ * `edit` for building. */
+static int route_may_build(const bc_bot *b)
 {
 	const bc_engine *e = b->e;
-	int d = e->may_dig, bu = e->may_build;
 
-	if (b->edit >= 0) { d = b->edit & 1; bu = (b->edit >> 1) & 1; }
-	return dig ? d : bu;
+	return b->edit >= 0 ? (b->edit >> 1) & 1 : e->may_build;
 }
 
 bt_status bc_do_build_at(void *bot, const bt_args *a, float dt)
@@ -117,11 +124,31 @@ bt_status bc_do_build_at(void *bot, const bt_args *a, float dt)
 	int st;
 
 	(void)dt;
-	if (a->count < 1 || !bc_place_of(b, a->text[0], &p) || !may_edit(b, 0))
+	if (a->count < 1 || !bc_place_of(b, a->text[0], &p) || !route_may_build(b))
 		return BT_FAILURE;
 	st = bc_move_to_raw(b, p, 0.0f);
 	bc_fire_at_will(b);
 	return hold_block(b, st == BC_MV_ARRIVED ? BT_SUCCESS : st == BC_MV_FAILED ? BT_FAILURE : BT_RUNNING);
+}
+
+/* a stand it found no way to within the last half minute */
+static int no_way_to(const bc_bot *b, bc_nav_node n)
+{
+	int k;
+
+	for (k = 0; k < 4; k++)
+		if (b->e->now < b->bld.nostand_until[k] && b->bld.nostand[k].x == n.x && b->bld.nostand[k].y == n.y &&
+		    b->bld.nostand[k].z == n.z)
+			return 1;
+	return 0;
+}
+
+static void no_way_noted(bc_bot *b, bc_nav_node n)
+{
+	int k = b->bld.nostand_k++ & 3;
+
+	b->bld.nostand[k] = n;
+	b->bld.nostand_until[k] = b->e->now + 30.0;
 }
 
 /* WHERE TO STAND for an edit of (x, y, z): the nearest floor (to the bot)
@@ -156,7 +183,7 @@ static int edit_stand(bc_bot *b, int x, int y, int z, int build)
 				/* nor, for a dig, the floor it stands on */
 				if (!build && sx == x && sy == y && z == n.z)
 					continue;
-				if (!bc_nav_sees_edit(e->map, n, x, y, z, build))
+				if (!bc_nav_sees_edit(e->map, n, x, y, z, build) || no_way_to(b, n))
 					continue;
 				dx = (float)sx + 0.5f - me->pos.x; dy = (float)sy + 0.5f - me->pos.y;
 				dz = (float)n.z - 2.25f - me->pos.z;
@@ -231,6 +258,7 @@ static bt_status edit_voxel(bc_bot *b, int x, int y, int z, int build, double se
 			ac.x2 = b->bld.line_to.x; ac.y2 = b->bld.line_to.y; ac.z2 = b->bld.line_to.z;
 			if (e->host.action)
 				e->host.action(e->host.ctx, BL_AC_LINE, b->pid, &ac, sizeof ac);
+			bc_edit_sent(b, x, y, z, ac.x2, ac.y2, ac.z2, 1, 0);
 		} else {
 			bl_ac_block ac;
 
@@ -239,8 +267,8 @@ static bt_status edit_voxel(bc_bot *b, int x, int y, int z, int build, double se
 			ac.action = build ? BL_B_BUILD : BL_B_DESTROY;
 			if (e->host.action)
 				e->host.action(e->host.ctx, BL_AC_BLOCK, b->pid, &ac, sizeof ac);
+			bc_edit_sent(b, x, y, z, x, y, z, build, 0);
 		}
-		e->stats.edits++;
 		b->bld.edit_at = e->now + (build ? 0.5 : 0.4);
 	}
 	return BT_RUNNING;
@@ -255,7 +283,7 @@ bt_status bc_do_dig_at(void *bot, const bt_args *a, float dt)
 	int x, y, z;
 
 	(void)dt;
-	if (a->count < 1 || !bc_place_of(b, a->text[0], &p) || !e->have_map || !may_edit(b, 1)) {
+	if (a->count < 1 || !bc_place_of(b, a->text[0], &p) || !e->have_map) {
 		b->bld.started = 0;
 		return BT_FAILURE;
 	}
@@ -427,7 +455,7 @@ bt_status bc_do_dig_weakest(void *bot, const bt_args *a, float dt)
 	int k, with_item, with_grenade;
 
 	(void)dt;
-	if (a->count < 1 || !bc_place_of(b, a->text[0], &p) || !e->have_map || !e->cull || !may_edit(b, 1)) {
+	if (a->count < 1 || !bc_place_of(b, a->text[0], &p) || !e->have_map || !e->cull) {
 		b->bld.started = 0;
 		return BT_FAILURE;
 	}
@@ -533,7 +561,7 @@ bt_status bc_do_build_cover(void *bot, const bt_args *a, float dt)
 	int k;
 
 	(void)a; (void)dt;
-	if (!e->have_map || !may_edit(b, 0)) {
+	if (!e->have_map) {
 		b->bld.started = 0;
 		return BT_FAILURE;
 	}
@@ -867,7 +895,7 @@ static bt_status build_part_tick(bc_bot *b, const bt_args *a, float dt)
 	int i, cur, first = -1, left = 0, can = 0;
 
 	(void)dt;
-	if (a->count < 1 || !(bp = bc_blueprint_for(b, a->text[0])) || !e->have_map || !may_edit(b, 0) ||
+	if (a->count < 1 || !(bp = bc_blueprint_for(b, a->text[0])) || !e->have_map ||
 	    bc_me(b)->blocks == 0)
 		return BT_FAILURE;
 	cur = held_part(b, bp);
@@ -951,7 +979,7 @@ static bt_status build_part_tick(bc_bot *b, const bt_args *a, float dt)
 			int st;
 
 			eye.x = (float)c->x + 0.5f; eye.y = (float)c->y + 0.5f; eye.z = (float)c->z - 2.25f;
-			st = bc_move_to_raw(b, eye, 0.0f);
+			st = bc_move_onto(b, eye);
 			bc_fire_at_will(b);
 			r = st == BC_MV_ARRIVED || bc_map_solid(e->map, c->x, c->y, c->z) ? BT_SUCCESS
 			  : st == BC_MV_FAILED ? BT_FAILURE : BT_RUNNING;
@@ -959,11 +987,19 @@ static bt_status build_part_tick(bc_bot *b, const bt_args *a, float dt)
 		if (r == BT_FAILURE && b->bld.started == 2) {
 			bp->cells[cur].climb_failed = 1;        /* no way onto it: put from beside it, next */
 		} else if (r == BT_FAILURE && e->now < b->bld.until) {
-			/* no way to its stand FROM HERE: left by this one, for the
-			 * others to try (the structure's first part marked for
-			 * everybody held the whole of it up 30 s) */
+			/* no way to that stand: another that sees the part, the next
+			 * nearest (a raised walkway's own floor, not the ground's
+			 * under it), kept at; none left: no way to any of its stands
+			 * FROM HERE -- left by this one, for the others to try (the
+			 * structure's first part marked for everybody held the whole
+			 * of it up 30 s) */
 			bc_bp_cell *m = &bp->cells[cur];
 
+			no_way_noted(b, b->bld.from);
+			if (edit_stand(b, c->x, c->y, c->z, 1)) {
+				b->bld.until = e->now + EDIT_SECS;
+				return BT_RUNNING;
+			}
 			if (e->now >= m->noway_until)
 				memset(m->noway, 0, sizeof m->noway);
 			m->noway[b->pid >> 6] |= (uint64_t)1 << (b->pid & 63);
@@ -1068,7 +1104,7 @@ bt_status bc_do_brace(void *bot, const bt_args *a, float dt)
 
 	(void)dt;
 	memset(&cut, 0, sizeof cut);
-	if (a->count < 1 || !(src = bc_blueprint_for(b, a->text[0])) || !e->have_map || !may_edit(b, 0))
+	if (a->count < 1 || !(src = bc_blueprint_for(b, a->text[0])) || !e->have_map)
 		return BT_FAILURE;
 	if (snprintf(lname, sizeof lname, "%s.link", a->text[0]) >= (int)sizeof lname)
 		return BT_FAILURE;
@@ -1235,7 +1271,10 @@ static int top_order(const void *a, const void *b)
  * one at the level nearest his. Breadth first from the top, a step a level: the way to
  * each step is the first found, its own direction kept first, then those
  * toward him -- straight runs, toward him, turning where it must. */
-enum { STAIR_R = 40, STAIR_W = 2 * STAIR_R + 1, STAIR_NODES = 1 << 17, STAIR_TOPS = 8 };   /* (the nearest eight tops are tried) */
+/* (the nearest eight tops are tried; STAIR_SPENT steps looked at in all,
+ * over all of them: an order is taken within a round -- a few ms --, not
+ * eight full searches of a wide floor: 15 ms on the demo's map, 7 now) */
+enum { STAIR_R = 40, STAIR_W = 2 * STAIR_R + 1, STAIR_NODES = 1 << 17, STAIR_TOPS = 8, STAIR_SPENT = 1 << 16 };
 enum { STAIR_TURN = 8 };            /* a turn is worth a foot eight columns further from him */
 
 typedef struct { int16_t x, y; int8_t k, dir, turns, pad_; int32_t parent; } stair_node;
@@ -1282,11 +1321,11 @@ static int stair_from(const bc_engine *e, int team, const stair_top *tops, int n
 	const bc_map *m = e->map;
 	stair_node *nd = malloc((size_t)STAIR_NODES * sizeof *nd);
 	uint8_t *seen = malloc((size_t)STAIR_W * STAIR_W * STAIR_STEPS_MAX);
-	int t, got = 0, best = -1, hx = (int)floorf(ax), hy = (int)floorf(ay);
+	int t, got = 0, best = -1, hx = (int)floorf(ax), hy = (int)floorf(ay), spent = 0;
 
 	if (!nd || !seen)
 		goto done;
-	for (t = 0; t < n && t < STAIR_TOPS && !(got > 0 && best < 4096); t++) {
+	for (t = 0; t < n && t < STAIR_TOPS && spent < STAIR_SPENT && !(got > 0 && best < 4096); t++) {
 		int sx = tops[t].x, sy = tops[t].y, sz = tops[t].z, head = 0, nn = 1, foot = -1, fsc = -1;
 
 		memset(seen, 0, (size_t)STAIR_W * STAIR_W * STAIR_STEPS_MAX);
@@ -1322,7 +1361,7 @@ static int stair_from(const bc_engine *e, int team, const stair_top *tops, int n
 				order[j] = o;
 				no++;
 			}
-			for (o = 0; o < no && nn < STAIR_NODES; o++) {
+			for (o = 0; o < no && nn < STAIR_NODES && spent + nn < STAIR_SPENT; o++) {
 				int d = order[o], nx = x + S[d][0], ny = y + S[d][1], nz = z + 1, k = nd[i].k + 1;
 				int wx = nx - sx + STAIR_R, wy = ny - sy + STAIR_R;
 				uint8_t *v;
@@ -1341,6 +1380,7 @@ static int stair_from(const bc_engine *e, int team, const stair_top *tops, int n
 				nn++;
 			}
 		}
+		spent += nn;
 		if (foot >= 0 && (best < 0 || fsc < best)) {
 			int i, c = 0;
 
@@ -1695,7 +1735,7 @@ bt_status bc_do_put_at(void *bot, const bt_args *a, float dt)
 	int x, y, z;
 
 	(void)dt;
-	if (a->count < 1 || !bc_place_of(b, a->text[0], &p) || !e->have_map || !may_edit(b, 0)) {
+	if (a->count < 1 || !bc_place_of(b, a->text[0], &p) || !e->have_map) {
 		b->bld.started = 0;
 		return BT_FAILURE;
 	}
@@ -1760,7 +1800,7 @@ bt_status bc_do_build_perch(void *bot, const bt_args *a, float dt)
 	int st, k;
 
 	(void)dt;
-	if (!bc_place_of(b, a->count > 0 ? a->text[0] : "enemy_base", &place) || !e->have_map || !may_edit(b, 0)) {
+	if (!bc_place_of(b, a->count > 0 ? a->text[0] : "enemy_base", &place) || !e->have_map) {
 		b->bld.started = 0;
 		return BT_FAILURE;
 	}
@@ -1812,7 +1852,7 @@ bt_status bc_do_build_perch(void *bot, const bt_args *a, float dt)
 		bl_vec3 p;
 
 		p.x = (float)next.x + 0.5f; p.y = (float)next.y + 0.5f; p.z = (float)next.z - 2.25f;
-		st = bc_move_to_raw(b, p, 0.0f);
+		st = bc_move_onto(b, p);
 	}
 	bc_fire_at_will(b);
 	if (st == BC_MV_FAILED) {

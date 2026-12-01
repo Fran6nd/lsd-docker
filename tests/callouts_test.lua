@@ -96,9 +96,10 @@ gamemode = "tdm";
 mod = dofile("catalog/libs/callouts/lib_callouts.lua");
 mod.on_load();
 local builds = sliced.callouts_builds;
-check(builds ~= nil and #builds == 2 and builds[1].pie.id == "build"
-	and builds[1].text.en == "/pingmark %h Build mirador here",
-	"tdm (no builds of its own): the default build wedges, through /pingmark");
+check(builds ~= nil and #builds == 3 and builds[1].pie.id == "build"
+	and builds[1].text.en == "/pingmark %h Build mirador here"
+	and builds[3].text.en == "/pingmark %h Build stairs here",
+	"tdm (no builds of its own): the default build wedges -- mirador, bunker, stairs -- through /pingmark");
 check(builds ~= nil and builds[2].show(0) == true and builds[2].show(1) == false, "shown only to a client with Teamplay");
 check(callouts_canonical("Build bunker here") == "Build bunker here", "an English reason is itself");
 check(callouts_canonical(l10n_get_str_lang("fr", {en = "Build mirador here"})) == "Build mirador here",

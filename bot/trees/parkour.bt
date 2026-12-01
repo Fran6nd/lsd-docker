@@ -13,17 +13,16 @@
 # navigation's business, not the tree's.
 
 tree parkour:
-select
-	pick every=1 sticky=0.2 noise=0
-		option none grenade_near x100         # a grenade at its feet (its own team's cannot hurt it, but it does not know whose)
-			do evade
-		option none harmful_water x60         # in the water, if it ever is: out
-			do leave_water
-		option none has_order x30             # the server said so
-			do obey
-		option none always                    # the run: the tent at the end
-			do go_to own_base 1
-	limit 1
+pick every=1 sticky=0.2 noise=0
+	option none grenade_near x100             # a grenade at its feet (its own team's cannot hurt it, but it does not know whose)
+		do evade
+	option none harmful_water x60             # in the water, if it ever is: out
+		do leave_water
+	option none has_order x30                 # the server said so
+		do obey
+	option none always                        # the run: the tent at the end
+		do go_to own_base 1
+	option none always x0.01                  # nothing else can be done: the net, chosen again with the rest at every choice
 		do look_around                        # no way just now (a body in mid-air, a map with no tent): a look, and again
 
 # Beside the above, at every decision.

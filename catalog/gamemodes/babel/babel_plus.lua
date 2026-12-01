@@ -24,7 +24,12 @@
 -- made by the first botlink_add and by nothing here -- this lays out each
 -- team's STAIR to the platform and tells the bots, once a second, through
 -- the bridge (bot/TREES.md section 13):
---   edit=all                    a tower is built (sent once)
+--   edit=dig                    what the bots' ROUTES may do: dig their way
+--                               (out of a hole, through a wall), not build
+--                               it -- the team's way up is its stair, which
+--                               the bots build as a structure (build_part);
+--                               a route that builds lays a line of its own
+--                               (sent once)
 --   zone=<platform> both; <each team's tower area> nodig for it and
 --                               nobuild for the other (babel_protect)
 --                               (babel refuses them there)
@@ -537,7 +542,13 @@ local cut_at = {};
 local function tell_bots()
 	if (not bots_told) then
 		bots_told = true;
-		botlink_set("edit", "all");
+		-- routes dig, they do not build: live (2026-12-01) with edit=all,
+		-- two blocks of three the bots placed were their routes' own
+		-- pillars and bridges up to wherever they went -- lines of their
+		-- own, never joined, the team's stair waiting -- while what the
+		-- trees build (the stair, its second row, its links, an order)
+		-- needs no setting (bot/TREES.md, `edit`)
+		botlink_set("edit", "dig");
 		-- the platform (babel refuses edits under and round it), and
 		-- babel_protect's rules, for each team's routes and hands: nothing
 		-- broken in its own tower area, nothing built in the other's (a

@@ -250,7 +250,7 @@ do
 	eq(#SETS, 0, "a link but no engine bot among the players: still nothing");
 	BOTS[0], BOTS[2] = true, true;
 	run(15);
-	eq(last("edit", nil), "all", "edit=all, for a tower is built");
+	eq(last("edit", nil), "dig", "edit=dig: routes dig their way, the stair is the way up");
 	eq(sets_of("edit"), 1, "said once");
 	eq(last("zone", nil), "206 240 305 271; 205 239 306 272 z 1 1 nobuild; "
 		.. "128 240 225 271 nodig team 1; 128 240 225 271 nobuild team 2; "

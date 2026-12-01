@@ -244,6 +244,8 @@ static void test_walkway(void)
 	printf("a ping from a narrow walkway high over the ground: the stair stays over it\n");
 	bs_box(s, 250, 250, 4, 262, 262, 4, 1);                /* a platform at z 4 */
 	bs_box(s, 241, 230, 20, 249, 290, 22, 1);              /* a walkway nine wide, its floor at z 20 */
+	bs_box(s, 241, 230, 23, 249, 231, G - 1, 1);           /* on walls at its ends (a slab in the air falls at */
+	bs_box(s, 241, 289, 23, 249, 290, G - 1, 1);           /* the first block dug from it: the server's collapse) */
 	bs_start(s);
 	bs_set(s, BL_NO_PLAYER, "edit=all");
 	snprintf(ring, sizeof ring, "zone=250 250 262 262; 249 249 263 263 z 4 4 nobuild");

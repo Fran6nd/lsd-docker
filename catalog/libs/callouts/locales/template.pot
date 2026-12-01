@@ -188,10 +188,12 @@ msgid "Intel here"
 msgstr ""
 
 #: catalog/libs/callouts/callouts/babel.lua
+#: catalog/libs/callouts/callouts/default.lua
 msgid "Build stairs here"
 msgstr ""
 
 #: catalog/libs/callouts/callouts/babel.lua
+#: catalog/libs/callouts/callouts/default.lua
 msgid "Your squad of bots builds a stair up to here"
 msgstr ""
 

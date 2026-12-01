@@ -2681,6 +2681,42 @@ static double turn_phase(int idx)
 	return DECIDE_PERIOD * (f - floor(f));
 }
 
+void bc_edit_sent(bc_bot *b, int x0, int y0, int z0, int x1, int y1, int z1, int build, int route)
+{
+	bc_engine *e = b->e;
+	const bc_nav_protect *parts = build ? bc_parts_for(e, e->w.players[b->pid].team) : NULL;
+	int n = abs(x1 - x0) + abs(y1 - y0) + abs(z1 - z0), k;
+
+	e->stats.edits++;
+	for (k = 0; k <= n; k++) {
+		int x = x0 + (n ? (x1 - x0) * k / n : 0), y = y0 + (n ? (y1 - y0) * k / n : 0), z = z0 + (n ? (z1 - z0) * k / n : 0);
+		int part = parts && bc_nav_protect_has(parts, x, y, z);
+
+		e->edit_min[!build ? (route ? BC_ED_ROUTE_DIG : BC_ED_WORD_DIG)
+		            : route ? (part ? BC_ED_ROUTE_PART : BC_ED_ROUTE_BUILD) : (part ? BC_ED_WORD_PART : BC_ED_WORD_BUILD)]++;
+	}
+}
+
+/* EDITS A MINUTE: what the bots built and dug, said once a minute (what
+ * dev/live-*.sh sum): the blocks a team's structures got, and those its
+ * routes laid on the way somewhere */
+static void edits_said(bc_engine *e)
+{
+	const uint32_t *m = e->edit_min;
+
+	if (e->edit_said_at <= 0.0)
+		e->edit_said_at = e->now;
+	if (e->now - e->edit_said_at < 60.0)
+		return;
+	if (m[0] | m[1] | m[2] | m[3] | m[4] | m[5])
+		bc_engine_log(e, 1, "edits a minute: built %u for structures (%u by words, %u by routes), %u loose (%u by routes, %u by words); dug %u (%u by routes)",
+		              m[BC_ED_WORD_PART] + m[BC_ED_ROUTE_PART], m[BC_ED_WORD_PART], m[BC_ED_ROUTE_PART],
+		              m[BC_ED_ROUTE_BUILD] + m[BC_ED_WORD_BUILD], m[BC_ED_ROUTE_BUILD], m[BC_ED_WORD_BUILD],
+		              m[BC_ED_ROUTE_DIG] + m[BC_ED_WORD_DIG], m[BC_ED_ROUTE_DIG]);
+	memset(e->edit_min, 0, sizeof e->edit_min);
+	e->edit_said_at = e->now;
+}
+
 void bc_engine_think(bc_engine *e, const bl_world *world, bl_intent *intents,
                      float dt, int budget)
 {
@@ -2692,6 +2728,7 @@ void bc_engine_think(bc_engine *e, const bl_world *world, bl_intent *intents,
 	e->now += (double)dt;
 	e->stats.thinks++;
 	e->stats.last_expansions = 0;
+	edits_said(e);
 
 	e->world_dt += dt;
 	fresh = !e->have_world || world->tick != e->last_tick;

@@ -117,8 +117,12 @@ static void on_build(bs_sim *s, int pid, int x, int y, int z, uint32_t color)
 /* A PERSON LEADS. He joins: he is a leader, and the bots close to him
  * fall in. His build ping: his squad builds the mirador there, in its
  * colours, nothing refused for sight, and none of it where his team may
- * not build. A bot that leads nobody pings the same: nothing. */
-static void test_person_orders(void)
+ * not build. A bot that leads nobody pings the same: nothing. With the
+ * routes allowed to edit (`edit=all`, as babel sets it) and with the
+ * server's default -- the setting unset: routes only walk and jump, as in
+ * ctf and tdm, where (live, 2026-12-01) nothing ordered was ever built:
+ * the words that build asked the routes' setting too. */
+static void person_orders(const char *edit)
 {
 	bs_sim *s = bs_new(G, 8);
 	bc_bp_cell cells[512];
@@ -127,13 +131,14 @@ static void test_person_orders(void)
 	char name[16];
 	bc_blueprint *bp;
 
-	printf("a person leads: close bots fall in; his build ping is built by them\n");
+	printf("a person leads: close bots fall in; his build ping is built by them (%s)\n", edit ? edit : "edit unset");
 	s->have_tents = 1;
 	s->tent[0].x = 160.5f; s->tent[0].y = 256.5f; s->tent[0].z = (float)G - 2.25f;
 	s->tent[1].x = 400.5f; s->tent[1].y = 256.5f; s->tent[1].z = (float)G - 2.25f;
 	bs_start(s);
 	CHECK(load(s, "mirador"));
-	bs_set(s, BL_NO_PLAYER, "edit=all");
+	if (edit)
+		bs_set(s, BL_NO_PLAYER, edit);
 	/* a strip his team may not build on, across a corner of the footprint */
 	bs_set(s, BL_NO_PLAYER, "zone=246 256 246 270 nobuild team 1");
 	bs_add(s, 9, 0, 1, 5, BL_GUN_RIFLE, 1, 236.5f, 258.5f, 1, 0);
@@ -196,6 +201,12 @@ static void test_person_orders(void)
 		CHECK(built_in_zone == 0);
 	}
 	bs_free(s);
+}
+
+static void test_person_orders(void)
+{
+	person_orders("edit=all");
+	person_orders(NULL);
 }
 
 /* A STAIR TO HERE (babel's Build pie: "Build stairs here"). A platform

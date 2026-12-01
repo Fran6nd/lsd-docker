@@ -1,4 +1,4 @@
--- dev/live/probe.lua -- what dev/live-babel.sh measures inside the server
+-- dev/live/probe.lua -- what dev/live-bots.sh measures inside the server
 --
 -- Loaded into a running server with `lsdctl exec 'exec dofile(...)'`
 -- (the harness copies it in); loading it again changes nothing. It only

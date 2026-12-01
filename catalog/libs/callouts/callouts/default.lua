@@ -16,5 +16,7 @@ return {
 			tooltip = {en = "Your squad of bots builds a watchtower here"}},
 		{key = "bunker", label = {en = "Build bunker here"},
 			tooltip = {en = "Your squad of bots builds a bunker here"}},
+		{key = "stairs", label = {en = "Build stairs here"},
+			tooltip = {en = "Your squad of bots builds a stair up to here"}},
 	},
 };

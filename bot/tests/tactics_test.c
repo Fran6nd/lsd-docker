@@ -426,7 +426,7 @@ static void roof_pass(const char *edit, int enemy, unsigned *plans, int *on_roof
 		if (i >= 60 * 10 && i < 60 * 40) {
 			*keys_ticks += (s->intents[0].keys & 15) != 0;
 			leaf_of(s, 0, leaf, sizeof leaf);
-			*hold_ticks += !strcmp(leaf, "hold");
+			*hold_ticks += !strcmp(leaf, "hold") || !strcmp(leaf, "camp");     /* watching from there */
 		}
 	}
 	*plans = bc_engine_stats_get(s->e)->plans;
@@ -443,8 +443,11 @@ static void test_roof(void)
 	double down, down2;
 
 	printf("a bot on a roof with no way down\n");
-	roof_pass("edit=none", 1, &plans, &on, &keys, &hold, &shots, &down, &hp);
-	printf("  no edits, 60 s: %u searches for a route; still on the roof: %s; from 10 to 40 s a movement key down on %d of 1800 ticks, `hold` on %d;\n"
+	/* no edits at all: the server lets nobody dig or build anywhere (the
+	 * setting edit is the routes' alone: the words -- build_perch -- would
+	 * build their way off it otherwise) */
+	roof_pass("zone=0 0 511 511", 1, &plans, &on, &keys, &hold, &shots, &down, &hp);
+	printf("  no edits, 60 s: %u searches for a route; still on the roof: %s; from 10 to 40 s a movement key down on %d of 1800 ticks, `hold` or `camp` on %d;\n"
 	       "  a man in sight from 40 s: %d rounds fired at him\n", plans, on ? "yes" : "NO", keys, hold, shots);
 	CHECK(on && hp == 100);
 	CHECK(plans <= 12);
