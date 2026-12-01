@@ -1215,4 +1215,8 @@ DONE (commit), BLOCKED (on what).
   lsdctl command gives it); the schema names no list for conditions,
   actions, scores, values (the editor keeps their plural names); a long
   guard is cut on its card ("... < 20 vox...").
-
+  Kept for debugging: tools/tree-editor/dev/ -- render.py (the window
+  and every diagram to PNG, no screen; also with another checkout of the
+  editor, for "before" shots), e2e.py (one real run on Docker that checks
+  nothing is left), duel.bt (the owner's example); the README's "Looking
+  at it without a screen".
