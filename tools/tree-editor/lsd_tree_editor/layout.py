@@ -48,7 +48,7 @@ FRAME_PAD = 12.0          # inside a frame, around what it holds
 FRAME_HEAD = 22.0         # the frame's title line
 
 # A
-A_WIDTH = 300.0
+A_WIDTH = 320.0
 A_INDENT = 34.0           # a child's left edge, from its parent's
 A_RAIL = 15.0             # the line down to the children, from the parent's left edge
 A_VGAP = 8.0              # between a card and the next one down

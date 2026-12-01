@@ -114,20 +114,22 @@ class PropertyPanel(QScrollArea):
         form = QFormLayout()
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         lay.addLayout(form)
-        gone = M.left_out(node)
+        gone = M.left_out(self.schema, node)
         for p in info.get("params", []):            # every param of its kind, as the schema says
             t, name = p.get("type"), p.get("name", "")
             if name in gone:
                 continue
             if t == "trait":
                 self._trait(form, node, p)
+            elif t in M.WORD_LISTS and p.get("or"):
+                self._condition(form, node, p, lay)
             elif t in M.WORD_LISTS:
                 self._word(form, node, p, lay)
             elif t == "tree":
                 self._ref(form, node, p)
             elif t == "enum":
                 self._enum(form, node, p)
-            elif t == "number" and info.get("parent"):
+            elif t == "number" and kind in M.option_kinds(self.schema):
                 self._factor(form, node, p)
             elif t == "number":
                 self._number(form, node, name, p)
@@ -190,6 +192,129 @@ class PropertyPanel(QScrollArea):
             form.addRow("", d)
         self._args(form, node, info.get("args", []))
 
+    def _replace(self, node: dict, new: dict) -> None:
+        """Ask for the node to become `new`: its changed fields, and those it has no more."""
+        keep = set(M.READ_ONLY_FIELDS) | {"children"}
+        changes = {k: v for k, v in new.items() if k not in keep and node.get(k) != v}
+        changes.update({k: None for k in node if k not in new and k not in keep})
+        if changes:
+            self._emit(changes)
+
+    def _condition(self, form: QFormLayout, node: dict, spec: dict, lay: QVBoxLayout) -> None:
+        """A condition (or a score) that may be a named word or a comparison of a
+        value: the form chosen, then its fields."""
+        kind = node.get("kind", "")
+        how = QComboBox()
+        how.addItem(f"a named {spec.get('type', 'word')}", "word")
+        how.addItem("a comparison of a value", "comparison")
+        how.setToolTip("Switching keeps what can be kept: a word that is short for a comparison becomes it")
+        is_cmp = M.is_comparison(self.schema, node)
+        how.setCurrentIndex(1 if is_cmp else 0)
+
+        def switch(*_):
+            form_ = how.currentData()
+            if form_ != ("comparison" if M.is_comparison(self.schema, node) else "word"):
+                try:
+                    self._replace(node, M.to_form(self.schema, node, form_))
+                except M.EditError as e:
+                    self.refused.emit(str(e))
+
+        how.activated.connect(switch)
+        form.addRow(self._label("written as", "a word, or a comparison"), how)
+        self.fields["form"] = how
+        if not is_cmp:
+            self._word(form, node, spec, lay)
+            sf = M.short_for(self.schema, node)
+            if sf is not None:
+                neg, value, args, op, number = sf
+                said = f"{'unless ' if neg else ''}{' '.join([value, *args, op, number])}"
+                b = QPushButton(f"Write it as {said}")
+                b.setToolTip("It is short for that comparison: the same answer, always")
+                b.clicked.connect(lambda: self._try_replace(node, lambda: M.as_comparison(self.schema, node)))
+                form.addRow(self._label("short for", said), b)
+                self.fields["expand"] = b
+            return
+        vf, of, nf = M.comparison_fields(self.schema, kind)
+        value = QComboBox()
+        for v in M.word_list(self.schema, "value"):
+            value.addItem(v["name"], v["name"])
+            value.setItemData(value.count() - 1, f"{v.get('doc', '')} ({v.get('unit', '')})",
+                              Qt.ItemDataRole.ToolTipRole)
+        value.setCurrentIndex(max(0, value.findData(node.get(vf))))
+
+        def chosen(*_):
+            v = value.currentData()
+            if v != node.get(vf):
+                self._emit(M.comparison(self.schema, kind, v, op=node.get(of)))
+
+        value.activated.connect(chosen)
+        form.addRow(self._label(vf, "one of the values"), value)
+        self.fields[vf] = value
+        info = M.word_info(self.schema, "value", node.get(vf, ""))
+        if info.get("doc"):
+            d = QLabel(info["doc"])
+            d.setWordWrap(True)
+            d.setEnabled(False)
+            form.addRow("", d)
+        self._args(form, node, info.get("args", []))
+        op = QComboBox()
+        for o in M.operators(self.schema):
+            op.addItem(f"{o['op']}   ({o.get('doc', '')})", o["op"])
+        op.setCurrentIndex(max(0, op.findData(node.get(of))))
+        op.activated.connect(lambda *_: op.currentData() != node.get(of) and self._emit({of: op.currentData()}))
+        form.addRow(self._label(of, "the operator"), op)
+        self.fields[of] = op
+        self._measure(form, node, nf, info)
+        note = (self.schema or {}).get("comparison", {}).get("unknown", "")
+        if note and info.get("doc", "").find("unknown") >= 0:
+            n = QLabel(note[:1].upper() + note[1:] + ".")
+            n.setWordWrap(True)
+            n.setEnabled(False)
+            form.addRow("", n)
+
+    def _measure(self, form: QFormLayout, node: dict, name: str, info: dict) -> None:
+        """The number a value is compared with: in the value's unit and range,
+        with a slider when the range is known at both ends."""
+        unit = info.get("unit", "")
+        spin = QDoubleSpinBox()
+        spin.setLocale(QLocale.c())
+        spin.setDecimals(2)
+        lo, hi = float(info.get("min", -1e9)), float(info.get("max", 1e9))
+        spin.setRange(lo, hi)
+        spin.setSingleStep(0.05 if hi - lo <= 1 else 1)
+        spin.setValue(float(node.get(name, lo)))
+        if unit:
+            spin.setSuffix(f" {unit}")
+
+        def done():
+            v = round(spin.value(), 4)
+            if abs(v - float(node.get(name, 0))) > 1e-9:
+                self._emit({name: v})
+
+        spin.editingFinished.connect(done)
+        row = QWidget()
+        h = QHBoxLayout(row)
+        h.setContentsMargins(0, 0, 0, 0)
+        if "min" in info and "max" in info:
+            slider = QSlider(Qt.Orientation.Horizontal)
+            slider.setRange(0, 1000)
+            slider.setValue(round((spin.value() - lo) / (hi - lo) * 1000) if hi > lo else 0)
+            slider.valueChanged.connect(lambda v: spin.setValue(lo + (hi - lo) * v / 1000))
+            slider.sliderReleased.connect(done)
+            h.addWidget(slider, 1)
+            self.fields[name + "_slider"] = slider
+        h.addWidget(spin)
+        rng = " to ".join(f"{float(info[k]):g}" for k in ("min", "max") if k in info) if "max" in info else \
+            (f"{float(info['min']):g} or more" if "min" in info else "any")
+        form.addRow(self._label(name, f"{unit or 'number'}, {rng}"), row)
+        self.fields[name] = spin
+
+    def _try_replace(self, node: dict, make) -> None:
+        try:
+            self._replace(node, make())
+        except M.EditError as e:
+            self.refused.emit(str(e))
+
     def _args(self, form: QFormLayout, node: dict, specs: list[dict]) -> None:
         values = [str(a) for a in node.get("args", [])]
         edits = []
@@ -206,7 +331,7 @@ class PropertyPanel(QScrollArea):
                 if a.get("type") == "place":
                     for p in (self.schema or {}).get("places", []):
                         e.setItemData(e.findData(p["name"]), p.get("doc", ""), Qt.ItemDataRole.ToolTipRole)
-                    for sp in M.script_places(self.doc):
+                    for sp in M.script_places(self.schema, self.doc):
                         e.addItem(sp, sp)
                         e.setItemData(e.count() - 1, "a place a server script names (it sets it)",
                                       Qt.ItemDataRole.ToolTipRole)
@@ -216,7 +341,8 @@ class PropertyPanel(QScrollArea):
                     e.setCurrentText(value)
                 e.activated.connect(lambda *_: self._commit_args(specs))
                 if e.isEditable():
-                    e.lineEdit().setPlaceholderText(f"or {M.SCRIPT_PLACE}name: a place a server script sets")
+                    e.lineEdit().setPlaceholderText(f"or {M.script_prefix(self.schema)}name: a place a server "
+                                                    "script sets")
                     e.lineEdit().editingFinished.connect(lambda: self._commit_args(specs))
                 get = (lambda e=e: (e.currentData() if e.currentIndex() >= 0 and e.currentText() == e.itemText(
                     e.currentIndex()) else e.currentText()) or "")
@@ -364,7 +490,7 @@ class PropertyPanel(QScrollArea):
         for n in M.tree_names(self.doc):
             if n != here:
                 box.addItem(n, n)
-        for n, says in M.ENGINE_TREES.items():
+        for n, says in M.engine_trees(self.schema).items():
             box.addItem(n, n)
             box.setItemData(box.count() - 1, says, Qt.ItemDataRole.ToolTipRole)
         box.setCurrentIndex(max(0, box.findData(node.get(field, ""))))
@@ -384,8 +510,8 @@ class PropertyPanel(QScrollArea):
             b = QPushButton(f"Edit the tree {name} (used in {n} place{'s' if n != 1 else ''})")
             b.clicked.connect(lambda: self.open_tree.emit(name))
             form.addRow("", b)
-        elif name in M.ENGINE_TREES:
-            d = QLabel(M.ENGINE_TREES[name])
+        elif name in M.engine_trees(self.schema):
+            d = QLabel(M.engine_trees(self.schema)[name])
             d.setWordWrap(True)
             d.setEnabled(False)
             form.addRow("", d)

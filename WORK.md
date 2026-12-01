@@ -1179,3 +1179,40 @@ DONE (commit), BLOCKED (on what).
   bot_threads over 64 makes botd exit 2; ci.yml could run make -C bot
   all tools test once Ubuntu builds; nav lead 8 only partly read; and
   batch 1's open list.
+- 2026-12-01 (review of 25-26 Nov, batch 3: the tree editor on schema 3;
+  only tools/tree-editor). model.py reads the schema in ONE place and
+  keeps no table of its own that could disagree (engine_trees, the _also
+  suffix, the @ of a script's place, roll's leaves_out, tries, the
+  block's roles, the operators, the values); an engine of an older
+  schema is refused by the same probe as an image too old -- so the
+  default image, ghcr.io/fran6nd/lsd-docker:latest, is refused until a
+  release carries schema 3 (lsd-docker:rel does). COMPARISONS: a guard
+  or an option's score is written as a word or as a comparison in
+  Properties (value with its typed arguments, operator, a number with
+  the value's unit and range); a shorthand says what it is short for and
+  becomes it in one action; a card reads "enemy_distance < 5 voxels";
+  "Who chooses what" gives a compared value a slider over its range and
+  an "unknown" box. BLOCKS: one card -- the condition its head, "then"
+  numbered under it, "else" a label with its branch; removing or adding
+  the otherwise branch and "Make it a block" are actions of their own;
+  the last node of a then-branch cannot be deleted (said before the
+  compiler would). "If ... then ... otherwise ..." inserts the block,
+  comparisons offered first: the owner's sentence is three choices and
+  a number. An old select / seq / if is still drawn as a decision and
+  can be turned into blocks: exactly (seq(if C, ...) -> if C), or into
+  if / else with the difference said in the action's name (a failing
+  first branch no longer falls to the second). Bugs: the left pane's
+  note overlapped its neighbour at 1440x900 (a test measures every
+  label and button); a rolling pick's "%" was factor / sum -- now the
+  share a crowd drew, with the crowd said, else "x0.5 of 2.05". The
+  zoom bar is a bar under the view. Keys for every tree action but
+  Delete (menu only, on purpose); no two actions share one (tested).
+  Tests 116 -> 123, none skipped; fixtures/schema.json regenerated
+  (schema 3); test_conditional_decisions rewritten for the block form.
+  A real run on lsd-docker:rel: the example made by the image's engine,
+  applied, reverted, nothing left. GREEN: the editor's pytest,
+  dev/test.sh. Open: what the engine wrote into items / extras (no
+  lsdctl command gives it); the schema names no list for conditions,
+  actions, scores, values (the editor keeps their plural names); a long
+  guard is cut on its card ("... < 20 vox...").
+

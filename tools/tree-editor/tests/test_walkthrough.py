@@ -14,7 +14,8 @@ pytest.importorskip("PySide6")
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from test_diagram import idle, real  # noqa: E402,F401
-from test_ui import launch, until, window  # noqa: E402,F401
+from test_ui import launch, type_text, until, window  # noqa: E402,F401
+from PySide6.QtCore import QPointF  # noqa: E402
 from lsd_tree_editor import model as M  # noqa: E402
 from lsd_tree_editor.ui import IF_THEN_OTHERWISE  # noqa: E402
 
@@ -269,59 +270,182 @@ def test_new_from_the_games_tree(window):
 
 
 def test_conditional_decisions(real, window):
-    """"if the nearest enemy is nearer than 5: fight back, otherwise hide", in one
-    step, drawn as a decision; and weighed and conditional together."""
+    """The owner's example in one step -- "if enemy_distance < 5: do fight,
+    else: do take_cover" -- as a block, drawn as one decision; its branches
+    edited; weighed and conditional together."""
     w, d = window, window.diagram
     pal = Answers(w)
     w.act_new.trigger()
     assert until(lambda: w.doc is not None and w._busy == 0 and d.root == "mine")
-    # Insert > If ... then ... otherwise ..., after the root's first child
+    # Insert > If ... then ... otherwise ...: a comparison is offered first
     select(w, ("mine", (0,)))
-    pal(IF_THEN_OTHERWISE[:2], ("if", "enemy_within"), ("do", "fight"), ("do", "take_cover"))
+    pal(IF_THEN_OTHERWISE[:2], ("if", ("value", "enemy_distance")), ("do", "fight"), ("do", "take_cover"))
     w.insert_node("after")
     done(w)
+    assert pal.titles[1].startswith("If...")
     path = ("mine", (1,))
-    dec = node(w, path)
-    assert [c["kind"] for c in dec["children"]] == ["seq", "do"]
-    assert d.selected == ("mine", (1, 0, 0))                      # the condition, to set its number
-    assert "enemy_within" in w.panel.fields["cond"].currentText()
-    change(w, ("mine", (1, 0, 0)), args=["5"])
-    assert "\tselect\n\t\tseq\n\t\t\tif enemy_within 5\n\t\t\tdo fight\n\t\tdo take_cover\n" in w.text()
-    # drawn as a decision: the guard in the branch's card, "otherwise" on the last
+    assert d.selected == path
+    change(w, path, op="<", number=5)
+    assert "\tif enemy_distance < 5\n\t\tdo fight\n\telse\n\t\tdo take_cover\n" in w.text()
+    # drawn as one decision: the if is the head, then its branch, the else a label of the other
     blk = next(b for b in d.drawing.blocks if b.core[0] == path)
-    assert blk.decision and blk.kids[0].guards == 1 and blk.kids[0].is_guard(("mine", (1, 0, 0)))
-    assert blk.kids[-1].otherwise and not blk.kids[0].otherwise
-    assert [k.core[1].get("action") for k in blk.kids[0].kids] == ["fight"]
-    # make an option's child conditional: weighed, then conditional
-    w.act_new.trigger()
-    assert until(lambda: w.doc is not None and w._busy == 0 and d.root == "mine")
+    assert blk.block and [k.role for k in blk.kids] == ["", "otherwise"]
+    assert [k.order for k in blk.kids] == [1, 0]
+    other = blk.kids[1]
+    assert other.kids[0].core[1]["action"] == "take_cover"
+    from lsd_tree_editor.diagram import row_words
+    assert row_words(w.session.schema, blk.core[1]) == ("if", "enemy_distance < 5 voxels", "")
+    # the else is not deleted by accident; removing the branch is its own action
+    d.select(other.core[0], other.key, emit=True)
+    idle(w)
+    w.delete_selected()
+    refused(w, "Remove the otherwise branch")
+    assert w.act_remove_otherwise.isEnabled() and not w.act_add_otherwise.isEnabled()
+    w.act_remove_otherwise.trigger()
+    done(w)
+    assert "else" not in w.text() and node(w, path)["children"][0]["action"] == "fight"
+    # the only thing a block does when it holds cannot be deleted: the block would be left empty
+    select(w, ("mine", (1, 0)))
+    w.delete_selected()
+    refused(w, "a block needs it")
+    # an otherwise branch added back, then a step more in each branch
+    select(w, path)
+    pal(("do", "take_cover"))
+    w.act_add_otherwise.trigger()
+    done(w)
+    assert node(w, ("mine", (1, 1)))["kind"] == "else"
+    select(w, path)
+    pal(("do", "crouch"))
+    w.insert_node("child")                          # a block's child: at the end of its then-branch
+    done(w)
+    assert [c.get("action", c["kind"]) for c in node(w, path)["children"]] == ["fight", "crouch", "else"]
+    select(w, ("mine", (1, 1)))                     # Alt+Down at the end of the branch: it stays in it
+    w._move_selected(1)
+    refused(w, "last in its branch")
+    # dragged into the otherwise branch
+    blk = next(b for b in d.drawing.blocks if b.core[0] == path)
+    crouch = blk.kids[1]
+    bx = d.drawing.box[crouch.key]
+    d.begin_drag(crouch, QPointF(bx.x + 5, bx.y + 5))
+    tgt = next(t for t in d._drag["targets"] if t[2].role == "otherwise" and t[3] == 0)
+    d._drag["target"] = tgt
+    d.drop()
+    done(w)
+    assert [c.get("action") for c in node(w, ("mine", (1, 1)))["children"]] == ["crouch", "take_cover"]
+    # a leaf condition made a block; unless reads unless
+    select(w, ("mine", (0, 0)))
+    pal(("do", "fight"))
+    w.act_make_block.trigger()
+    done(w)
+    assert node(w, ("mine", (0, 0)))["children"][0]["action"] == "fight"
+    # a block inside an option (weighed, then conditional); a pick in a branch (conditional, then weighed)
     select(w, ("mine", ()))
-    pal(("pick", None), ("option", "always"), ("do", "seek"))
+    pal(("pick", None), ("option", ("value", "health")), ("do", "seek"))
     w.insert_node("child")
     done(w)
-    opt_child = ("mine", (2, 0, 0))
-    assert node(w, opt_child)["action"] == "seek"
-    select(w, opt_child)
-    pal(("if", "health_below"), ("do", "retreat"))
+    opt = ("mine", (3, 0))
+    assert w.text().count("option none health <") == 1                    # a comparison as the score
+    change(w, opt, op="<", number=40)
+    assert "option none health < 40" in w.text()
+    select(w, ("mine", (3, 0, 0)))
+    pal(("unless", ("value", "ammo")), ("do", "retreat"))
     w.act_conditional.trigger()
     done(w)
-    inner = node(w, ("mine", (2, 0, 0)))
-    assert inner["kind"] == "select" and inner["children"][1]["action"] == "seek"
-    assert inner["children"][0]["children"][0]["cond"] == "health_below"
-    # and a pick inside a branch: conditional, then weighed
-    select(w, ("mine", (2, 0, 0, 0, 1)))
+    inner = node(w, ("mine", (3, 0, 0)))
+    assert inner["kind"] == "unless" and inner["children"][1]["children"][0]["action"] == "seek"
+    blk = next(b for b in d.drawing.blocks if b.core[0] == ("mine", (3, 0, 0)))
+    assert row_words(w.session.schema, blk.core[1])[0] == "unless"
+    select(w, ("mine", (3, 0, 0, 0)))
     pal(("pick", None), ("option", "enemy_visible"), ("do", "fight"))
     w.insert_node("after")
     done(w)
-    assert node(w, ("mine", (2, 0, 0, 0, 2)))["kind"] == "pick"
+    assert node(w, ("mine", (3, 0, 0, 1)))["kind"] == "pick"
     w.check()
     assert until(lambda: w._busy == 0 and w.outline_fresh) and w.problems.topLevelItemCount() == 0
-    # the guard moves on its own with Alt+arrows; past the action it is a guard no longer
-    d.select(("mine", (2, 0, 0, 0, 0)), emit=True)
-    w._move_selected(1)
+
+
+def test_comparisons_in_properties(real, window):
+    """A guard and a score are a named word or a comparison: switching keeps
+    what can be kept; a shorthand shows and becomes what it is short for."""
+    w = window
+    schema = w.session.schema
+    w.act_new.trigger()
+    assert until(lambda: w.doc is not None and w._busy == 0)
+    guard = ("mine", (0, 0))                                # if enemy_visible
+    change(w, guard, cond="health_below", args=["30"])
+    select(w, guard)
+    assert w.panel.fields["form"].currentData() == "word" and "health < 30" in w.panel.fields["expand"].text()
+    w.panel.fields["expand"].click()                       # in one action: the comparison it is short for
+    done(w)
+    assert "if health < 30" in w.text()
+    select(w, guard)
+    f = w.panel.fields
+    assert f["form"].currentData() == "comparison" and f["value"].currentData() == "health"
+    assert f["number"].suffix() == " hp" and f["number"].maximum() == 100 and "number_slider" in f
+    # back to a word: the one that is short for it
+    f["form"].setCurrentIndex(0)
+    f["form"].activated.emit(0)
+    done(w)
+    assert "if health_below 30" in w.text()
+    # a value with arguments, its range open above: a spin box, no slider
+    select(w, guard)
+    w.panel.fields["form"].setCurrentIndex(1)
+    w.panel.fields["form"].activated.emit(1)
+    done(w)
+    change(w, guard, value="distance", args=["own_base"], op=">=", number=20)
+    assert "if distance own_base >= 20" in w.text()
+    select(w, guard)
+    assert "number_slider" not in w.panel.fields and w.panel.fields["number"].suffix() == " voxels"
+    # a number out of the value's range: the engine refuses it, and says so
+    w.panel.changed.emit(guard, {"value": "health", "number": 500})
+    refused(w, "health")
+    # alone 25 is `unless mate_distance <= 25`: an if becomes an unless
+    change(w, guard, value=None, op=None, number=None, cond="alone", args=["25"])
+    select(w, guard)
+    w.panel.fields["expand"].click()
+    done(w)
+    assert "unless mate_distance <= 25" in w.text()
+    assert M.short_for(schema, {"kind": "option", "score": "quiet", "args": []})[1:] == ("since_enemy_seen", [], ">=", "20")
+
+
+def test_turning_guarded_branches_into_blocks(real, window):
+    """select (seq (if C, A), B): the branches become blocks with the same
+    behaviour; "if ... else" is offered saying what changes."""
+    w, d = window, window.diagram
+    w.act_new.trigger()
+    assert until(lambda: w.doc is not None and w._busy == 0)
+    select(w, ("mine", ()))
+    assert w.act_to_blocks.isEnabled() and "same behaviour" in w.act_to_blocks.text()
+    assert w.act_to_else.isEnabled() and "not tried" in w.act_to_else.text()
+    w.act_to_else.trigger()
+    done(w)
+    assert w.text().endswith("tree mine:\nif enemy_visible\n\tdo fight\nelse\n\tdo seek\n")
+    w.undo()
     idle(w)
-    assert node(w, ("mine", (2, 0, 0, 0, 1)))["cond"] == "health_below"
-    QApplication.processEvents()
+    select(w, ("mine", ()))
+    w.act_to_blocks.trigger()
+    done(w)
+    assert "select\n\tif enemy_visible\n\t\tdo fight\n\tdo seek\n" in w.text()
+
+
+def test_value_sliders_in_who_chooses_what(real, window):
+    """A value the tree compares gets its range and unit from --split, and
+    starts unknown (not given)."""
+    w = window
+    type_text(w, "tree duel:\npick every=1\n\toption none always\n\t\tif enemy_distance < 5\n"
+                 "\t\t\tdo fight\n\t\telse\n\t\t\tdo take_cover\n")
+    w.check()
+    assert until(lambda: w.doc is not None and w._busy == 0 and w.diagram.root == "duel")
+    w.side_tabs.setCurrentWidget(w.tuning_tab)
+    w.tuning.changed()
+    assert until(lambda: w.tuning.result is not None and w._busy == 0 and "enemy_distance" in w.tuning.sliders)
+    t = w.tuning
+    assert t.ranges["enemy_distance"]["unit"] == "voxels" and t.unknown["enemy_distance"].isChecked()
+    assert t.result["outcomes"][0]["what"].endswith("take_cover")          # unknown: the comparison is false
+    t.sliders["enemy_distance"].setValue(10)                               # near
+    assert until(lambda: "enemy_distance" in t.values and not t._timer.isActive() and not t._pending
+                 and w._busy == 0 and t.result["outcomes"][0]["what"].endswith("fight"))
+    assert not t.unknown["enemy_distance"].isChecked()
 
 
 def test_what_a_tree_is_for(real, window):

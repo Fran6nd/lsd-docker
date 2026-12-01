@@ -131,7 +131,7 @@ def main():
     state = json.loads(state_file.read_text()) if state_file.exists() else {}
     state.setdefault("containers", {})
     state.setdefault("volumes", {})
-    state.setdefault("images", ["lsd-tree-editor-test:dev", "old:image"])
+    state.setdefault("images", ["lsd-tree-editor-test:dev", "old:image", "v2:image"])
     with open(HOME / "calls.jsonl", "a") as f:
         f.write(json.dumps({"argv": argv, "stdin": stdin, "pid": os.getppid()}) + "\n")
 
@@ -245,6 +245,8 @@ def main():
             save(); out(cid)
         if image == "old:image":
             out('lsdctl: no command "bots" (lsdctl help)')
+        if image == "v2:image" and args[:2] == ["bots", "schema"]:
+            out(json.dumps({**json.loads(fixture("schema.json")), "version": 2}))
         entry = opts.get("--entrypoint", ["entrypoint"])[0]
         if entry == "sh":
             if MARK in args[-1]:

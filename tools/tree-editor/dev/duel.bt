@@ -1,0 +1,15 @@
+# The owner's example, for dev/render.py: if the nearest enemy is nearer
+# than 5, fight back; otherwise hide. A block in an option, and an option
+# whose score is a comparison.
+tree duel:
+pick every=1                                  # chosen again every second, so the if is asked again
+	option none enemy_visible
+		if enemy_distance < 5                 # near: fire back
+			do fight
+		else                                  # otherwise: hide
+			do take_cover
+	option caution health < 40 x2             # badly hurt: a comparison as the score
+		unless distance own_base < 20
+			do fall_back_by_cover own_base
+	option none always
+		do seek

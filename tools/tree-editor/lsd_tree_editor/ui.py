@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDial
                                QTabWidget, QToolBar, QTreeView, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from . import model as M
-from .diagram import Diagram, Palette, palette_entries
+from .diagram import Diagram, Palette, comparison_entries, palette_entries
 from .editor import CodeEditor, OutlineModel, fixed_font
 from .panel import PropertyPanel
 from .server import DEFAULT_IMAGE, ImageTooOld, ServerError, Session, Setup, one_team
@@ -296,8 +296,6 @@ class MainWindow(QMainWindow):
         form.addRow(self.team1_label, self.team1)
         form.addRow(self.team2_label, self.team2)
         form.addRow("Bot level", self.level)
-        form.addRow(self.set_bots_button)
-        form.addRow(self.bots_note)
 
         self.launch_button = QPushButton("Launch the server")
         self.launch_button.clicked.connect(self.launch)
@@ -331,6 +329,8 @@ class MainWindow(QMainWindow):
         server_box = QGroupBox("The server")
         box = QVBoxLayout(server_box)
         box.addLayout(form)
+        box.addWidget(self.set_bots_button)
+        box.addWidget(self.bots_note)               # in the column, not a form row: a form gives a wrapped label one line
         box.addLayout(buttons)
         box.addWidget(self.state_label)
         address_box = QGroupBox("Join it")
@@ -486,6 +486,7 @@ class MainWindow(QMainWindow):
         dv.setSpacing(0)
         dv.addLayout(dbar)
         dv.addWidget(self.diagram, 1)
+        dv.addWidget(self.diagram.bar)              # under the view: it covers no card
 
         text_label = QLabel("The text: what is kept, and what the engine runs")
         text_label.setEnabled(False)
@@ -615,6 +616,21 @@ class MainWindow(QMainWindow):
         self.act_conditional = action("If ... then ... otherwise it...", self.make_conditional, "Ctrl+Alt+I",
                                       tip="A condition before it: if it holds, something else is done; "
                                           "otherwise, this")
+        self.act_make_block = action("Make it a block...", self.make_block, "Ctrl+Alt+B",
+                                     tip="A condition with nothing under it gets what to do when it holds")
+        self.act_add_otherwise = action("Add an otherwise branch...", self.add_otherwise, "Ctrl+Alt+O",
+                                        tip="What the block does when its condition does not hold")
+        self.act_remove_otherwise = action("Remove the otherwise branch", self.remove_otherwise,
+                                           tip="The block's else, and what is in it")
+        self.act_to_blocks = action("Make its guarded branches if blocks (the same behaviour)", self.branches_to_blocks,
+                                    tip="Each child seq that begins with a condition becomes that condition's block: "
+                                        "it asks the condition, then does the rest in order, exactly as before")
+        self.act_to_else = action("Make it if ... else (if what the first branch does fails, the second is then "
+                                  "not tried)", self.decision_to_else,
+                                  tip="select (seq (if C, A), B) becomes if C: A, else: B. Not quite the same: "
+                                      "now when A fails the select goes on to B; the block answers A's failure")
+        self.act_as_comparison = action("Write it as the comparison it is short for", self.write_as_comparison,
+                                        tip="health_below 30 is health < 30: the same answer, always")
         self.act_move_up = action("Move earlier", lambda: self._move_selected(-1), "Alt+Up")
         self.act_move_down = action("Move later", lambda: self._move_selected(1), "Alt+Down")
         sep()
@@ -637,11 +653,11 @@ class MainWindow(QMainWindow):
         # the trees of the text: in the Tree menu, the tree list's menu, and the diagram's
         self.act_new_tree = action("New tree...", self.new_tree, "Ctrl+Alt+N")
         self.act_duplicate = action("Duplicate this tree...", self.duplicate_tree, "Ctrl+Alt+D")
-        self.act_delete_tree = action("Delete this tree", self.delete_tree)
-        self.act_make_first = action("Make it the tree the bots run", self.make_first,
+        self.act_delete_tree = action("Delete this tree", self.delete_tree)   # menu only: a whole tree, on purpose
+        self.act_make_first = action("Make it the tree the bots run", self.make_first, "Ctrl+Alt+M",
                                      tip="A text given to bots runs its first tree: this one moves first, "
                                          "its _also with it")
-        self.act_add_also = action("Add the tree beside it (_also)...", self.add_also,
+        self.act_add_also = action("Add the tree beside it (_also)...", self.add_also, "Ctrl+Alt+A",
                                    tip="A tree ticked just before this one at every decision: for what is done "
                                        "beside (a lamp, an item, a ping)")
         self.tree_actions = [self.act_new_tree, self.act_rename, self.act_duplicate, self.act_delete_tree,
@@ -1029,8 +1045,19 @@ class MainWindow(QMainWindow):
             a.setEnabled(fresh and bool(root))
         self.act_new_tree.setEnabled(fresh)
         self.act_make_first.setEnabled(fresh and bool(root) and M.run_tree(self.doc) != root)
-        self.act_add_also.setEnabled(fresh and bool(root) and not root.endswith(M.ALSO)
-                                     and M.tree(self.doc, root + M.ALSO) is None)
+        beside = M.companion(schema, root) if root else ""
+        self.act_add_also.setEnabled(fresh and bool(beside) and M.tree(self.doc, beside) is None)
+        block = node is not None and (M.is_block(schema, node) or kind in M.last_kinds(schema))
+        has_else = block and (kind in M.last_kinds(schema) or M.branches(schema, node)[1] is not None)
+        self.act_make_block.setEnabled(bool(ok) and kind in M.guard_kinds(schema) and bool(M.block_roles(schema, kind))
+                                       and not node.get("children"))
+        self.act_add_otherwise.setEnabled(bool(ok) and block and not has_else)
+        self.act_remove_otherwise.setEnabled(bool(ok) and block and has_else)
+        self.act_to_blocks.setEnabled(bool(ok) and any(M.guard_count(schema, c) for c in node.get("children", [])))
+        self.act_to_else.setEnabled(bool(ok) and kind == M.kind_that_tries(schema, "first")
+                                    and len(node.get("children", [])) == 2
+                                    and M.guard_count(schema, node["children"][0]) >= 1)
+        self.act_as_comparison.setEnabled(bool(ok) and M.short_for(schema, node) is not None)
         self.act_conditional.setEnabled(bool(ok) and not stays)
 
 
@@ -1131,7 +1158,7 @@ class MainWindow(QMainWindow):
     def _diagram_edit(self, name: str, args: tuple) -> None:
         if name == "move_by":
             path, delta = args
-            self.edit_doc("move it", lambda d: M.move_by(d, path, delta))
+            self.edit_doc("move it", lambda d: M.move_by(d, path, delta, self.session.schema))
         elif name == "move":
             path, parent, index = args
             self.edit_doc("move it", lambda d: M.move(d, path, parent, index, self.session.schema))
@@ -1145,7 +1172,7 @@ class MainWindow(QMainWindow):
     def _move_selected(self, delta: int) -> None:
         path = self.diagram.movable_path() if self._selected_path() is not None else None
         if path is not None:
-            self.edit_doc("move it", lambda d: M.move_by(d, path, delta))
+            self.edit_doc("move it", lambda d: M.move_by(d, path, delta, self.session.schema))
 
     def insert_node(self, where: str) -> None:
         """A palette of what may go there (from the schema), then the node is put in."""
@@ -1154,8 +1181,10 @@ class MainWindow(QMainWindow):
             self.status("Choose a node of the tree drawn first.")
             return
         node = M.node_at(self.doc, path)
-        if where == "child":
-            parent_path, index = path, len(node.get("children", []))
+        schema = self.session.schema
+        if where == "child":                     # a block's child goes at the end of its then-branch
+            then = M.branches(schema, node)[0] if M.is_block(schema, node) else node.get("children", [])
+            parent_path, index = path, len(then)
         else:
             if not path[1]:
                 self.status("A root has no siblings: add a child, or wrap it.")
@@ -1169,7 +1198,7 @@ class MainWindow(QMainWindow):
             return
         title = {"after": "Put after it", "before": "Put before it", "child": "Add a child"}[where] + \
             f" (under {parent.get('kind')})"
-        if any(M.may_hold(self.session.schema, parent, k) for k in M.TRIES):
+        if self._blocks_go(parent):
             entries = [IF_THEN_OTHERWISE] + entries
         chosen = self.pick_from_palette(entries, title)
         if not chosen:
@@ -1179,13 +1208,18 @@ class MainWindow(QMainWindow):
             self.make_node(kind, word, path[0])
         if new is None:
             return
-        deeper = (0, 0) if (kind, word) == IF_THEN_OTHERWISE[:2] else ()    # a decision: its condition chosen
+        self.edit_doc(f"put {kind or word} {word[1] if isinstance(word, tuple) else word if kind else ''}".strip(),
+                      lambda d: M.insert(d, parent_path, index, new, self.session.schema))
 
-        def put(d):
-            d2, sel = M.insert(d, parent_path, index, new, self.session.schema)
-            return d2, (sel[0], sel[1] + deeper)
+    def _blocks_go(self, parent: dict | None) -> list[str]:
+        """The kinds of block (if, unless) that may go under `parent` (None: a root)."""
+        schema = self.session.schema
+        return [k for k in sorted(M.guard_kinds(schema), key=self._kind_order)
+                if M.block_roles(schema, k) and (parent is None or M.may_hold(schema, parent, k))]
 
-        self.edit_doc(f"put {kind or word} {word if kind else ''}".strip(), put)
+    def _kind_order(self, kind: str) -> int:
+        names = [k["name"] for k in M.kinds(self.session.schema)]
+        return names.index(kind) if kind in names else len(names)
 
     def make_node(self, kind: str, word: str | None, here: str) -> dict | None:
         """A new node, complete: for each child it must have (a composite's
@@ -1291,7 +1325,7 @@ class MainWindow(QMainWindow):
         if new and new != old:
             drawn = self.diagram.root == old
             self.edit_doc(f"rename {old} to {new}",
-                          lambda d: (M.rename_tree(d, old, new)[0], (new, ()) if drawn else self.diagram.selected),
+                          lambda d: (M.rename_tree(d, old, new, self.session.schema)[0], (new, ()) if drawn else self.diagram.selected),
                           root=new if drawn else None)
 
     # ---- the trees of the text --------------------------------------------------
@@ -1303,7 +1337,7 @@ class MainWindow(QMainWindow):
         if not name:
             return ""
         try:
-            M._new_name(self.doc or {}, name, (self.session.schema or {}).get("limits", {}).get("name", 31))
+            M.check_name(self.doc or {}, name, self.session.schema)
         except M.EditError as e:
             self._edit_refused(title.lower(), str(e))
             return ""
@@ -1324,21 +1358,21 @@ class MainWindow(QMainWindow):
             return
         root = self._root_for(name, f"The tree {name} begins with")
         if root is not None:
-            self.edit_doc(f"make the tree {name}", lambda d: M.new_tree(d, name, root, after=self.diagram.root),
+            self.edit_doc(f"make the tree {name}", lambda d: M.new_tree(d, name, root, after=self.diagram.root, schema=self.session.schema),
                           root=name)
 
     def add_also(self) -> None:
         main = self.diagram.root
-        name = main + M.ALSO
+        name = M.companion(self.session.schema, main)
         root = self._root_for(name, f"{name}, ticked just before {main} at every decision, begins with")
         if root is not None:
-            self.edit_doc(f"make the tree {name}", lambda d: M.new_tree(d, name, root, after=main))
+            self.edit_doc(f"make the tree {name}", lambda d: M.new_tree(d, name, root, after=main, schema=self.session.schema))
 
     def duplicate_tree(self) -> None:
         old = self.diagram.root
         name = self._tree_name("Duplicate the tree", f"The copy of {old} is called", old + "_copy")
         if name:
-            self.edit_doc(f"copy {old} as {name}", lambda d: M.duplicate_tree(d, old, name), root=name)
+            self.edit_doc(f"copy {old} as {name}", lambda d: M.duplicate_tree(d, old, name, self.session.schema), root=name)
 
     def delete_tree(self) -> None:
         name = self.diagram.root
@@ -1353,10 +1387,10 @@ class MainWindow(QMainWindow):
 
     def make_first(self) -> None:
         name = self.diagram.root
-        self.edit_doc(f"make {name} the tree the bots run", lambda d: M.make_first(d, name), root=name)
+        self.edit_doc(f"make {name} the tree the bots run", lambda d: M.make_first(d, name, self.session.schema), root=name)
 
     def make_conditional(self) -> None:
-        """If a condition holds, something; otherwise the selected node, as it is."""
+        """If a condition holds, something; otherwise (`else`) the selected node, as it is."""
         path = self._selected_path()
         if path is None or self.doc is None:
             self.status("Choose a node of the tree drawn first.")
@@ -1371,32 +1405,85 @@ class MainWindow(QMainWindow):
                       lambda d: M.make_conditional(d, path, guard, then, self.session.schema))
 
     def _ask_guard(self) -> dict | None:
-        """A condition from the palette (the schema's guards and their words)."""
+        """A condition from the palette: first the comparisons of the values
+        (`if enemy_distance < ...`), then the named conditions; the number is
+        set in Properties after."""
         schema = self.session.schema
-        entries = [e for k in sorted(M.guard_kinds(schema), key=lambda k: [x["name"] for x in M.kinds(schema)].index(k))
-                   for e in palette_entries(schema, {"kind": M.next_kind(schema, "all"), "children": []}, {}, "")
-                   if e[0] == k]
-        chosen = self.pick_from_palette(entries, "If... (a condition; its numbers are set in Properties after)")
+        kinds = self._blocks_go(None)
+        entries = [e for k in kinds for e in comparison_entries(schema, k)] + \
+                  [e for k in kinds for e in palette_entries(schema, None, {}, "")
+                   if e[0] == k and not isinstance(e[1], tuple)]
+        chosen = self.pick_from_palette(entries, "If... (a comparison, or a condition; its number is set in "
+                                                  "Properties after)")
         return M.new_node(schema, chosen[0], chosen[1]) if chosen else None
 
     def _ask_branch(self, here: str, title: str) -> dict | None:
-        entries = palette_entries(self.session.schema, {"kind": M.next_kind(self.session.schema, "all"),
-                                                        "children": []}, self.doc or {}, here)
-        chosen = self.pick_from_palette(entries, title)
+        every = {"kind": M.kind_that_tries(self.session.schema, "all"), "children": []}
+        chosen = self.pick_from_palette(palette_entries(self.session.schema, every, self.doc or {}, here), title)
         return self.make_node(chosen[0], chosen[1], here) if chosen else None
 
     def if_then_otherwise(self, here: str) -> dict | None:
-        """The whole decision, asked in three steps: if, then, otherwise."""
+        """The whole decision, asked in three steps -- if, then, otherwise -- as a block."""
         guard = self._ask_guard()
         then = self._ask_branch(here, "If it holds, do") if guard is not None else None
         other = self._ask_branch(here, "Otherwise, do") if then is not None else None
         if other is None:
             return None
         try:
-            return M.if_then_otherwise(self.session.schema, guard, then, other)
+            return M.if_block(self.session.schema, guard, [then], [other])
         except M.EditError as e:
             self._edit_refused("if ... then ... otherwise", str(e))
             return None
+
+    def make_block(self) -> None:
+        """A condition with nothing under it becomes a block: what it does when it holds is asked."""
+        path = self._selected_path()
+        if path is None:
+            return
+        child = self._ask_branch(path[0], "When it holds, do")
+        if child is not None:
+            self.edit_doc("make it a block", lambda d: M.make_block(d, path, child, self.session.schema))
+
+    def _block_path(self):
+        """The block the selection is, or the else of (its otherwise branch's label)."""
+        path, schema = self._selected_path(), self.session.schema
+        if path is None:
+            return None
+        node = M.node_at(self.doc, path)
+        if node.get("kind") in M.last_kinds(schema):
+            return M.parent_path(path)
+        return path if M.is_block(schema, node) else None
+
+    def add_otherwise(self) -> None:
+        path = self._block_path()
+        if path is None:
+            return
+        child = self._ask_branch(path[0], "Otherwise, do")
+        if child is not None:
+            self.edit_doc("add an otherwise branch", lambda d: M.add_otherwise(d, path, child, self.session.schema))
+
+    def remove_otherwise(self) -> None:
+        path = self._block_path()
+        if path is not None:
+            self.edit_doc("remove the otherwise branch", lambda d: M.remove_otherwise(d, path, self.session.schema))
+
+    def branches_to_blocks(self) -> None:
+        path = self._selected_path()
+        if path is not None:
+            self.edit_doc("make its guarded branches blocks",
+                          lambda d: M.branches_to_blocks(d, path, self.session.schema))
+
+    def decision_to_else(self) -> None:
+        path = self._selected_path()
+        if path is not None:
+            self.edit_doc("make it if ... else", lambda d: M.decision_to_else(d, path, self.session.schema))
+
+    def write_as_comparison(self) -> None:
+        """A named condition or score written as the comparison it is short for."""
+        path = self._selected_path()
+        if path is not None:
+            self.edit_doc("write it as a comparison", lambda d: M.replace(
+                d, path, M.as_comparison(self.session.schema, M.node_at(d, path))))
 
     def new_from_server(self) -> None:
         """A new text from a tree the server has (the game's): its whole file,

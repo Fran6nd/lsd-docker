@@ -51,8 +51,10 @@ def family(schema: dict | None, kind: str) -> str:
     info = M.kind_info(schema, kind)
     rule = info.get("children", "none")
     types = {p.get("type") for p in info.get("params", [])}
-    if rule == "options" or info.get("parent"):
+    if rule == "options" or kind in M.option_kinds(schema):
         return "pick"
+    if M.parents_of(schema, kind):                 # a branch of a block (an else): of the condition's family
+        return "cond"
     if rule == "many":
         return "comp"
     if rule == "one":
@@ -163,10 +165,16 @@ def row_words(schema: dict | None, node: dict) -> tuple[str, str, str]:
     k = node.get("kind", "")
     if k in M.chooser_kinds(schema):
         if M.is_roll(node):
-            return k, "a lottery at every choice" if "every" not in M.left_out(node) else "a role, drawn by lot", ""
+            return k, "a lottery at every choice" if "every" not in M.left_out(schema, node) else "a role, drawn by lot", ""
         return k, "a priority list" if M.is_priority_list(node) else "the option worth most", ""
     if M.is_ref(node):
         return k, node.get("ref", ""), ""
+    if k in M.last_kinds(schema):                       # a block's other branch: its role's name
+        role = next((r["role"] for b in M.kinds(schema) for r in b.get("block", {}).get("roles", [])
+                     if r.get("kind") == k), k)
+        return "", role, ""
+    if M.is_comparison(schema, node):
+        return k, M.comparison_text(schema, node), ""
     main, rest = "", []
     for p in M.params(schema, k):
         name, t = p.get("name", ""), p.get("type")
@@ -179,15 +187,15 @@ def row_words(schema: dict | None, node: dict) -> tuple[str, str, str]:
             main = _n(node[name]) + _unit(p)
         else:
             rest.append(f"{name} {_n(node[name])}{_unit(p)}")
-    if not main and k in M.TRIES:
-        main = {"all": "in order, while each succeeds", "first": "the first that does not fail"}[M.TRIES[k]]
+    if not main and M.tries(schema, k):
+        main = {"all": "in order, while each succeeds", "first": "the first that does not fail"}[M.tries(schema, k)]
         return k, "", main
     return k, main, " ".join(rest)
 
 
 def pick_chips(schema: dict | None, node: dict) -> list[tuple[str, bool]]:
     """(text, is a default) for each setting of a pick, as drawn: from its kind's params."""
-    defaults, gone = set(node.get("defaults", [])), M.left_out(node)
+    defaults, gone = set(node.get("defaults", [])), M.left_out(schema, node)
     out = []
     for p in M.params(schema, node.get("kind", "")):
         name = p.get("name", "")
@@ -200,6 +208,14 @@ def pick_chips(schema: dict | None, node: dict) -> list[tuple[str, bool]]:
     if M.log_scale(node) and not M.is_priority_list(node):
         out.append(("bars log scale", False))
     return out
+
+
+def shares_chip(shares: dict, node: dict) -> str:
+    """What the numbers of a rolling pick's options are: a crowd's draws, or factors."""
+    sh = shares.get(node.get("id"))
+    if sh is not None:
+        return f"shares drawn by {sh[1]} of {sh[2]} bots, level {sh[3]}"
+    return "factors of the sum, not shares: see Who chooses what"
 
 
 def node_title(schema: dict | None, node: dict) -> str:
@@ -256,7 +272,8 @@ def natural_width(schema: dict | None, block: M.Block) -> float:
     return w
 
 
-def measure(schema: dict | None, block: M.Block, width: float) -> list[RowGeo]:
+def measure(schema: dict | None, block: M.Block, width: float, shares: dict | None = None) -> list[RowGeo]:
+    shares = shares or {}
     if block.note:
         lines = _wrap(block.note, width - 26, most=6)
         return [RowGeo(block.top[0], block.top[1], 0.0, 12 + len(lines) * G_COMMENT + 8, lines, False)]
@@ -268,7 +285,8 @@ def measure(schema: dict | None, block: M.Block, width: float) -> list[RowGeo]:
         lines = _wrap(" · ".join(cm), width - 26) if cm else []
         h += len(lines) * G_COMMENT + (G_PAD if lines else 0)
         if core and node.get("kind") in M.chooser_kinds(schema):
-            h += G_CHIPS * len(chip_lines(pick_chips(schema, node), width)) + (G_STRIP if M.is_roll(node) else 0)
+            chips = pick_chips(schema, node) + ([(shares_chip(shares, node), True)] if M.is_roll(node) else [])
+            h += G_CHIPS * len(chip_lines(chips, width)) + (G_STRIP if M.is_roll(node) else 0)
         out.append(RowGeo(path, node, y, h, lines, not core))
         y += h
     return out
@@ -292,7 +310,7 @@ FOLD_NOTE = 18.0          # the line under a folded card: "12 hidden"
 
 
 def build_drawing(doc: dict, root: str, view: str, opened: set, folded: set, open_all: bool,
-                  schema: dict | None = None, also: bool = False) -> Drawing:
+                  schema: dict | None = None, also: bool = False, shares: dict | None = None) -> Drawing:
     """The tree `root` laid out; with `also`, its `<root>_also` beside it, read-only."""
     d = Drawing()
     d.root = M.build_blocks(doc, root, schema, opened, folded, open_all)
@@ -308,16 +326,16 @@ def build_drawing(doc: dict, root: str, view: str, opened: set, folded: set, ope
         return bx
 
     def height(bx: L.Box, w: float) -> float:
-        r = measure(schema, bx.key, w)
+        r = measure(schema, bx.key, w, shares)
         rows[bx.key.key] = r
         return r[-1].y + r[-1].h
 
     lay = L.layout_a if view == "A" else L.layout_b
     top = box(d.root)
     lay(top, height)
-    name = root + M.ALSO
+    name = M.companion(schema, root)
     d.companion = None
-    if also and M.tree(doc, name) is not None and not root.endswith(M.ALSO):
+    if also and name and M.tree(doc, name) is not None:
         other = M.build_blocks(doc, name, schema, opened, folded, open_all, via=("also",), chain=(root,))
         obox = box(other)
         lay(obox, height)
@@ -502,6 +520,8 @@ class BackItem(QGraphicsItem):
                 continue
             bx = d.box[b.key]
             for k in b.kids:
+                if not k.order:                              # a block's else: a branch, not a step
+                    continue
                 c = badge_at(bx, d.box[k.key], view)
                 p.setPen(QPen(t["border_strong"], 1))
                 p.setBrush(t["card"])
@@ -595,6 +615,7 @@ def paint_card(p: QPainter, view: "Diagram", b: M.Block, w: float, h: float, gho
         kind = node.get("kind", "")
         is_core = i == len(rows) - 1
         is_option, is_ref = "trait" in node, M.is_ref(node)
+        tag = row_tag(b, i, len(rows), is_core)
         rect = QRectF(0, r.y, w, r.h)
         if r.band:
             p.fillRect(rect, t["band"])
@@ -629,7 +650,7 @@ def paint_card(p: QPainter, view: "Diagram", b: M.Block, w: float, h: float, gho
                 p.setPen(t["muted"])
                 p.drawText(QPointF(x, ly), kw)
                 x += _tw(F_KW, kw) + 5
-            avail = w - x - 12
+            avail = w - x - 12 - (_tw(F_TAG, tag) + 20 if tag else 0)
             p.setFont(_qf(F_LABEL))
             p.setPen(t["text"])
             m = _clip(F_LABEL, main, avail)
@@ -638,17 +659,15 @@ def paint_card(p: QPainter, view: "Diagram", b: M.Block, w: float, h: float, gho
                 x2 = x + _tw(F_LABEL, main) + (6 if main else 0)
                 p.setFont(_qf(F_REST))
                 p.setPen(t["muted"])
-                p.drawText(QPointF(x2, ly), _clip(F_REST, rest, w - x2 - 12))
+                p.drawText(QPointF(x2, ly), _clip(F_REST, rest, avail - (x2 - x)))
             if is_core and kind in M.chooser_kinds(schema):
                 _paint_pick_settings(p, view, node, r, w)
         p.setFont(_qf(F_CMT))
         p.setPen(t["faint"])
         for j, line in enumerate(r.lines):
             p.drawText(QPointF(12, r.y + G_LABEL + j * G_COMMENT + 3), line)
-        if i == 0 and b.otherwise:
-            _tag(p, t, w, r.y, "otherwise")
-        elif b.guards and i == len(rows) - 1 - b.guards and b.parent is not None and b.parent.decision:
-            _tag(p, t, w, r.y, "when")
+        if tag:
+            _tag(p, t, w, r.y, tag)
     p.restore()
     # the selection's outline
     for r in rows:
@@ -656,6 +675,34 @@ def paint_card(p: QPainter, view: "Diagram", b: M.Block, w: float, h: float, gho
             p.setPen(QPen(t["sel"], 1.6))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRoundedRect(QRectF(1, r.y + 1, w - 2, r.h - 2), 7, 7)
+
+
+def option_number(shares: dict, pick: dict, idx: int) -> tuple[str, float]:
+    """What an option's number says, and its bar (0 to 1): its factor; under a
+    pick that rolls, the share a crowd drew when --split has said it (a real
+    share), else its factor of the sum -- never a percentage that is not one
+    (the scores and the traits weigh in the draw too)."""
+    opts = M.options(pick)
+    f = float(opts[idx].get("factor", 1)) if idx < len(opts) else 1.0
+    vals = M.bar_values(pick) if pick else []
+    v = vals[idx] if idx < len(vals) else 0
+    drawn = shares.get(pick.get("id")) if M.is_roll(pick) else None
+    if drawn is not None and idx < len(drawn[0]):
+        return f"{round(drawn[0][idx] * 100)}%", drawn[0][idx]
+    if M.is_roll(pick):
+        return f"×{_n(f)} of {_n(sum(float(o.get('factor', 1)) for o in opts) or 1)}", v
+    return "×" + _n(f), v
+
+
+def row_tag(b: M.Block, i: int, n: int, is_core: bool) -> str:
+    """The word at the right of a row that says what it is in a decision."""
+    if i == 0 and (b.otherwise or b.role == "otherwise"):
+        return "otherwise" if b.otherwise else "else"
+    if is_core and b.block:
+        return "then"
+    if b.guards and i == n - 1 - b.guards and b.parent is not None and b.parent.decision:
+        return "when"
+    return ""
 
 
 def _tag(p: QPainter, t: Theme, w: float, y: float, text: str) -> None:
@@ -690,20 +737,15 @@ def _paint_option(p, view, b, r, w, x, ly):
         draw_icon(p, node.get("kind", ""), "pick", x, r.y + 7, t["k_pick"], t["card"])
         x += 21
     bar_w = 0 if prio else (40 if view.view == "A" else 56)
-    f = float(node.get("factor", 1))
     is_def = "factor" in node.get("defaults", [])
-    opts = M.options(pick)
-    vals = M.bar_values(pick) if pick else []
     idx = r.path[1][-1] if r.path[1] else 0
-    v = vals[idx] if idx < len(vals) else 0
-    if M.is_roll(pick):
-        s = sum(float(o.get("factor", 1)) for o in opts) or 1
-        label = f"{round(f / s * 100)}%"
-    else:
-        label = "×" + _n(f)
+    label, v = option_number(view.shares, pick, idx)
     right = bar_w + _tw(F_NUM, label) + 12 + (8 if bar_w else 0)
     wp, _ = M.node_word(view.schema, node)
-    main, rest = str(node.get(wp.get("name", ""), "")), " ".join(str(a) for a in node.get("args", []))
+    if M.is_comparison(view.schema, node):
+        main, rest = M.comparison_text(view.schema, node), ""
+    else:
+        main, rest = str(node.get(wp.get("name", ""), "")), " ".join(str(a) for a in node.get("args", []))
     avail = w - x - right - 8
     p.setFont(_qf(F_LABEL))
     p.setPen(t["text"])
@@ -769,7 +811,8 @@ def _paint_pick_settings(p, view, node, r, w):
     t = view.theme
     cy = r.y + G_LABEL + len(r.lines) * G_COMMENT + (G_PAD if r.lines else 0) - 2
     p.setFont(_qf(F_CHIP))
-    lines = chip_lines(pick_chips(view.schema, node), w)
+    chips = pick_chips(view.schema, node) + ([(shares_chip(view.shares, node), True)] if M.is_roll(node) else [])
+    lines = chip_lines(chips, w)
     for line in lines:
         for cx, text, is_def in line:
             cw = _tw(F_CHIP, text) + 12
@@ -891,20 +934,24 @@ def palette_entries(schema: dict | None, parent: dict | None, doc: dict, here: s
     first = lambda d: (d or "").split(". ")[0][:160]
     for k in M.kinds(schema):
         kind = k.get("name", "")
+        if kind in M.last_kinds(schema):            # an else: added and removed by its own actions
+            continue
         if parent is not None and not M.may_hold(schema, parent, kind):
             continue
-        if parent is None and k.get("parent"):
+        if parent is None and M.parents_of(schema, kind):
             continue
         wp = M.word_param(schema, kind)
         if wp:
+            out += comparison_entries(schema, kind)
             for w in M.word_list(schema, wp.get("type", "")):
                 usage = f" {w['usage']}" if w.get("usage") else ""
-                out.append((kind, w["name"], f"{kind} {w['name']}{usage}", first(w.get("doc"))))
+                short = f" (short for {w['short_for']})" if w.get("short_for") else ""
+                out.append((kind, w["name"], f"{kind} {w['name']}{usage}{short}", first(w.get("doc"))))
         elif M.is_ref(M.new_node(schema, kind, None, doc, here)):
             for name in M.tree_names(doc):
                 if name != here:
                     out.append((kind, name, f"{kind} {name}", "another tree of this text, as if written here"))
-            for name, says in M.ENGINE_TREES.items():
+            for name, says in M.engine_trees(schema).items():
                 out.append((kind, name, f"{kind} {name}", first(says)))
         else:
             out.append((kind, None, kind, first(k.get("doc"))))
@@ -912,6 +959,20 @@ def palette_entries(schema: dict | None, parent: dict | None, doc: dict, here: s
 
 
 READABLE = 0.85           # the smallest zoom a first view takes: below it a card's words are hard to read
+
+
+def comparison_entries(schema: dict | None, kind: str) -> list[tuple[str, tuple, str, str]]:
+    """A palette's entries for comparing each value, where the kind's word may
+    be a comparison (`if enemy_distance < ...`)."""
+    if not M.comparison_spec(schema, kind):
+        return []
+    out = []
+    for v in M.word_list(schema, "value"):
+        usage = f" {v['usage']}" if v.get("usage") else ""
+        unit = f" ({v['unit']})" if v.get("unit") else ""
+        out.append((kind, ("value", v["name"]), f"{kind} {v['name']}{usage} < ...{unit}",
+                    "compare a value: " + (v.get("doc") or "").split(". ")[0][:150]))
+    return out
 
 
 class Diagram(QGraphicsView):
@@ -934,6 +995,7 @@ class Diagram(QGraphicsView):
         self.folded: set[str] = set()           # cards whose children are hidden, by block key
         self.open_all = False                   # every reference shown, to any depth
         self.also = True                        # the tree's `<name>_also` drawn beside it
+        self.shares: dict = {}                  # a rolling pick's id -> (shares, bots, crowd, level), from --split
         self._kept: dict[str, tuple] = {}       # what was opened and folded in each tree drawn before
         self.selected = None              # a path
         self.selected_key: str | None = None
@@ -967,7 +1029,10 @@ class Diagram(QGraphicsView):
         self.back.setText("← Back")
         self.back.setToolTip("Back to the tree you came from")
         self.back.hide()
-        self.bar = QFrame(self)
+        # the diagram's bar: zoom, fit, expand, the tree beside, the map. A
+        # widget of its own, which the window puts under the view: over the
+        # canvas it hid the cards at the bottom.
+        self.bar = QFrame()
         self.bar.setObjectName("zoombar")
         hb = QHBoxLayout(self.bar)
         hb.setContentsMargins(4, 3, 4, 3)
@@ -998,6 +1063,7 @@ class Diagram(QGraphicsView):
         self.b_map = tb("Map", "Show or hide the map of the whole tree", self.toggle_map)
         self.b_map.setCheckable(True)
         self.b_map.setChecked(False)
+        hb.addStretch(1)
         self.overview = Overview(self)
         self.message = QLabel(self)
         self.message.setWordWrap(True)
@@ -1018,7 +1084,7 @@ class Diagram(QGraphicsView):
         self.head.setStyleSheet(f"color: {c('text')}; background: rgba({bg.red()},{bg.green()},{bg.blue()},"
                                 f"{bg.alpha()}); border-radius: 6px; padding: 2px 6px;")
         self.bar.setStyleSheet(
-            f"#zoombar {{ background: {c('panel')}; border: 1px solid {c('border')}; border-radius: 8px; }}"
+            f"#zoombar {{ background: {c('panel')}; border: 0; border-top: 1px solid {c('border')}; }}"
             f"QToolButton {{ color: {c('muted')}; border: 0; padding: 3px 8px; border-radius: 5px; }}"
             f"QToolButton:hover {{ background: {c('hover')}; color: {c('text')}; }}"
             f"QLabel {{ color: {c('muted')}; }}")
@@ -1043,12 +1109,10 @@ class Diagram(QGraphicsView):
         self.head.setFixedWidth(max(200, min(900, w - x0 - 16)))
         self.head.adjustSize()
         self.head.move(x0, 8)
-        self.bar.adjustSize()
-        self.bar.move(w - self.bar.width() - 12, h - self.bar.height() - 12)
-        self.overview.move(w - self.overview.width() - 12, h - self.bar.height() - self.overview.height() - 20)
+        self.overview.move(w - self.overview.width() - 12, h - self.overview.height() - 12)
         self.message.setFixedWidth(min(640, w - 40))
         self.message.adjustSize()
-        self.message.move((w - self.message.width()) // 2, h - self.message.height() - 64)
+        self.message.move((w - self.message.width()) // 2, h - self.message.height() - 16)
         self.stale_label.setFixedWidth(min(560, w - 40))
         self.stale_label.adjustSize()
         self.stale_label.move(w - self.stale_label.width() - 12, 12)
@@ -1072,6 +1136,7 @@ class Diagram(QGraphicsView):
         """A new document (the text compiled). Keeps the view where it was
         when the tree is the same one; else fits it."""
         self.doc = doc or {}
+        self.shares = {}                        # the crowd drew for the text before
         self.stale = False
         self.stale_label.hide()
         names = M.tree_names(self.doc)
@@ -1083,6 +1148,20 @@ class Diagram(QGraphicsView):
         elif self.selected is not None and M.find(self.doc, self.selected) is None:
             self.selected = None
         self.relayout()
+
+    def set_shares(self, split: dict | None) -> None:
+        """What a crowd drew at each pick that rolls (bttree --split --json),
+        drawn as its options' shares until the text changes."""
+        out = {}
+        for p in (split or {}).get("picks", []):
+            if p.get("file") == 0 and p.get("bots") and p.get("source") not in out:
+                same = [q for q in split["picks"] if q.get("source") == p.get("source") and q.get("file") == 0]
+                q = max(same, key=lambda x: x.get("bots", 0))
+                out[q["source"]] = ([o.get("chosen", 0) for o in q.get("options", [])], q.get("bots"),
+                                    split.get("n"), split.get("level"))
+        if out != self.shares:
+            self.shares = out
+            self.relayout()
 
     def set_stale(self, why: str) -> None:
         self.stale = True
@@ -1161,17 +1240,18 @@ class Diagram(QGraphicsView):
         self._scene.clear()
         self.items = {}
         self.drawing = build_drawing(self.doc, self.root, self.view, self.opened, self.folded, self.open_all,
-                                     self.schema, self.also) if self.root else Drawing()
+                                     self.schema, self.also, self.shares) if self.root else Drawing()
         self._scene.addItem(BackItem(self))
         for b in self.drawing.blocks:
             it = CardItem(self, b)
             self.items[b.key] = it
             self._scene.addItem(it)
         self._scene.setSceneRect(self.drawing.bounds.adjusted(-600, -400, 600, 400))
-        has_also = M.tree(self.doc, self.root + M.ALSO) is not None and not self.root.endswith(M.ALSO)
+        beside = M.companion(self.schema, self.root)
+        has_also = bool(beside) and M.tree(self.doc, beside) is not None
         self.b_also.setVisible(has_also)
         self.b_also.setChecked(self.also and has_also)
-        self.b_also.setText(f"Beside: {self.root}{M.ALSO}")
+        self.b_also.setText(f"Beside: {beside}")
         self._update_head()
         if first:
             self._fitted_for = key
@@ -1204,7 +1284,7 @@ class Diagram(QGraphicsView):
                   f"an edit here changes every one</span>" if uses else "")
         if self.root == M.run_tree(self.doc):
             shared += " · <b>the tree a bot given this text runs</b> (the first of the text)"
-        main = self.root[:-len(M.ALSO)] if self.root.endswith(M.ALSO) else ""
+        main = M.companion_of(self.schema, self.root)
         if main and M.tree(self.doc, main) is not None:
             shared += f" · ticked beside {_esc(main)}, just before it, at every decision"
         ab = M.about(t)
@@ -1444,6 +1524,8 @@ class Diagram(QGraphicsView):
             boxes = [self.drawing.box[k.key] for k in kids]
             x0, x1 = boxes[0].x - 4, boxes[0].x + boxes[0].w + 4
             for i in range(len(kids) + 1):          # children are stacked in both views: a line across
+                if i == len(kids) and kids[-1].role:  # nothing goes after a block's else
+                    continue
                 if i < len(kids):
                     y = boxes[i].y - (L.A_VGAP if self.view == "A" else L.B_VGAP) / 2
                 else:

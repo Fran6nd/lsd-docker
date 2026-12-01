@@ -56,6 +56,14 @@ def test_an_image_without_the_bots_commands_is_refused(session, fake):
     assert not [c for c in fake.calls() if c[:2] == ["run", "-d"] or c[:2] == ["volume", "create"]]
 
 
+def test_an_engine_of_an_older_schema_is_refused_with_the_reason(session, fake):
+    """The editor reads comparisons, blocks and the language's facts from
+    schema version 3: an image whose engine says 2 is too old, and says why."""
+    with pytest.raises(ImageTooOld, match="version 2 of the schema, and the editor needs 3"):
+        session.launch(Setup(image="v2:image"))
+    assert session.instance is None and session.schema is None
+
+
 def test_a_failed_start_leaves_nothing(session, fake, monkeypatch):
     monkeypatch.setenv("FAKE_DOCKER_RUN_FAILS", "1")
     with pytest.raises(ServerError, match="could not be started"):

@@ -9,7 +9,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QSettings  # noqa: E402
+from PySide6.QtCore import QSettings, Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from conftest import FIXTURES  # noqa: E402
@@ -229,3 +229,49 @@ def test_an_old_image_is_said_in_the_status_bar(fake, tmp_path):
         w._may_close = True
         w.close()
         app.processEvents()
+
+
+def clipped(root):
+    """Every visible button, label and field of `root` whose text does not fit it."""
+    from PySide6.QtWidgets import QAbstractButton, QComboBox, QLabel
+    out = []
+    for wdg in root.findChildren(QAbstractButton) + root.findChildren(QLabel):
+        if not wdg.isVisibleTo(root) or not wdg.text() or wdg.width() <= 0:
+            continue
+        if isinstance(wdg, QLabel) and wdg.textFormat() == Qt.TextFormat.RichText:
+            continue
+        fm = wdg.fontMetrics()
+        if isinstance(wdg, QLabel) and wdg.wordWrap():
+            if wdg.heightForWidth(wdg.width()) > wdg.height() + 1:
+                out.append((wdg.text(), "wraps taller than it is"))
+        else:
+            need = wdg.sizeHint().width() if isinstance(wdg, QAbstractButton) else \
+                fm.horizontalAdvance(wdg.text().replace("&", ""))
+            if need > wdg.width():
+                out.append((wdg.text(), f"{need} > {wdg.width()}"))
+    return out
+
+
+def test_the_left_pane_clips_no_text_at_1440_by_900(window):
+    """The trees and the server, at a laptop's size and the pane's narrowest:
+    every button and label shows its whole text."""
+    window.left_tabs.setCurrentIndex(1)
+    for width in (window.left_tabs.minimumWidth(), 240):        # its narrowest, and as a laptop opens it
+        window.size_for(1440, 900)
+        window.outer_split.setSizes([width, 1440 - width])
+        QApplication.processEvents()
+        assert window.left_tabs.width() <= max(width, window.left_tabs.minimumSizeHint().width())
+        assert clipped(window.left_tabs) == [], width
+    window.size_for(1440, 900)
+    QApplication.processEvents()
+    assert clipped(window.centralWidget()) == []                 # nor anything else of the window
+
+
+def test_no_two_actions_share_a_key(window):
+    from PySide6.QtGui import QAction
+    seen = {}
+    for a in set(window.findChildren(QAction)) | set(window.diagram.actions()):
+        for k in a.shortcuts():
+            key = k.toString()
+            assert key not in seen or seen[key] is a, f"{key}: {seen.get(key).text()} and {a.text()}"
+            seen[key] = a

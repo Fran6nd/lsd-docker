@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .docker import Docker, DockerError, Gone
+from .model import SCHEMA_VERSION
 from .lock import Lock, is_tree_editor
 
 DEFAULT_IMAGE = "ghcr.io/fran6nd/lsd-docker:latest"
@@ -248,6 +249,11 @@ class Session:
             raise ImageTooOld(
                 f"The image {image} is too old for the tree editor: it does not have the bots commands "
                 "(lsdctl bots schema). Use a newer image.") from None
+        if not isinstance(schema.get("version"), int) or schema["version"] < SCHEMA_VERSION:
+            raise ImageTooOld(
+                f"The image {image} is too old for the tree editor: its engine describes its trees in version "
+                f"{schema.get('version')} of the schema, and the editor needs {SCHEMA_VERSION} or later "
+                "(comparisons of values, if ... else blocks). Use a newer image.")
         self.image, self.schema = image, schema
         self.gamemodes = self._gamemodes(image)
         return schema

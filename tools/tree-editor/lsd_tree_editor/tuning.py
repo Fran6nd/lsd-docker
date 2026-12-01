@@ -11,7 +11,7 @@ thread, while this tab is shown."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QProgressBar,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QProgressBar,
                                QPushButton, QScrollArea, QSlider, QSpinBox, QTableWidget, QTableWidgetItem,
                                QVBoxLayout, QWidget)
 
@@ -23,8 +23,9 @@ class TuningPanel(QWidget):
     def __init__(self, window):
         super().__init__()
         self.window = window
-        self.values: dict[str, float] = {}       # the situation: word (with its arguments) -> 0..1
+        self.values: dict[str, float] = {}       # the situation: word (with its arguments) -> 0..1, or a value's number
         self.words: list[str] = []               # every word the tree was seen to ask about
+        self.ranges: dict[str, dict] = {}        # a value the tree compares: its unit, min, max (--split's `values`)
         self.result: dict | None = None
         self.path = None
         self._generation = 0
@@ -47,7 +48,8 @@ class TuningPanel(QWidget):
         self.kinds.setToolTip("Which kinds of bot the crowd is made of (the server's engine_bots_archetypes)")
         self.kinds.addItem("every kind, equally", "")
         self.kinds.currentIndexChanged.connect(self.changed)
-        self.reset = QPushButton("All to 0")
+        self.reset = QPushButton("Reset")
+        self.reset.setToolTip("Every word back to 0, every value back to unknown")
         self.reset.clicked.connect(self._reset)
         for w in (self.level, self.crowd, self.kinds, self.reset):
             row.addWidget(w)
@@ -124,7 +126,7 @@ class TuningPanel(QWidget):
             self._timer.start()
 
     def _reset(self) -> None:
-        self.values = {}
+        self.values = {}                         # every word 0, every value unknown
         self._sliders()
         self.changed()
 
@@ -153,6 +155,7 @@ class TuningPanel(QWidget):
             for w in doc.get("asked", []):
                 if w not in self.words:
                     self.words.append(w)
+            self.ranges.update(doc.get("values", {}))
             self._sliders()
             self._show()
 
@@ -170,32 +173,67 @@ class TuningPanel(QWidget):
             else "a pick (choose one in the diagram)"
         self.head.setText(f"Who chooses what, by the engine (bttree --split): a crowd of bots is rolled and the "
                           f"tree <b>{self.tree()}</b> ticked once for each, in the situation set below "
-                          f"(a word not set is 0). Shown: what they end up doing, and at {what}, how often each "
+                          f"(a word not set is 0, a value not set is unknown). Shown: what they end up doing, and at {what}, how often each "
                           f"option is chosen.")
 
     def _sliders(self) -> None:
+        """A slider for each word the tree asks about: 0 to 1 for a condition or
+        a score; for a value it compares, its own range and unit, and "unknown"
+        (not given: no enemy in sight has no distance), which it is at first."""
         while self.grid.count():
             w = self.grid.takeAt(0).widget()
             if w is not None:
                 w.deleteLater()
+        self.sliders, self.unknown = {}, {}
         for i, word in enumerate(self.words):
+            rng = self.ranges.get(word)
+            lo, hi = (float(rng.get("min", 0)), float(rng.get("max", float(rng.get("min", 0)) + 100))) if rng \
+                else (0.0, 1.0)
+            unit = (rng or {}).get("unit", "")
             lab = QLabel(word)
+            lab.setToolTip(f"{word}: {unit}, {lo:g} to {hi:g}" + ("" if "max" in (rng or {"max": 1})
+                                                                    else " (and more)") if rng else word)
             s = QSlider(Qt.Orientation.Horizontal)
-            s.setRange(0, 100)
-            s.setValue(round(self.values.get(word, 0) * 100))
-            val = QLabel(f"{self.values.get(word, 0):.2f}")
-            val.setMinimumWidth(34)
+            s.setRange(0, 1000)
+            known = word in self.values
+            v = self.values.get(word, lo)
+            s.setValue(round((v - lo) / (hi - lo) * 1000) if hi > lo else 0)
+            val = QLabel(self._said(word, v, unit, known))
+            val.setMinimumWidth(64)
 
-            def moved(v, word=word, val=val):
-                self.values[word] = v / 100
-                val.setText(f"{v / 100:.2f}")
+            def moved(x, word=word, val=val, lo=lo, hi=hi, unit=unit):
+                v = lo + (hi - lo) * x / 1000
+                v = round(v, 2) if hi - lo <= 10 else round(v)
+                self.values[word] = v
+                if word in self.unknown:
+                    self.unknown[word].setChecked(False)
+                val.setText(self._said(word, v, unit, True))
                 self.changed()
 
             s.valueChanged.connect(moved)
             self.grid.addWidget(lab, i, 0)
             self.grid.addWidget(s, i, 1)
             self.grid.addWidget(val, i, 2)
-        self.sliders = {w: self.grid.itemAtPosition(i, 1).widget() for i, w in enumerate(self.words)}
+            if rng is not None:
+                u = QCheckBox("unknown")
+                u.setToolTip("Not given: the value is unknown, and a comparison of it is false")
+                u.setChecked(not known)
+
+                def toggled(on, word=word, val=val, unit=unit):
+                    if on:
+                        self.values.pop(word, None)
+                        val.setText(self._said(word, 0, unit, False))
+                        self.changed()
+
+                u.toggled.connect(toggled)
+                self.grid.addWidget(u, i, 3)
+                self.unknown[word] = u
+            self.sliders[word] = s
+
+    def _said(self, word: str, v: float, unit: str, known: bool) -> str:
+        if word in self.ranges and not known:
+            return "unknown"
+        return f"{v:g} {unit}".strip() if word in self.ranges else f"{v:.2f}"
 
     def _show(self) -> None:
         doc = self.result or {}
@@ -220,6 +258,7 @@ class TuningPanel(QWidget):
                                + (f". Asked and not given (so 0): {', '.join(doc['asked'])}" if doc.get("asked") else ""))
         self._show_pick()
         self._say()
+        self.window.diagram.set_shares(doc)
 
     def _show_pick(self) -> None:
         node = M.find(self.window.doc or {}, self.path) if self.path else None

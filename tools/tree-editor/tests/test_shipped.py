@@ -144,3 +144,19 @@ def test_a_kind_the_engine_adds_is_offered_drawn_and_edited(shipped):
     panel.fields["below"].setValue(5)
     panel.fields["below"].editingFinished.emit()
     assert got == [{"below": 5.0}]
+
+
+def test_a_rolling_picks_numbers_are_shares_only_when_a_crowd_drew_them(shipped):
+    """tdm_duty draws a role: its options' numbers are their factors of the sum
+    until --split has drawn a crowd; then the shares that crowd drew."""
+    docs, schema = shipped
+    doc = docs["tdm"]
+    duty = M.node_at(doc, ("tdm_duty", ()))
+    assert M.is_roll(duty)
+    total = sum(float(o.get("factor", 1)) for o in M.options(duty))
+    label, _ = D.option_number({}, duty, 0)
+    assert label == f"×{D._n(float(M.options(duty)[0]['factor']))} of {D._n(total)}" and "%" not in label
+    shares = {duty["id"]: ([0.31, 0.1, 0.09, 0.5], 700, 700, 5)}
+    assert D.option_number(shares, duty, 0) == ("31%", 0.31)
+    assert D.shares_chip(shares, duty).startswith("shares drawn by 700 of 700 bots")
+    assert "not shares" in D.shares_chip({}, duty)

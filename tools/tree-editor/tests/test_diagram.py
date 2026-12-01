@@ -182,7 +182,7 @@ def test_the_tree_beside_and_the_trees_the_server_writes(window, real):
     assert items.ref_state == "engine"
     d.set_open(items, True)
     items = next(b for b in d.drawing.companion.root.walk() if b.ref == "items")
-    assert items.opened and "Written by the server" in items.kids[0].note
+    assert items.opened and "written by the engine" in items.kids[0].note
     # hide the tree beside, and show it again
     window.act_also.trigger()
     assert d.drawing.companion is None and not d.b_also.isChecked()
@@ -322,7 +322,7 @@ def test_who_chooses_what(window, real, monkeypatch):
     window.diagram.select(("tdm_contact", ()), emit=True)
     assert until(lambda: window.tuning.result is not None and window._busy == 0)
     assert "enemy_visible" in window.tuning.sliders
-    window.tuning.sliders["enemy_visible"].setValue(100)
+    window.tuning.sliders["enemy_visible"].setValue(window.tuning.sliders["enemy_visible"].maximum())
     assert until(lambda: window.tuning.values.get("enemy_visible") == 1 and not window.tuning._timer.isActive()
                  and not window.tuning._pending and window._busy == 0)
     rows = [window.tuning.pick_table.item(r, 0).text() for r in range(window.tuning.pick_table.rowCount())]
