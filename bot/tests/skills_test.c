@@ -206,22 +206,12 @@ static void test_fov_first(void)
  * within three seconds. */
 static void test_babel_spawn_look(void)
 {
-	static const char *const files[] = { "trees/default.bt", "trees/tdm.bt", "trees/ctf.bt", "trees/babel.bt" };
 	bs_sim *s = game();
-	char *all = calloc(1, 1 << 20), err[256];
-	size_t q;
 	int i, first = -1;
 
 	printf("babel: a man just spawned looks up at the platform's edge, and shoots who is there\n");
 	bs_box(s, 230, 248, 12, 250, 264, 12, 1);          /* the platform, 28 over the ground */
 	bs_start(s);
-	for (q = 0; q < sizeof files / sizeof files[0]; q++) {
-		char *t = bs_slurp(files[q]);
-
-		if (t) { strcat(all, t); strcat(all, "\n"); free(t); }
-	}
-	if (!bc_engine_trees(s->e, all, err, sizeof err)) printf("  trees: %s\n", err);
-	free(all);
 	bs_set(s, BL_NO_PLAYER, "place.platform_edge@1=230.50 256.50 9.75");
 	bs_set(s, BL_NO_PLAYER, "fact.stair_done@1=0");
 	bs_set(s, BL_NO_PLAYER, "tree=babel");

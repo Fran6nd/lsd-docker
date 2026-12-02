@@ -634,10 +634,7 @@ static void test_prop_face(void)
  * them. */
 static void test_platform_men(void)
 {
-	static const char *const files[] = { "trees/default.bt", "trees/tdm.bt", "trees/ctf.bt", "trees/babel.bt" };
 	bs_sim *s = tower_field();
-	char *all = calloc(1, 1 << 20), err[256];
-	size_t q;
 	int i, k, most = 0, up = 0, first = -1, again = -1, reset_at = -1, shots_before, hit_at = -1;
 
 	printf("babel's platform men: a few hold it, take the intel home again, shoot who comes up\n");
@@ -647,13 +644,6 @@ static void test_platform_men(void)
 	bs_intel_home(s, 0);
 	s->intel[1].x = 1e6f; s->intel[1].y = 1e6f; s->intel_holder[1] = -1;
 	bs_start(s);
-	for (q = 0; q < sizeof files / sizeof files[0]; q++) {
-		char *t = bs_slurp(files[q]);
-
-		strcat(all, t); strcat(all, "\n"); free(t);
-	}
-	CHECK(bc_engine_trees(s->e, all, err, sizeof err));
-	free(all);
 	bs_set(s, BL_NO_PLAYER, "edit=all");
 	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
 	bs_set(s, BL_NO_PLAYER, "tree=babel");

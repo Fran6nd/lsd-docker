@@ -352,11 +352,8 @@ static void scene(bc_map *m, const stuck_case *c)
 
 static int run_case(const stuck_case *c)
 {
-	static const char *const files[] = { "trees/default.bt", "trees/tdm.bt", "trees/ctf.bt", "trees/babel.bt" };
 	bs_sim *s = bs_new(40, 4);
-	char *all = calloc(1, 1 << 20), err[256];
 	float far = 0.0f, best_feet = 99.0f;
-	size_t q;
 	int i, fz, out = 0;
 
 	scene(s->truth, c);
@@ -364,13 +361,6 @@ static int run_case(const stuck_case *c)
 	s->tent[0].x = 118.5f; s->tent[0].y = 256.5f; s->tent[0].z = 39.75f;
 	s->tent[1].x = 394.5f; s->tent[1].y = 256.5f; s->tent[1].z = 40.75f;
 	bs_start(s);
-	for (q = 0; q < sizeof files / sizeof files[0]; q++) {
-		char *t = bs_slurp(files[q]);
-
-		if (t) { strcat(all, t); strcat(all, "\n"); free(t); }
-	}
-	if (!bc_engine_trees(s->e, all, err, sizeof err)) printf("  trees: %s\n", err);
-	free(all);
 	bs_set(s, BL_NO_PLAYER, "edit=all");
 	bs_set(s, BL_NO_PLAYER, "tree=babel");
 	bs_add(s, 0, 1, c->team, 10, BL_GUN_RIFLE, 4242u, c->x, c->y, c->team == 1 ? 1.0f : -1.0f, 0.0f);

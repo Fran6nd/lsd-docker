@@ -35,6 +35,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <dirent.h>
 #include <time.h>
 
 #include "brain.h"
@@ -321,36 +322,43 @@ static inline char *bs_slurp(const char *path)
 	return buf;
 }
 
-/* trees/default.bt and trees/tdm.bt as one text (BC_TREES names the
+/* THE SHIPPED TREES as botd loads them (botd.c, THE TREES): every *.bt
+ * of the directory, in name order, as one text (BC_TREES names the
  * directory; else ./trees, then ../trees) */
 static inline char *bs_trees(void)
 {
 	const char *dirs[3];
-	char path[512];
 	int d;
 
 	dirs[0] = getenv("BC_TREES"); dirs[1] = "trees"; dirs[2] = "../trees";
 	for (d = 0; d < 3; d++) {
-		char *a, *b, *all;
+		struct dirent **names;
+		char path[512], *all = NULL;
+		size_t len = 0;
+		int n, i;
 
-		if (!dirs[d]) continue;
-		snprintf(path, sizeof path, "%s/default.bt", dirs[d]);
-		a = bs_slurp(path);
-		snprintf(path, sizeof path, "%s/tdm.bt", dirs[d]);
-		b = bs_slurp(path);
-		if (a && b) {
-			char *c;
+		if (!dirs[d] || (n = scandir(dirs[d], &names, NULL, alphasort)) < 0)
+			continue;
+		for (i = 0; i < n; i++) {
+			size_t l = strlen(names[i]->d_name);
+			char *t;
 
-			snprintf(path, sizeof path, "%s/ctf.bt", dirs[d]);
-			c = bs_slurp(path);
-			all = malloc(strlen(a) + strlen(b) + (c ? strlen(c) : 0) + 1);
-			strcpy(all, a);
-			strcat(all, b);
-			if (c) strcat(all, c);
-			free(a); free(b); free(c);
-			return all;
+			if (l > 3 && !strcmp(names[i]->d_name + l - 3, ".bt")) {
+				snprintf(path, sizeof path, "%s/%s", dirs[d], names[i]->d_name);
+				if ((t = bs_slurp(path))) {
+					all = realloc(all, len + strlen(t) + 2);
+					memcpy(all + len, t, strlen(t));
+					len += strlen(t);
+					all[len++] = '\n';
+					all[len] = 0;
+					free(t);
+				}
+			}
+			free(names[i]);
 		}
-		free(a); free(b);
+		free(names);
+		if (all)
+			return all;
 	}
 	return NULL;
 }

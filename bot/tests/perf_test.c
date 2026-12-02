@@ -19,17 +19,19 @@
  * zones (the platform's columns, its no-build ring, each tower area's
  * rules), each team's stair as a blueprint from the platform's edge down
  * to the ground, the places and facts babel.bt reads, routes allowed to
- * dig -- on a generated terrain of hills (no map is in the repository).
+ * dig -- on a generated terrain of hills (no map is in the repository),
+ * babel_plus's word to the bots each second, and babel.bt run (until
+ * 2026-12-02 the sim had no babel.bt: "tree=babel" found no such tree
+ * and the bots ran "default" -- what was measured was not babel's game).
  * BC_TEST_MAPS=<dir> with a babel_arena.vxl in it: that map too.
  * 20 bots a team, 60 simulated seconds. */
-#include "brain_sim.h"
-#include <stdarg.h>
+#include "babel_world.h"
 #include <time.h>
 
 static int checks, failed;
 #define CHECK(c) do { checks++; if (!(c)) { failed++; printf("  FAILED %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
 
-enum { G = 56, TEAM = 20 };
+enum { G = BW_G, TEAM = 20 };
 
 static double now_us(void)
 {
@@ -76,72 +78,21 @@ static void timed_run(void *ctx, int kind, bc_job job, void *arg, int n)
 		plan_us += now_us() - t0;
 }
 
-static void say(bs_sim *s, const char *fmt, ...)
-{
-	char t[16384];
-	va_list ap;
-
-	va_start(ap, fmt);
-	vsnprintf(t, sizeof t, fmt, ap);
-	va_end(ap);
-	bs_set(s, BL_NO_PLAYER, t);
-}
-
-/* each team's stair, as lib_stairs lays babel's straight one: step k at
- * (205 - k, 255, 2 + k) for team 1 (306 + k for team 2), each step and
- * its riser, bottom first, down to the ground */
-static void stair(bs_sim *s, int team, char *out, size_t n)
-{
-	int k, len = 0, top = 0, x;
-
-	for (k = 0; k < 60; k++) {
-		x = team == 1 ? 205 - k : 306 + k;
-		if (bc_map_solid(s->truth, x, 255, 2 + k)) break;
-		top = k;
-	}
-	len = snprintf(out, n, "blueprint.stair@%d=", team);
-	for (k = top; k >= 0 && len < (int)n - 40; k--) {
-		x = team == 1 ? 205 - k : 306 + k;
-		if (!bc_map_solid(s->truth, x, 255, 3 + k))
-			len += snprintf(out + len, n - (size_t)len, "%d %d %d; ", x, 255, 3 + k);
-		len += snprintf(out + len, n - (size_t)len, "%d %d %d; ", x, 255, 2 + k);
-	}
-}
-
 typedef struct { double exp_ns, mean_ms, p99_ms, worst_ms, order_ms; uint32_t expansions; int thinks; } cost;
 
 static cost run(bs_sim *s, const char *what)
 {
-	static char t[16384];
 	cost c;
-	int i, k, acc = 0;
+	int i, k, acc = 0, steps[2];
 	uint32_t ex = 0;
 
 	memset(&c, 0, sizeof c);
-	s->have_tents = 1;
-	s->tent[0].x = 150.5f; s->tent[0].y = 256.5f; s->tent[0].z = (float)bc_map_floor_at_or_below(s->truth, 150, 256, 0) - 2.25f;
-	s->tent[1].x = 361.5f; s->tent[1].y = 256.5f; s->tent[1].z = (float)bc_map_floor_at_or_below(s->truth, 361, 256, 0) - 2.25f;
-	bs_box(s, 206, 240, 1, 305, 271, 1, 1);         /* the platform */
+	bw_lay(s, 0, steps);
 	bs_start(s);
 	bc_engine_runner(s->e, timed_run, NULL);
-	say(s, "edit=dig");
-	say(s, "zone=206 240 305 271; 205 239 306 272 z 1 1 nobuild; 128 240 225 271 nodig team 1; "
-	       "128 240 225 271 nobuild team 2; 287 240 383 271 nodig team 2; 287 240 383 271 nobuild team 1");
-	for (k = 1; k <= 2; k++) {
-		stair(s, k, t, sizeof t);
-		bs_set(s, BL_NO_PLAYER, t);
-		say(s, "place.platform_edge@%d=%.2f 256.50 -1.25", k, k == 1 ? 206.5 : 305.5);
-		say(s, "place.platform_watch@%d=%.2f 256.50 -1.25", k, k == 1 ? 304.5 : 207.5);
-		say(s, "place.stair_top@%d=%.2f 255.50 -0.25", k, k == 1 ? 205.5 : 306.5);
-		say(s, "place.stair_foot@%d=%.2f 255.50 %.2f", k, k == 1 ? 160.5 : 351.5, (double)G - 2.25);
-		say(s, "place.breach@%d=%.2f 255.50 20.50", k, k == 1 ? 330.5 : 181.5);
-		say(s, "fact.stair_done@%d=0", k);
-		say(s, "fact.stair_high@%d=0.2", k);
-		say(s, "fact.breach@%d=1", k);
-	}
-	say(s, "place.intel=256.50 256.50 -1.25");
-	say(s, "place.intel_home=256.50 256.50 -1.25");
-	say(s, "tree=babel");
+	bw_settings(s, steps);
+	bw_tell(s, steps);
+	CHECK(s->e->builtin && bt_forest_find(s->e->builtin, "babel") >= 0);     /* babel's own tree runs */
 	for (i = 0; i < 2 * TEAM; i++) {
 		int team = i < TEAM ? 1 : 2;
 
@@ -165,6 +116,7 @@ static cost run(bs_sim *s, const char *what)
 	memset(s->think_hist, 0, sizeof s->think_hist);
 	for (i = 0; i < 60 * 60; i++) {
 		for (k = 0; k < 2 * TEAM; k++) s->p[k].blocks = 50;
+		if (i % 60 == 0) bw_tell(s, steps);
 		bs_step(s);
 		ex += bc_engine_plan_spent(s->e);
 	}
@@ -180,20 +132,6 @@ static cost run(bs_sim *s, const char *what)
 	printf("  %s: %u expansions, %.0f ns an expansion; a round %.2f ms mean, %.1f p99, %.1f worst (%d rounds); an order %.1f ms\n",
 	       what, c.expansions, c.exp_ns, c.mean_ms, c.p99_ms, c.worst_ms, c.thinks, c.order_ms);
 	return c;
-}
-
-/* hills: two waves and a short one, from 20 to G - 1 (z down) */
-static void hills(bs_sim *s)
-{
-	int x, y;
-
-	for (y = 150; y < 362; y++)
-		for (x = 100; x < 412; x++) {
-			double h = 40.0 + 9.0 * sin(x / 23.0) * cos(y / 31.0) + 4.0 * sin((x + y) / 11.0);
-			int top = (int)h;
-
-			if (top < G - 1) bs_box(s, x, y, top, x, y, G - 1, 1);
-		}
 }
 
 /* REFERENCE MACHINE: the unit as measured on the machine the bounds were
@@ -230,7 +168,7 @@ int main(void)
 	printf("the calibration: %.2f ns a step of a walk over 8 MB (the reference machine: %.1f)\n", unit, REF_UNIT_NS);
 	printf("babel, %d bots a team, 60 s: the planner and the round\n", TEAM);
 	s = bs_new(G, 2 * TEAM);
-	hills(s);
+	bw_hills(s);
 	c = run(s, "babel on generated hills");
 	gate(&c, unit);
 	bs_free(s);
