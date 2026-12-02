@@ -539,7 +539,12 @@ static void test_focus(void)
 /* LINKS (brace): a stair stands on its foot only; two builders brace it --
  * a line from the ground up beside the middle of what the worst cut would
  * drop, chosen by the server's collapse -- once, twice: the worst single
- * cut drops a fraction of what it did, each link one block line. */
+ * cut drops a fraction of what it did, each link one block line. And the
+ * stair is still a stair: no link stands on a step, in the room a body
+ * walks up it through (live, 2026-12-02, live3/map2.vxl: links a block
+ * high on the lower steps of a braced stair -- nobody climbed it again,
+ * and its builders gave its next parts up, "no way to where it is put
+ * from", for minutes). */
 static int worst_cut(bs_sim *s, int y)
 {
 	int k, c, x, z, n, worst = 0;
@@ -556,7 +561,7 @@ static int worst_cut(bs_sim *s, int y)
 static void test_brace(void)
 {
 	bs_sim *s = tower_field();
-	int i, k, x, z, c, len = 0, before, after, lines0;
+	int i, k, x, z, c, len = 0, before, after, lines0, blocked = 0;
 	char *text = calloc(1, 1 << 16), *msg;
 
 	printf("brace: links where a cut would drop the most, each one block line\n");
@@ -585,11 +590,65 @@ static void test_brace(void)
 		bs_step(s);
 	}
 	after = worst_cut(s, SY);
-	printf("  the worst single cut dropped %d; after 120 s of bracing, %d; %d block lines; refused for sight %d\n",
-	       before, after, s->lines - lines0, s->vis_refused);
+	for (k = 0; k <= base_k(); k++) {
+		band_cells(k, 0, &x, &z);
+		blocked += z < G && (bc_map_solid(s->truth, x, SY, z - 1) || bc_map_solid(s->truth, x, SY, z - 2));
+	}
+	printf("  the worst single cut dropped %d; after 120 s of bracing, %d; %d block lines; refused for sight %d; "
+	       "steps with a block over them %d\n", before, after, s->lines - lines0, s->vis_refused, blocked);
 	CHECK(after <= before / 3);
 	CHECK(s->lines - lines0 >= 2);
 	CHECK(s->vis_refused == 0);
+	CHECK(blocked == 0);
+	bs_free(s);
+}
+
+/* ... and a stair braced while it goes up -- its lowest steps built, the
+ * ones on top of them overhanging, so a cut drops a few: the link that
+ * holds them is not put on a step under them (live, live3/map2.vxl: "a cut
+ * at 356 255 53 drops 2: a link of 1 up to 357 255 52", on the step
+ * below -- the stair could not be climbed any more). */
+static void test_brace_unfinished(void)
+{
+	bs_sim *s = tower_field();
+	int i, k, x, z, c, len = 0, lines0, blocked = 0, built = 6;
+	char *text = calloc(1, 1 << 16), *msg;
+
+	printf("brace: a stair going up, braced -- no link on a step\n");
+	for (k = base_k(); k > base_k() - built; k--)
+		for (c = 0; c < 2; c++) {
+			band_cells(k, c, &x, &z);
+			if (z < G)
+				bs_box(s, x, SY, z, x, SY, z, 1);
+		}
+	for (k = base_k(); k >= 0; k--)
+		for (c = 1; c >= 0; c--) {
+			band_cells(k, c, &x, &z);
+			if (z < G)
+				len += snprintf(text + len, (1 << 16) - (size_t)len, "%s%d %d %d", len ? "; " : "", x, SY, z);
+		}
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "edit=all");
+	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+	msg = malloc((size_t)len + 32);
+	sprintf(msg, "blueprint.stair@1=%s", text);
+	bs_set(s, BL_NO_PLAYER, msg);
+	free(msg); free(text);
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo brace stair\n\twait 1\n");
+	for (i = 0; i < 2; i++)
+		bs_add(s, i, 1, 1, 6, BL_GUN_RIFLE, 900u + (uint32_t)i * 11u, (float)(SX0 - base_k()) - 4.5f + (float)i,
+		       (float)SY + 4.5f, 1, 0);
+	lines0 = s->lines;
+	for (i = 0; i < 60 * 60; i++) {
+		s->p[0].blocks = s->p[1].blocks = 50;
+		bs_step(s);
+	}
+	for (k = base_k(); k > base_k() - built; k--) {
+		band_cells(k, 0, &x, &z);
+		blocked += z < G && (bc_map_solid(s->truth, x, SY, z - 1) || bc_map_solid(s->truth, x, SY, z - 2));
+	}
+	printf("  %d block lines; of the %d steps built, %d with a block over them\n", s->lines - lines0, built, blocked);
+	CHECK(blocked == 0);
 	bs_free(s);
 }
 
@@ -884,6 +943,7 @@ int main(void)
 	test_blueprint();
 	test_focus();
 	test_brace();
+	test_brace_unfinished();
 	test_repair();
 	test_whole_is_nothing();
 	test_long_setting();

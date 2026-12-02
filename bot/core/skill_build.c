@@ -1093,9 +1093,11 @@ static bt_status build_part_tick(bc_bot *b, const bt_args *a, float dt)
  * server's own flood); the mass that would drop (link_mass); in it, the
  * voxel halfway along its longest stretch from the cut -- held there, the
  * worst cut left drops half; beside that voxel, face to face, the
- * shortest column of air down to something solid (the ground, a pillar,
- * another stair) that is no part of the team's structures and not where
- * it may not build: a LINK, one block line between two anchors. Posted
+ * shortest column of air down to something solid (the ground, a pillar)
+ * that is no part of the team's structures -- the column nor what it
+ * stands on: on a step it would fill the room a body climbs through --
+ * and not where it may not build: a LINK, one block line between two
+ * anchors. Posted
  * as the blueprint "<name>.link" (its team's if the structure is) and
  * built as any (build_part: the line from the bottom, from a stand that
  * sees where it starts). Worth it while that cut drops more than the
@@ -1230,10 +1232,14 @@ bt_status bc_do_brace(void *bot, const bt_args *a, float dt)
 			g = bc_map_floor_at_or_below(e->map, px, py, w.z + 1);
 			if (g >= 64 || g - w.z >= best_len || g - w.z > bc_me(b)->blocks)
 				continue;
-			/* its anchor below is no part of what would fall */
+			/* its anchor below is no part of what would fall; nor a
+			 * voxel of the team's structures: a link stood on a step
+			 * fills the room a body climbs the stair through (live3:
+			 * links a block high on a stair's lower steps, braced while
+			 * it went up -- nobody climbed it to build on) */
 			for (z = 0; z < n && ok; z++)
 				ok = !(mass[z].x == px && mass[z].y == py && mass[z].z == g);
-			if (!ok)
+			if (!ok || (parts && bc_nav_protect_has(parts, px, py, g)))
 				continue;
 			for (z = w.z; z < g && ok; z++)
 				ok = !(parts && bc_nav_protect_has(parts, px, py, z)) && !zoned(b, px, py, z, 0);
