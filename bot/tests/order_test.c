@@ -113,6 +113,11 @@ static int walks_up(bs_sim *s, int x, int y, int z, float fx, float fy)
 	int k;
 
 	bs_set(s, BL_NO_PLAYER, "edit=none");
+	/* the builders stand where they are: what is measured is the stair,
+	 * not what their games do to it meanwhile (a route of theirs planned
+	 * before edit=none went on digging its way) */
+	for (k = 0; k < MATES; k++)
+		bs_set(s, k, "tree=tree t:\nselect\n\tdo hold self 99\n");
 	snprintf(place, sizeof place, "place.spot=%.2f %.2f %.2f", x + 0.5f, y + 0.5f, z - 2.25f);
 	bs_set(s, BL_NO_PLAYER, place);
 	bs_add(s, 6, 1, 1, 6, BL_GUN_RIFLE, 77, fx, fy, 1, 0);

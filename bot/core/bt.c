@@ -1570,13 +1570,17 @@ static bt_status tick(const bt_forest *f, int i, bt_state *s, const bt_ctx *c)
 			return r;
 		}
 		{
-			/* A CHOICE IS OF WHAT CAN BE DONE: an option chosen this tick
-			 * whose child answers FAILURE at once is no choice -- the next
-			 * best is tried, the same tick, until one runs or ends well or
-			 * none is left (an option that ran and then failed ends the
-			 * choice, as any end does: the next tick chooses afresh) */
+			/* A CHOICE IS OF WHAT CAN BE DONE: an option whose child
+			 * answers FAILURE on the tick it is chosen (a fight with nobody
+			 * to reach, a part with none free) is no choice: the next best
+			 * is tried, the same tick, until one runs or ends well or none
+			 * is left. When the option it HELD ends (well or not), the
+			 * choice is made again at once, that one aside for the tick:
+			 * a tick answering nothing is a bot standing idle (live, babel,
+			 * 2026-12-01). The pick answers SUCCESS if one did, else
+			 * FAILURE, when none runs. */
 			tried t;
-			int choosing = sl->cur == 0 || s->now - sl->t >= n->every;
+			int choosing = sl->cur == 0 || s->now - sl->t >= n->every, done = 0;
 			t.n = 0;
 			for (;;) {
 				if (choosing) {
@@ -1590,7 +1594,7 @@ static bt_status tick(const bt_forest *f, int i, bt_state *s, const bt_ctx *c)
 					if (best < 0) {
 						if (sl->cur) stop_range(f, sl->cur, s, c, 0);
 						sl->cur = 0;
-						return BT_FAILURE;
+						return done ? BT_SUCCESS : BT_FAILURE;
 					}
 					if (sl->cur != best + 1) {
 						if (sl->cur) stop_range(f, sl->cur, s, c, 0);
@@ -1599,9 +1603,13 @@ static bt_status tick(const bt_forest *f, int i, bt_state *s, const bt_ctx *c)
 					sl->t = s->now;
 				}
 				r = tick(f, sl->cur, s, c);        /* the option's one child is at (option index + 1) */
-				if (r != BT_FAILURE || !choosing || t.n >= TRIED_MAX) break;
+				/* (a choice made now that ends well at once is a thing done
+				 * -- a lamp lit, an order posted --: the pick's answer) */
+				if (r == BT_RUNNING || (r == BT_SUCCESS && choosing) || t.n >= TRIED_MAX) break;
+				done |= r == BT_SUCCESS;
 				t.o[t.n++] = sl->cur - 1;
 				sl->cur = 0;
+				choosing = 1;
 			}
 		}
 		if (r != BT_RUNNING) sl->cur = 0;

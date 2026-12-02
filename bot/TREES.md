@@ -232,16 +232,18 @@ pick every=2 sticky=0.25 noise=0.1
 
 - When it must choose, `pick` works out what each option is **worth** to
   this bot, now, and ticks the child of the best one.
-- It answers what that child answers. When the child ends (SUCCESS or
-  FAILURE) the choice is over: the next tick chooses afresh.
+- It answers what that child answers while the child RUNS.
 - **A choice is of what can be done.** An option chosen this tick whose
   child answers FAILURE at once (a fight with nobody to reach, a part
-  with none free) is no choice: the next best is tried the same tick,
-  and so on; only when none can be done does `pick` answer FAILURE. (A
-  child that ran and then failed ends the choice, as above.) Before
-  this, the best option failing every tick kept the bot doing nothing
-  at all -- live in babel, a fifth of the bots' time. With `roll=each`
-  the draw is made again among the rest.
+  with none free) is no choice: the next best is tried the same tick, and
+  so on, until one runs or ends well. One that ends well at once (a lamp
+  lit, an order posted) is a thing done: the pick answers SUCCESS. When
+  the option it HELD ends, well or not, the choice is made again at once,
+  that option aside for the tick -- a tick that answers nothing is a bot
+  doing nothing (live in babel, a fifth of the bots' time, before this).
+  Only when none can be done does `pick` answer FAILURE (SUCCESS if one
+  of those tried did). With `roll=each` the draw is made again among the
+  rest.
 - While the child is RUNNING, `pick` goes on ticking it without asking,
   until `every` seconds have passed since the choice; then it chooses
   again. If another option now wins, the one left is

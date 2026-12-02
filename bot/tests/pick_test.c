@@ -118,23 +118,26 @@ static void test_none(void)
 	rig_close(&r);
 }
 
-/* an option that ran and then failed ends the choice: FAILURE that tick,
- * the next chooses afresh (what a select above makes of it is its own) */
+/* an option that ran and then ended: the choice is made again at once,
+ * that one aside for the tick -- no tick with nothing (live, babel,
+ * 2026-12-01: bots whose held option ended answered nothing that tick) */
 static void test_ran_then_failed(void)
 {
 	Rig r;
 	Bot b;
 
-	printf("an option that ran, then failed: the choice ends, as before\n");
+	printf("an option that ran, then ended: chosen again at once, the next runs\n");
 	bot_init(&b);
 	b.sc[0] = 3; b.sc[1] = 2;
 	if (!rig_open(&r, PICK, &b)) return;
 	CHECK(rig_tick(&r, 0.1f) == BT_RUNNING);
 	b.ret[0] = BT_FAILURE;
-	CHECK(rig_tick(&r, 0.1f) == BT_FAILURE);
-	CHECK(b.calls[1] == 0);
-	CHECK(rig_tick(&r, 0.1f) == BT_RUNNING);           /* afresh: the best fails at once, the next runs */
+	CHECK(rig_tick(&r, 0.1f) == BT_RUNNING);            /* the same tick: the next best runs */
 	CHECK(b.calls[1] == 1);
+	b.ret[1] = BT_SUCCESS;                              /* ...then it ends well */
+	b.ret[0] = BT_SUCCESS;
+	CHECK(rig_tick(&r, 0.1f) == BT_SUCCESS);            /* chosen again the same tick: the best, done at once */
+	CHECK(b.calls[0] == 3 && b.calls[1] == 2);
 	rig_close(&r);
 }
 

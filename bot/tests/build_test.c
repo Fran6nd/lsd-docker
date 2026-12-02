@@ -825,6 +825,35 @@ static void test_repair(void)
 	bs_free(s);
 }
 
+/* NOTHING TO BUILD IS NO THING DONE (live, babel, 2026-12-01: with their
+ * stair whole, `select / build_part stair / ... / guard @stair_top` answered
+ * SUCCESS at once and the pick over it did nothing that tick, every tick:
+ * bots standing idle for minutes). A blueprint already whole: build_part
+ * answers FAILURE, and the tree goes on to its next choice at once. */
+static void test_whole_is_nothing(void)
+{
+	bs_sim *s = bs_new(G, 4);
+	char d[300];
+	int k, held = 0;
+
+	printf("a blueprint already whole: build_part is no choice, the next is taken\n");
+	bs_box(s, 240, 250, G - 2, 241, 250, G - 1, 1);       /* its two voxels, there already */
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "edit=all");
+	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+	bs_set(s, BL_NO_PLAYER, "blueprint.w=240 250 39; 241 250 39");
+	bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, 5, 236.5f, 256.5f, 1, 0);
+	bs_set(s, 0, "tree=tree t:\nselect\n\tdo build_part w\n\tdo hold self 9\n");
+	for (k = 0; k < 60 * 2; k++) {
+		bs_step(s);
+		bc_engine_describe(s->e, 0, d, sizeof d);
+		held += strstr(d, "| hold |") != NULL;
+	}
+	printf("  ticks holding, the next choice: %d of %d\n", held, k);
+	CHECK(held >= k * 9 / 10);                 /* (from its first think on) */
+	bs_free(s);
+}
+
 int main(void)
 {
 	test_dig_at();
@@ -841,6 +870,7 @@ int main(void)
 	test_focus();
 	test_brace();
 	test_repair();
+	test_whole_is_nothing();
 	printf("%d checks, %d failed\n", checks, failed);
 	return failed != 0;
 }

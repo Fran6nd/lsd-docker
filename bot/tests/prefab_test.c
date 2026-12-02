@@ -251,8 +251,12 @@ static void test_stair_to_here(void)
 	}
 	for (i = 0; i < n; i++)
 		made += bc_map_solid(s->truth, cells[i].x, cells[i].y, cells[i].z);
-	/* climbable: a bot that may not edit walks up it */
+	/* climbable: a bot that may not edit walks up it (the builders stand
+	 * where they are: what is measured is the stair, not what their games
+	 * do to it meanwhile) */
 	bs_set(s, BL_NO_PLAYER, "edit=none");
+	for (i = 0; i < 4; i++)
+		bs_set(s, i, "tree=tree t:\nselect\n\tdo hold self 99\n");
 	bs_set(s, BL_NO_PLAYER, "place.top=256.50 256.50 25.75");
 	bs_add(s, 6, 1, 1, 6, BL_GUN_RIFLE, 77, 230.5f, 258.5f, 1, 0);
 	bs_set(s, 6, "tree=tree t:\nselect\n\tdo go_to @top 2\n\twait 1\n");

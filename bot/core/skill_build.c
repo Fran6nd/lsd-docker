@@ -626,9 +626,10 @@ bt_status bc_do_build_cover(void *bot, const bt_args *a, float dt)
  * reach of it, CLAIMS it (bc_claim: a part is a duty for one), builds it
  * (part_start says how) and takes the next. A part it could not make is
  * marked for everybody for 30 s (as the team's no-way memory keeps a
- * goal). RUNNING while it works; SUCCESS the blueprint is whole; FAILURE
- * no such blueprint, building not allowed, no block, or no part free for
- * it (all built, claimed, waiting or marked). */
+ * goal). RUNNING while it works; FAILURE when there is nothing for it to
+ * build -- the blueprint whole, or no part free for it (all built,
+ * claimed, waiting or marked) -- or no such blueprint, no block. Never
+ * SUCCESS: nothing to build is no thing done. */
 
 static const double PART_MARK = 30.0;
 
@@ -934,10 +935,16 @@ static bt_status build_part_tick(bc_bot *b, const bt_args *a, float dt)
 			 * dug): forgotten, his next is a new one */
 			bc_engine_log(e, 1, "%s: %s", bp->name, left ? "the rest would float: left" : "built whole");
 			bc_blueprint_set(e->blueprints, bp->name, "", err, sizeof err);
-			return BT_SUCCESS;
+			return BT_FAILURE;      /* nothing left to build (see below) */
 		}
 		if (cur < 0)
-			return !left ? BT_SUCCESS : step_off_parts(b, bp) ? BT_RUNNING : BT_FAILURE;
+			/* NOTHING TO BUILD is no thing done: FAILURE, whole or not --
+			 * a tree's next choice is asked at once (live, babel,
+			 * 2026-12-01: `select / build_part stair / ... widen / brace /
+			 * guard` answered SUCCESS at once with the stair whole, and the
+			 * pick over it did nothing that tick, every tick: a bot
+			 * standing idle, its widen, links and post never reached) */
+			return left && step_off_parts(b, bp) ? BT_RUNNING : BT_FAILURE;
 	}
 	part_name(bp, cur, name, sizeof name);
 	{
