@@ -222,12 +222,29 @@ select
 
 tree babel_sniper:
 pick every=20 sticky=0.5 noise=0
-	option none fact stair_high x3            # its stair up a third of the way or more: climb it, watch from there
+	option none fact stair_high x3            # its stair up a third of the way or more: up it
+		tree babel_sniper_up
+	option none always                        # not yet: watch from the foot
+		do guard @stair_foot 30
+
+# ONE CAMPS AT ITS STAIR'S TOP (the owner, live: "3 green bots on top of
+# stairs doing nothing ... One can still camp there, but like not 3"): the
+# first sniper up holds the spot (`slot`, asked each second by the pick:
+# kept while it camps). The others: the stair first while it is not whole;
+# whole, over their side from the platform's far edge, shooting down at
+# their spawn and their stair.
+tree babel_sniper_up:
+pick every=1 sticky=0.5 noise=0
+	option none slot stair_camp 1 x2          # the one camper
 		seq
 			do go_to @stair_top 2
 			do camp 40
-	option none always                        # not yet: watch from the foot
-		do guard @stair_foot 30
+	option none always
+		select
+			seq
+				unless fact stair_done
+				tree babel_stair_up
+			do guard @platform_watch 20
 
 tree babel_guard:
 pick every=20 sticky=0.5 noise=0
