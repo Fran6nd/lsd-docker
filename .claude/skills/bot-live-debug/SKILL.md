@@ -152,15 +152,15 @@ Three gates, each failing the run:
    `bot/tests/perf_test.c` plays babel as babel_plus lays it (platform,
    zones, each team's stair as a blueprint, routes that dig) with 20
    bots a team for 60 s, and bounds the planner's cost an expansion
-   (time in its jobs / expansions) and the round (think time: mean and
-   p99 against 16.7 ms). Bounds are in units of a CALIBRATION measured
+   (time in its jobs / expansions) and the round (think time: mean, p99
+   and worst against 16.7 ms). Bounds are in units of a CALIBRATION measured
    in the same run (a dependent walk over 8 MB), so a slow runner moves
    the unit, not the verdict. On generated hills by default (no map is in
    the repository); `BC_TEST_MAPS=<dir>` with `babel_arena.vxl`: that map
    too. A zone check made 60 times dearer fails all three bounds.
 2. **Live** (`dev/live-bots.sh`): botd's health lines (one a minute):
-   every minute >= `ROUNDS_MIN` (55) rounds a second and its p99 <=
-   `P99_MAX` (16.7 ms); and the person's client (dev/person counts World
+   every minute >= `ROUNDS_MIN` (55) rounds a second, its p99 <=
+   `P99_MAX` (16.7 ms) and its worst round <= `WORST_MAX` (16.7 ms); and the person's client (dev/person counts World
    Updates: `ups=` on each STATE line, a `UPS ... maxgap=` line at the
    end): its lowest mean >= 90% of `UPS` (30) and no wait between two
    updates over `GAP_MAX` (0.5 s). The UPS a client sees is part of every

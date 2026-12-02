@@ -6,8 +6,14 @@
  * again must fail here, on every push (ci.yml runs make -C bot test):
  *
  *   - THE PLANNER: the time its jobs take, an expansion;
- *   - THE ROUND: the time one think takes, its mean and its 99th
- *     percentile, against the round's 16.7 ms (60 a second).
+ *   - THE ROUND: the time one think takes, its mean, its 99th
+ *     percentile and its WORST, against the round's 16.7 ms (60 a
+ *     second): one round over it is a stall every client sees (2026-12-02:
+ *     101 ms, one bot's brace flooding 4096 voxels of a hill, twice a
+ *     voxel, to learn that a mass of two would fall). The worst is the
+ *     think's own CPU time: a pause the machine makes (another process,
+ *     a VM's neighbour: 24 ms seen under Docker) is no cost of the
+ *     engine's, and a gate on it would fail at random.
  *
  * A machine is as fast as it is: every bound is in units of a
  * CALIBRATION measured in the same run (a fixed walk over a few MB of
@@ -78,7 +84,7 @@ static void timed_run(void *ctx, int kind, bc_job job, void *arg, int n)
 		plan_us += now_us() - t0;
 }
 
-typedef struct { double exp_ns, mean_ms, p99_ms, worst_ms, order_ms; uint32_t expansions; int thinks; } cost;
+typedef struct { double exp_ns, mean_ms, p99_ms, worst_ms, worst_cpu_ms, order_ms; uint32_t expansions; int thinks; } cost;
 
 static cost run(bs_sim *s, const char *what)
 {
@@ -112,7 +118,7 @@ static cost run(bs_sim *s, const char *what)
 			break;
 		}
 	plan_us = 0.0;
-	s->think_us = 0.0; s->think_max_us = 0.0; s->thinks = 0;
+	s->think_us = 0.0; s->think_max_us = 0.0; s->think_max_cpu_us = 0.0; s->thinks = 0;
 	memset(s->think_hist, 0, sizeof s->think_hist);
 	for (i = 0; i < 60 * 60; i++) {
 		for (k = 0; k < 2 * TEAM; k++) s->p[k].blocks = 50;
@@ -125,6 +131,7 @@ static cost run(bs_sim *s, const char *what)
 	c.exp_ns = ex ? plan_us * 1000.0 / ex : 0.0;
 	c.mean_ms = s->thinks ? s->think_us / 1000.0 / s->thinks : 0.0;
 	c.worst_ms = s->think_max_us / 1000.0;
+	c.worst_cpu_ms = s->think_max_cpu_us / 1000.0;
 	for (k = 0; k < BS_THINK_HIST; k++) {
 		acc += s->think_hist[k];
 		if (acc * 100 >= s->thinks * 99) { c.p99_ms = (k + 1) * 0.1; break; }
@@ -143,18 +150,21 @@ static cost run(bs_sim *s, const char *what)
 static const double REF_UNIT_NS = 10.0;
 static const double EXP_UNITS_MAX = 600.0;     /* the dearest world (babel_arena: 200) three times over */
 static const double MEAN_MS_MAX = 2.0, P99_MS_MAX = 16.7, ORDER_MS_MAX = 8.0;   /* an order: half a round */
+static const double WORST_MS_MAX = 16.7;       /* no round over a round's time */
 
 static void gate(const cost *c, double unit)
 {
 	double slow = unit > REF_UNIT_NS ? unit / REF_UNIT_NS : 1.0;
 
-	printf("  an expansion %.2f units (bound %.1f); a round %.2f ms mean (bound %.1f), %.1f p99 (bound %.1f): "
-	       "a machine %.1fx the reference's time\n",
-	       c->exp_ns / unit, EXP_UNITS_MAX, c->mean_ms, MEAN_MS_MAX * slow, c->p99_ms, P99_MS_MAX * slow, slow);
+	printf("  an expansion %.2f units (bound %.1f); a round %.2f ms mean (bound %.1f), %.1f p99 (bound %.1f), "
+	       "%.1f worst in CPU time (bound %.1f; %.1f in wall time): a machine %.1fx the reference's time\n",
+	       c->exp_ns / unit, EXP_UNITS_MAX, c->mean_ms, MEAN_MS_MAX * slow, c->p99_ms, P99_MS_MAX * slow,
+	       c->worst_cpu_ms, WORST_MS_MAX * slow, c->worst_ms, slow);
 	CHECK(c->expansions > 10000);                   /* the planner did work: the measure means something */
 	CHECK(c->exp_ns / unit <= EXP_UNITS_MAX);
 	CHECK(c->mean_ms <= MEAN_MS_MAX * slow);
 	CHECK(c->p99_ms <= P99_MS_MAX * slow);
+	CHECK(c->worst_cpu_ms <= WORST_MS_MAX * slow);
 	CHECK(c->order_ms <= ORDER_MS_MAX * slow);
 }
 

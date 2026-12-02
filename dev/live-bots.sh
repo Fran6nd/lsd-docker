@@ -42,7 +42,9 @@
 #                STALE_LONGEST s; each stretch's reason is listed
 #   intel        babel: either team picks the intel up within PICKUP_SECS
 #   rounds       botd's health lines (one a minute): every one at
-#                >= ROUNDS_MIN rounds a second, its p99 round <= P99_MAX ms
+#                >= ROUNDS_MIN rounds a second, its p99 round <= P99_MAX ms,
+#                its worst round <= WORST_MAX ms (one round over a round's
+#                time is a stall every client sees)
 #   ups          what the person's client saw (dev/person: World Updates
 #                counted a second): over each case, a mean >= 90% of UPS
 #                (the server's rate) and no wait between two > GAP_MAX s
@@ -66,7 +68,7 @@
 #                cases below for the gamemode, on the map babel_arena
 #                (dev/ping-check.sh tries cases on another map)
 #   IDLE_MAX (0.30) BLOCKS_MIN (babel 20, else 5) ROUNDS_MIN (55)
-#   P99_MAX (16.7) UPS (30: the server's) GAP_MAX (0.5)
+#   P99_MAX (16.7) WORST_MAX (16.7) UPS (30: the server's) GAP_MAX (0.5)
 #   STALE_MAX (1: percent) STALE_LONGEST (30) PICKUP_SECS (300)
 #   OUT          where to keep what was measured (a new temporary folder)
 #   PORT         the UDP port (unset: 32890 and up, the first free)
@@ -89,6 +91,7 @@ CASE_SECS=${CASE_SECS:-150}
 IDLE_MAX=${IDLE_MAX:-0.30}
 ROUNDS_MIN=${ROUNDS_MIN:-55}
 P99_MAX=${P99_MAX:-16.7}
+WORST_MAX=${WORST_MAX:-16.7}
 UPS=${UPS:-30}
 GAP_MAX=${GAP_MAX:-0.5}
 STALE_MAX=${STALE_MAX:-1}
@@ -375,11 +378,12 @@ EOF
 	check "$(awk -v a="${f1:--1}" -v b="${f2:--1}" -v m="$PICKUP_SECS" 'BEGIN{print ((a >= 0 && a <= m) || (b >= 0 && b <= m)) ? 1 : 0}')" \
 		"the intel picked up within $PICKUP_SECS s: team 1 first at ${f1:--1} s, team 2 at ${f2:--1} s (-1: never)"
 fi
-read -r rn rlow rp99 <<EOF
-$(awk '/^ROUNDS/{print $2, $5, $9}' "$OUT/rounds.txt")
+read -r rn rlow rp99 rworst <<EOF
+$(awk '/^ROUNDS/{print $2, $5, $9, $13}' "$OUT/rounds.txt")
 EOF
-check "$(awk -v n="${rn:-0}" -v r="${rlow:-0}" -v p="${rp99:-99}" -v rm="$ROUNDS_MIN" -v pm="$P99_MAX" 'BEGIN{print (n > 0 && r >= rm && p <= pm) ? 1 : 0}')" \
-	"botd's rounds: the lowest minute $rlow rounds/s >= $ROUNDS_MIN, the highest p99 $rp99 ms <= $P99_MAX"
+check "$(awk -v n="${rn:-0}" -v r="${rlow:-0}" -v p="${rp99:-99}" -v w="${rworst:-999}" -v rm="$ROUNDS_MIN" -v pm="$P99_MAX" -v wm="$WORST_MAX" \
+	'BEGIN{print (n > 0 && r >= rm && p <= pm && w <= wm) ? 1 : 0}')" \
+	"botd's rounds: the lowest minute $rlow rounds/s >= $ROUNDS_MIN, the highest p99 $rp99 ms <= $P99_MAX, the worst round $rworst ms <= $WORST_MAX"
 read -r un umean ugap <<EOF
 $(awk '/^UPSSEEN/{print $2, $6, $14}' "$OUT/ups.txt")
 EOF

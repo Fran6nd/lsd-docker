@@ -114,8 +114,10 @@ typedef struct bs_sim {
 	void (*on_build)(struct bs_sim *s, int pid, int x, int y, int z, uint32_t color);    /* each block a bot puts */
 
 	/* think cost; think_hist: thinks by tenths of a millisecond (the last
-	 * holds the longer ones) */
-	double think_us, think_max_us;
+	 * holds the longer ones); think_max_cpu_us: the dearest think in the
+	 * thread's own CPU time -- what the engine spent, not what the machine
+	 * took from it meanwhile (a scheduler's pause is no cost of ours) */
+	double think_us, think_max_us, think_max_cpu_us;
 	long thinks;
 	uint32_t think_hist[BS_THINK_HIST];
 	uint32_t exp_max;
@@ -129,6 +131,14 @@ typedef struct bs_sim {
 	bl_intent *rec_out;         /* rec_cap x rec_pids */
 	int rec_pids;
 } bs_sim;
+
+static inline double bs_cpu_us(void)
+{
+	struct timespec ts;
+
+	clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+	return (double)ts.tv_sec * 1e6 + (double)ts.tv_nsec * 1e-3;
+}
 
 static inline double bs_now_us(void)
 {
@@ -1024,7 +1034,7 @@ static inline void bs_ctf_tick(bs_sim *s)
 static inline void bs_think(bs_sim *s)
 {
 	size_t at = 0;
-	double t0;
+	double t0, c0;
 	uint32_t ex;
 
 	while (at < s->ev_len) {
@@ -1033,6 +1043,7 @@ static inline void bs_think(bs_sim *s)
 		bc_engine_event(s->e, r);
 		at += (r->size + 3u) & ~3u;
 	}
+	c0 = bs_cpu_us();
 	t0 = bs_now_us();
 	{
 		/* BS_WATCH=1 in the environment: every bot watched (engine.h), for
@@ -1048,8 +1059,10 @@ static inline void bs_think(bs_sim *s)
 	}
 	bc_engine_think(s->e, &s->w, s->intents, 1.0f / 60.0f, s->budget);
 	t0 = bs_now_us() - t0;
+	c0 = bs_cpu_us() - c0;
 	s->think_us += t0;
 	if (t0 > s->think_max_us) s->think_max_us = t0;
+	if (c0 > s->think_max_cpu_us) s->think_max_cpu_us = c0;
 	s->think_hist[t0 < 100.0 * (BS_THINK_HIST - 1) ? (int)(t0 / 100.0) : BS_THINK_HIST - 1]++;
 	s->thinks++;
 	ex = bc_engine_stats_get(s->e)->last_expansions;

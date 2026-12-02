@@ -1106,9 +1106,13 @@ enum { LINK_MASS_MAX = 4096 };      /* a structure's mass looked at: more is "he
 
 /* the voxels that would fall if (cx, cy, cz) were dug -- the masses
  * round it, each flooded through faces on its own, that do not reach the
- * ground (one that does, or that is more than LINK_MASS_MAX, is held) --
- * in flood order from the cut (depth[k]: steps from it). How many. */
-static int link_mass(const bc_map *m, int cx, int cy, int cz, bc_nav_node *out, uint16_t *depth)
+ * ground (one that does, or that is more than `limit`, is held) -- in
+ * flood order from the cut (depth[k]: steps from it). How many. `limit`
+ * is what the cull said the cut drops, all its masses together: a mass
+ * flooded past it is one that holds, and is let go there (2026-12-02: a
+ * stair standing on a hill flooded 4096 voxels of the hill, each looked
+ * for among all before it, to learn it held: 30 to 100 ms, one think). */
+static int link_mass(const bc_map *m, int cx, int cy, int cz, int limit, bc_nav_node *out, uint16_t *depth)
 {
 	static const int F[6][3] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
 	int n = 0, s, f, k;
@@ -1140,8 +1144,8 @@ static int link_mass(const bc_map *m, int cx, int cy, int cz, bc_nav_node *out, 
 					seen = out[k].x == x && out[k].y == y && out[k].z == z;
 				if (seen)
 					continue;
-				if (n == LINK_MASS_MAX) {
-					held = 1;       /* as good as held */
+				if (n - n0 >= limit || n == LINK_MASS_MAX) {
+					held = 1;       /* more than falls: it holds */
 					break;
 				}
 				out[n].x = (int16_t)x; out[n].y = (int16_t)y; out[n].z = (int16_t)z;
@@ -1206,7 +1210,7 @@ bt_status bc_do_brace(void *bot, const bt_args *a, float dt)
 		free(depth);
 		return BT_FAILURE;
 	}
-	n = link_mass(e->map, cut.x, cut.y, cut.z, mass, depth);
+	n = link_mass(e->map, cut.x, cut.y, cut.z, worst, mass, depth);
 	for (k = 0; k < n; k++)
 		if (depth[k] > deepest) deepest = depth[k];
 	parts = bc_parts_for(e, team);
