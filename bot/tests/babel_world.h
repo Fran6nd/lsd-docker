@@ -1,5 +1,6 @@
 /* babel_world.h -- babel as babel_plus lays it, on the simulated server
- * (brain_sim.h), for the tests that play it whole (perf_test).
+ * (brain_sim.h), for the tests that play it whole (perf_test,
+ * babel_up_test, babel_game_test).
  *
  * A generated terrain of hills (no map is in the repository); babel's
  * platform at z 1 over columns 206..305 x 240..271; its zones (the
