@@ -313,13 +313,17 @@ bt_status bc_do_dig_at(void *bot, const bt_args *a, float dt)
  * with the most voxels dropped (bc_cull_would_drop: the engine floods its
  * map as the server floods its own). A structure with no such block -- two
  * wide, propped -- is cut a block wide: the voxel and one beside it, the
- * pair that drops the most. Chosen once, when it starts. HOW it is cut is
+ * pair that drops the most -- never one that drops a team-mate with it
+ * (one standing on what would fall: team_floors). Chosen once, when it
+ * starts; a team-mate come onto what it drops meanwhile, it gives that
+ * cut up (FAILURE: the tree chooses again). HOW it is cut is
  * the cheapest it has, block by block: the weapon the tree names (an
  * item: `dig_weakest @breach 6 rocket`), a grenade -- both from where it
  * stands, at a block in its sight, the grenade landing on it (the
  * server's 3x3x3) and it clear of the blast -- else dug as dig_at digs. SUCCESS when the cut is made (or the
- * blocks went otherwise); FAILURE nothing there drops anything, digging not
- * allowed, no way near, 15 s on one voxel. */
+ * blocks went otherwise); FAILURE nothing there drops anything (but with
+ * a team-mate on it), a team-mate came onto it, digging not allowed, no
+ * way near, 15 s on one voxel. */
 
 static int open_face(const bc_map *m, int x, int y, int z)
 {
@@ -396,12 +400,62 @@ static int cuttable(bc_bot *b, int x, int y, int z, int with_item, int with_gren
 	return edit_stand(b, x, y, z, 0) ? 1 : 0;
 }
 
+/* THE TEAM'S FLOORS: the voxels its living team-mates, itself among
+ * them, stand on -- under each corner of a body's soles (a body is held
+ * by any of its four: body.h). A cut that drops one of them drops a
+ * team-mate with it (2026-12-02, babel: four men gone down the other
+ * team's stair fell with it when a team-mate breached it under them). */
+enum { FLOORS_MAX = BL_MAX_PLAYERS * 4 };
+
+static int team_floors(const bc_bot *b, int (*on)[3])
+{
+	const bc_engine *e = b->e;
+	int i, k, n = 0, team = bc_me(b)->team;
+
+	for (i = 0; i < BL_MAX_PLAYERS; i++) {
+		const bl_player *p = &e->w.players[i];
+		bc_body body;
+		int fz;
+
+		if (p->state != BL_ALIVE || p->team != team)
+			continue;
+		bc_body_of(p, &body);
+		fz = (int)floorf(bc_body_feet(&body) + 0.5f);
+		for (k = 0; k < 4; k++) {
+			on[n][0] = (int)floorf(p->pos.x + (k & 1 ? 0.45f : -0.45f));
+			on[n][1] = (int)floorf(p->pos.y + (k & 2 ? 0.45f : -0.45f));
+			on[n][2] = fz;
+			n++;
+		}
+	}
+	return n;
+}
+
+/* the cut as chosen, the blocks of it still standing: does it drop a
+ * team-mate (team_floors)? */
+static int cut_drops_mate(bc_bot *b)
+{
+	static int on[FLOORS_MAX][3];
+	bc_engine *e = b->e;
+	const bc_nav_node *c = b->bld.cut;
+	int n = team_floors(b, on), hit = 0;
+
+	if (b->bld.n_cut == 2 && bc_map_solid(e->map, c[1].x, c[1].y, c[1].z))
+		bc_cull_would_drop_on(e->map, e->cull, c[0].x, c[0].y, c[0].z, c[1].x, c[1].y, c[1].z, on, n, &hit);
+	else if (bc_map_solid(e->map, c[0].x, c[0].y, c[0].z))
+		bc_cull_would_drop_on(e->map, e->cull, c[0].x, c[0].y, c[0].z, -1, -1, -1, on, n, &hit);
+	else if (b->bld.n_cut == 2)
+		bc_cull_would_drop_on(e->map, e->cull, c[1].x, c[1].y, c[1].z, -1, -1, -1, on, n, &hit);
+	return hit;
+}
+
 static int choose_cut(bc_bot *b, bl_vec3 at, int r, int with_item, int with_grenade)
 {
 	static const int8_t d[6][3] = { {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1} };
+	static int on[FLOORS_MAX][3];
 	bc_engine *e = b->e;
 	int ax = (int)floorf(at.x), ay = (int)floorf(at.y), az = (int)floorf(at.z);
-	int x, y, z, i, pass, best = 0, best_how = 0;
+	int x, y, z, i, pass, best = 0, best_how = 0, n_on = team_floors(b, on);
 
 	b->bld.n_cut = 0;
 	for (pass = 0; pass < 2 && best == 0; pass++)
@@ -413,12 +467,14 @@ static int choose_cut(bc_bot *b, bl_vec3 at, int r, int with_item, int with_gren
 					    !open_face(e->map, x, y, z) || zoned(b, x, y, z, 1))
 						continue;
 					for (i = pass ? 0 : 5; i < 6; i++) {
-						int wx = x + d[i][0], wy = y + d[i][1], wz = z + d[i][2], n;
+						int wx = x + d[i][0], wy = y + d[i][1], wz = z + d[i][2], n, mate;
 
 						if (pass && (wz >= BC_MAP_GROUND_Z || !bc_map_solid(e->map, wx, wy, wz) || zoned(b, wx, wy, wz, 1)))
 							continue;
-						n = pass ? bc_cull_would_drop(e->map, e->cull, x, y, z, wx, wy, wz)
-						         : bc_cull_would_drop(e->map, e->cull, x, y, z, -1, -1, -1);
+						n = pass ? bc_cull_would_drop_on(e->map, e->cull, x, y, z, wx, wy, wz, on, n_on, &mate)
+						         : bc_cull_would_drop_on(e->map, e->cull, x, y, z, -1, -1, -1, on, n_on, &mate);
+						if (mate)
+							continue;       /* a team-mate stands on what would fall */
 						/* only a cut a player could make: each block of it
 						 * dug from a floor that sees a face of it */
 						/* the most it drops; of equals, the one cut from
@@ -468,6 +524,10 @@ bt_status bc_do_dig_weakest(void *bot, const bt_args *a, float dt)
 		b->bld.dx = -1;             /* which voxel of the cut it stands for: none yet */
 		b->bld.blast = 0;
 		b->bld.until = e->now + EDIT_SECS;
+	} else if (cut_drops_mate(b)) {
+		/* a team-mate came onto what it would drop: not this cut, now */
+		b->bld.started = 0;
+		return BT_FAILURE;
 	}
 	for (k = 0; k < b->bld.n_cut; k++) {
 		const bc_nav_node *v = &b->bld.cut[k];

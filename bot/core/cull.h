@@ -60,6 +60,12 @@ int bc_cull_voxel(bc_map *m, bc_cull *c, int x, int y, int z, bc_map_change *chg
  * mind choosing where to break a structure (skill_build.c, dig_weakest). */
 int bc_cull_would_drop(bc_map *m, bc_cull *c, int x, int y, int z, int also_x, int also_y, int also_z);
 
+/* ... and whether any of the n_on voxels `on` (the floors bodies stand
+ * on) is in what would drop: *on_dropped 1 if so, else 0 (and 0 when
+ * nothing would drop). */
+int bc_cull_would_drop_on(bc_map *m, bc_cull *c, int x, int y, int z, int also_x, int also_y, int also_z,
+                          int (*on)[3], int n_on, int *on_dropped);
+
 /* The action is over: forget what was proven grounded. */
 void bc_cull_end(bc_cull *c);
 

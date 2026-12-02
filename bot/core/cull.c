@@ -215,10 +215,18 @@ int bc_cull_voxel(bc_map *m, bc_cull *c, int x, int y, int z, bc_map_change *chg
 
 int bc_cull_would_drop(bc_map *m, bc_cull *c, int x, int y, int z, int also_x, int also_y, int also_z)
 {
+	return bc_cull_would_drop_on(m, c, x, y, z, also_x, also_y, also_z, NULL, 0, NULL);
+}
+
+int bc_cull_would_drop_on(bc_map *m, bc_cull *c, int x, int y, int z, int also_x, int also_y, int also_z,
+                          int (*on)[3], int n_on, int *on_dropped)
+{
 	static const int8_t d[6][3] = { {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1} };
 	int32_t trvr_ptr = 0, p;
-	int cut[2][3], n_cut = 0, k, i, dropped = 0;
+	int cut[2][3], n_cut = 0, k, i, q, dropped = 0;
 
+	if (on_dropped)
+		*on_dropped = 0;
 	cut[0][0] = x; cut[0][1] = y; cut[0][2] = z;
 	cut[1][0] = also_x; cut[1][1] = also_y; cut[1][2] = also_z;
 	/* the cut: taken out of the map, put back at the end */
@@ -246,6 +254,10 @@ int bc_cull_would_drop(bc_map *m, bc_cull *c, int x, int y, int z, int also_x, i
 			for (p = from; p < trvr_ptr; p++) {
 				int32_t xy = c->traversed_xy[p];
 
+				for (q = 0; q < n_on && on_dropped; q++)
+					if (bc_map_in(on[q][0], on[q][1], on[q][2]) && on[q][1] * BC_MAP_X + on[q][0] == xy &&
+					    (m->col[xy] & c->traversed[xy] & ((uint64_t)1 << on[q][2])))
+						*on_dropped = 1;
 				dropped += popcount64(m->col[xy] & c->traversed[xy]);
 				m->col[xy] &= ~c->traversed[xy];
 			}

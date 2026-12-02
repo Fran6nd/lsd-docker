@@ -16,7 +16,11 @@
  *   - the intel is picked up;
  *   - a step of the other stair's top three is broken;
  *   - none stood at the top all the while (from 5 s on), none of those
- *     on the platform at the end runs nothing ("idle"). */
+ *     on the platform at the end runs nothing ("idle");
+ *   - none dies: nobody of theirs is about, and a stretch of a stair is
+ *     not broken while a team-mate stands on what would fall (2026-12-02:
+ *     four of the twenty, gone down the other stair, fell with it when
+ *     a team-mate cut it under them). */
 #include "babel_world.h"
 
 static int checks, failed;
@@ -40,7 +44,7 @@ static int at_top(const bs_sim *s, int i)
 int main(void)
 {
 	bs_sim *s = bs_new(BW_G, TEAM + 1);
-	int steps[2], i, k, up = 0, stayed_top = 0, broken = 0, idle_up = 0;
+	int steps[2], i, k, up = 0, stayed_top = 0, broken = 0, idle_up = 0, dead = 0;
 	int was_up[TEAM], top_all[TEAM];
 	char d[300];
 
@@ -68,6 +72,7 @@ int main(void)
 	}
 	for (i = 0; i < TEAM; i++) {
 		up += was_up[i];
+		dead += !s->p[i].alive;
 		stayed_top += !was_up[i] && top_all[i];
 		if (on_platform(s, i) && bc_engine_describe(s->e, i, d, sizeof d) && strstr(d, "idle"))
 			idle_up++;
@@ -76,13 +81,14 @@ int main(void)
 		for (i = 0; i < TEAM; i++)
 			if (bc_engine_describe(s->e, i, d, sizeof d))
 				printf("    #%d %s %s\n", i, was_up[i] ? "up  " : "down", d);
-	printf("  up %d of %d; the intel picked %d; their top broken %d; stood at the top all the while %d; idle up there %d\n",
-	       up, TEAM, s->pickups[1], broken, stayed_top, idle_up);
+	printf("  up %d of %d; the intel picked %d; their top broken %d; stood at the top all the while %d; idle up there %d; dead %d\n",
+	       up, TEAM, s->pickups[1], broken, stayed_top, idle_up, dead);
 	CHECK(up >= UP_MIN * TEAM);
 	CHECK(s->pickups[1] >= 1);
 	CHECK(broken);
 	CHECK(stayed_top == 0);
 	CHECK(idle_up == 0);
+	CHECK(dead == 0);
 	bs_free(s);
 	printf("%d checks, %d failed\n", checks, failed);
 	return failed != 0;
