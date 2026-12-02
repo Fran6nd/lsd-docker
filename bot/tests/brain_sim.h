@@ -196,9 +196,36 @@ static inline void bs_sound(bs_sim *s, int pid, bl_vec3 pos, int kind)
 	bs_push(s, BL_EV_SOUND, pid, &e, sizeof e);
 }
 
+/* A SETTING, whatever its length, as lib_botlink sends one (push_setting):
+ * one record carries under BL_RECORD_MAX bytes; a longer value goes in
+ * pieces -- "+key#<total>=..." first, "+key=..." between, "+key!=..." last
+ * -- which the engine puts together again (engine.c, part_add). (A value
+ * sent whole past the record's size was dropped without a word: a babel
+ * stair's blueprint never reached the engine in the sim.) */
 static inline void bs_set(bs_sim *s, int pid, const char *text)
 {
-	bs_push(s, BL_EV_SET, pid, text, strlen(text) + 1);
+	enum { PIECE = 900 };
+	const char *eq = strchr(text, '=');
+	size_t len = strlen(text), kn, vn, at;
+	char piece[1000];
+
+	if (len + 1 + sizeof(bl_record) <= BL_RECORD_MAX || !eq || eq == text || (size_t)(eq - text) > 64) {
+		bs_push(s, BL_EV_SET, pid, text, len + 1);
+		return;
+	}
+	kn = (size_t)(eq - text);
+	vn = len - kn - 1;
+	for (at = 0; vn - at > PIECE; at += PIECE) {
+		int n = at == 0 ? snprintf(piece, sizeof piece, "+%.*s#%zu=%.*s", (int)kn, text, vn, PIECE, eq + 1 + at)
+		                : snprintf(piece, sizeof piece, "+%.*s=%.*s", (int)kn, text, PIECE, eq + 1 + at);
+
+		bs_push(s, BL_EV_SET, pid, piece, (size_t)n + 1);
+	}
+	{
+		int n = snprintf(piece, sizeof piece, "+%.*s!=%s", (int)kn, text, eq + 1 + at);
+
+		bs_push(s, BL_EV_SET, pid, piece, (size_t)n + 1);
+	}
 }
 
 static inline void bs_order(bs_sim *s, int pid, int order, float x, float y, float z, int target, float secs)

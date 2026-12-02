@@ -854,6 +854,31 @@ static void test_whole_is_nothing(void)
 	bs_free(s);
 }
 
+/* A SETTING LONGER THAN A RECORD (the sim, as lib_botlink): a blueprint of
+ * 150 voxels -- 2 KB of text, past BL_RECORD_MAX -- reaches the engine
+ * whole (it was dropped without a word: no babel stair the size of a real
+ * one ever reached the engine in a sim test). */
+static void test_long_setting(void)
+{
+	bs_sim *s = bs_new(G, 2);
+	char *t = malloc(8192);
+	const bc_blueprint *bp;
+	int k, len;
+
+	printf("a blueprint longer than one record reaches the engine whole\n");
+	bs_start(s);
+	len = snprintf(t, 8192, "blueprint.long=");
+	for (k = 0; k < 150; k++)
+		len += snprintf(t + len, (size_t)(8192 - len), "%d %d %d; ", 200 + k % 100, 250 + k / 100, G - 1 - k % 20);
+	bs_set(s, BL_NO_PLAYER, t);
+	bs_run(s, 0.1);
+	bp = bc_blueprint_get(s->e->blueprints, "long");
+	printf("  %d bytes of setting: %d voxels arrived\n", len, bp ? bp->n : 0);
+	CHECK(bp != NULL && bp->n == 150);
+	free(t);
+	bs_free(s);
+}
+
 int main(void)
 {
 	test_dig_at();
@@ -871,6 +896,7 @@ int main(void)
 	test_brace();
 	test_repair();
 	test_whole_is_nothing();
+	test_long_setting();
 	printf("%d checks, %d failed\n", checks, failed);
 	return failed != 0;
 }
