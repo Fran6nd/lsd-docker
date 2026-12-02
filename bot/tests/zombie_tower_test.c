@@ -20,7 +20,7 @@
 static int checks, failed;
 #define CHECK(c) do { checks++; if (!(c)) { failed++; printf("  FAILED %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
 
-enum { G = 40, MAN = 0, ZOMBIES = 6, COME_DOWN = 30 };
+enum { G = 40, MAN = 0, ZOMBIES = 6, COME_DOWN = 30, RUNNER_LIMIT = 12 };
 
 /* a pillar `h` high, a platform on it or not, the man on it, the horde
  * 22 voxels off */
@@ -89,30 +89,46 @@ static void tower(int h, int platform, int dig)
 	bs_free(s);
 }
 
-static void ground(void)
+/* a man on the ground, standing or running; the time the horde takes to
+ * kill him (-1: not in `limit` s) */
+static double ground_kill(int runs, double limit)
 {
 	bs_sim *s = bs_new(G, 16);
-	int i, dead_at = -1;
+	double at = -1.0;
+	int i, z;
 
-	printf("a man on the ground\n");
 	bs_start(s);
-	bs_add(s, MAN, 0, 1, 5, BL_GUN_RIFLE, 1, 300.5f, 256.5f, 1, 0);
+	bs_add(s, MAN, 0, 1, 5, BL_GUN_RIFLE, 1, 300.5f, 256.5f, runs ? 1 : -1, 0);
 	for (i = 1; i <= 3; i++) {
 		bs_add(s, i, 1, 2, 10, BL_GUN_RIFLE, 100u + (unsigned)i, 325.5f, 250.5f + (float)i * 3.0f, -1, 0);
 		bs_set(s, i, "tree=zombie");
 	}
 	bs_set(s, BL_NO_PLAYER, "zombie_dig=on");
-	for (i = 0; i < 60 * 40 && dead_at < 0; i++) {
-		int z;
+	for (i = 0; i < (int)(60 * limit) && at < 0.0; i++) {
+		/* he runs west for 4 s, then north for 4 s, and stops (an arena's width) */
+		if (runs) {
+			double t = s->time;
 
+			s->p[MAN].ori.x = t < 4.0 ? -1.0f : 0.0f;
+			s->p[MAN].ori.y = t < 4.0 ? 0.0f : -1.0f;
+			s->p[MAN].script_keys = t < 8.0 ? BL_K_FORWARD : 0;
+		}
 		for (z = 1; z <= 3; z++) s->p[z].mag = s->p[z].reserve = s->p[z].grenades = 0;
 		bs_step(s);
-		if (!s->p[MAN].alive) dead_at = i;
+		if (!s->p[MAN].alive) at = s->time;
 	}
-	printf("  dead after %.1f s; %d edits\n", dead_at / 60.0, s->edits);
-	CHECK(dead_at > 0 && dead_at < 60 * 30);
-	CHECK(s->p[MAN].deaths == 1);
+	CHECK(s->edits == 0 || !runs);
 	bs_free(s);
+	return at;
+}
+
+static void ground(void)
+{
+	double still = ground_kill(0, 40.0), runner = ground_kill(1, 60.0);
+
+	printf("a man on the ground: standing, dead after %.1f s; running, after %.1f s\n", still, runner);
+	CHECK(still > 0.0 && still < 4.5);      /* as before the dig: 3.5 s */
+	CHECK(runner > 0.0 && runner < RUNNER_LIMIT);
 }
 
 int main(void)

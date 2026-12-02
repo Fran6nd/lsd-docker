@@ -1331,4 +1331,17 @@ DONE (commit), BLOCKED (on what).
   Tests: bot/tests/zombie_tower_test.c (pillar 10 with a platform and 20
   without: he comes down in 3.8 s; digging off: nothing is cut; a man on
   the ground still dies in 7.4 s), tests/zombie_test.lua.
+- 2026-12-03 (zombie agent, follow-up): the dig change had made zombies go_to
+  a man before fighting him: a standing man on open ground died in 7.4 s
+  instead of 3.5 s. zombie_man is now `limit 6` over `fight` (as direct as
+  before: 3.5 s; a runner 11.2 s against 10.9 before), and only a man
+  still out of reach after those 6 s (`unless enemy_within 4`) is asked
+  about: `go_to enemy 2` (a way: chase goes on) or, where it fails,
+  `dig_weakest enemy 20` under zombie_dig. Towers come down in 4.7 s (10
+  high) and 6.4 s (20 high). Language: no value for the enemy's height over
+  the bot (enemy_distance is the only one, and `distance` leaves height
+  out), so "above reach" is told by time, not by height; and
+  `enemy_within` is unknown with the man out of sight, hence `unless`.
+  Tests: bot/tests/zombie_tower_test.c (ground kill < 4.5 s, a running man
+  < 12 s, towers).
 

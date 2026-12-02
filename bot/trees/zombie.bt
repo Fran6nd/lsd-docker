@@ -44,19 +44,23 @@ pick every=0.5 sticky=0.3 noise=0
 	option none always x0.1                   # nobody known: toward the people's base
 		do seek
 
-# A man it knows of. By a way to him: go to him and hit him. With none
-# (go_to FAILS): where the mode lets it dig, cut what he stands on, as far
-# as anything there falls; else hit him if he is in reach, and wait.
+# A man it knows of: at him, and hit him -- `fight` is a chase to arm's
+# length and the spade, as direct as it gets, and it never gives up (at the
+# foot of a tower it strafes). So it is given SIX seconds; a man still alive
+# and out of reach after them is asked about: is there a way to him
+# (`go_to` FAILS when the engine finds none)? By a way, back to the chase.
+# With none, where the mode lets it dig, cut what he stands on, as far as
+# anything there falls (`dig_weakest`); else keep at him and watch.
 tree zombie_man:
 select
-	seq
-		do go_to enemy 2
+	limit 6
 		do fight
 	seq
-		if setting zombie_dig on
-		cooldown 4                        # a cut is looked for over 20 voxels: not at every look
-			do dig_weakest enemy 20
-	seq
-		if enemy_visible
-		do fight
-	do hold self 5
+		unless enemy_within 4
+		select
+			do go_to enemy 2                      # a way: it is at him; the chase goes on
+			seq
+				if setting zombie_dig on
+				cooldown 4                # a cut is looked for over 20 voxels: not at every look
+					do dig_weakest enemy 20
+	do fight

@@ -252,8 +252,10 @@ with no round in the gun is a chase to arm's length and the spade, so
 the engine needs no word of its own for melee.
 
 `zombie_dig` (on by default) lets the zombies dig. It is the owner's
-rule that a man out of their reach is not safe: where `go_to` finds no
-way to him -- on a tower, a pillar, a bridge -- the tree runs
+rule that a man out of their reach is not safe: a zombie chases and hits
+him as directly as it can (`fight`); a man still alive and out of arm's
+reach after 6 s is asked about, and where `go_to` finds no way to him --
+on a tower, a pillar, a bridge -- the tree runs
 `dig_weakest` on the blocks within 20 voxels of him, the spade cutting
 where the structure falls most, so it falls with him on it (a cut is
 looked for every 4 s at most). The same setting lets their routes dig
