@@ -98,7 +98,8 @@ function server.on_tool_change(pid, tool) tools[pid] = tool; end
 local grenades = {};
 function server.on_grenade(pid) grenades[#grenades + 1] = pid; end
 function server.get_spawn_time(pid) return 12345; end
-function server.may_edit_block() return true; end
+local protected;   -- an x the mode below refuses
+function server.may_edit_block(who, pos) return pos.x ~= protected; end
 function server.kill(pid, ktype, killer) players[pid].alive = false; end
 function server.spawn_player(pid, pos)
 	players[pid].alive = true;
@@ -273,22 +274,34 @@ on_grenade(zp, {x = 0, y = 0, z = 0}, {x = 0, y = 0, z = 0}, 3);
 check(#grenades == 0, "a zombie throws no grenade");
 on_grenade(0, {x = 0, y = 0, z = 0}, {x = 0, y = 0, z = 0}, 3);
 check(#grenades == 1 and grenades[1] == 0, "a person does");
-check(may_edit_block(zp, {x = 1, y = 1, z = 1}, 0) == false, "a zombie builds nothing");
-check(may_edit_block(zp, {x = 1, y = 1, z = 1}, 1) == false, "and digs nothing by default");
-check(may_edit_block(0, {x = 1, y = 1, z = 1}, 0) == true and may_edit_block(0, {x = 1, y = 1, z = 1}, 1) == true,
-	"a person edits as the mode below says");
-check(may_edit_block(nil, {x = 1, y = 1, z = 1}, 1) == true, "the world's edits are the mode below's too");
-local told_edit = {};
-for _, s in ipairs(settings) do if (s[1] == "edit" and s[3] == zp) then told_edit = s; end end
-check(told_edit[2] == "none", "each zombie's routes are told not to dig");
-zombie_dig = true;
-step();
-check(may_edit_block(zp, {x = 1, y = 1, z = 1}, 1) == true, "zombie_dig: it digs");
-check(may_edit_block(zp, {x = 1, y = 1, z = 1}, 0) == false, "and still builds nothing");
-told_edit = {};
-for _, s in ipairs(settings) do if (s[1] == "edit" and s[3] == zp) then told_edit = s; end end
-check(told_edit[2] == "dig", "its routes are told to dig, live");
+local at = {x = 1, y = 1, z = 1};
+local function told_of(key, pid)
+	local v;
+	for _, s in ipairs(settings) do if (s[1] == key and s[3] == pid) then v = s[2]; end end
+	return v;
+end
+check(zombie_dig == true, "zombie_dig is on by default: a man out of their reach is not safe");
+check(may_edit_block(zp, at, 1) == true, "so by default a zombie digs");
+check(may_edit_block(zp, at, 0) == false, "and builds nothing, ever");
+check(may_edit_block(0, at, 0) == true and may_edit_block(0, at, 1) == true, "a person edits as the mode below says");
+check(may_edit_block(nil, at, 1) == true, "the world's edits are the mode below's too");
+check(told_of("edit", zp) == "dig", "each zombie's routes are told they may dig");
+local world_told;
+for _, s in ipairs(settings) do if (s[1] == "zombie_dig" and s[3] == nil) then world_told = s[2]; end end
+check(world_told == "on", "and the tree is told `zombie_dig on` (it digs what a man out of its reach stands on)");
+-- what the mode below protects stays protected: the zombies' dig is asked of it
+protected = 7;
+check(may_edit_block(zp, {x = 7, y = 1, z = 1}, 1) == false and may_edit_block(zp, at, 1) == true,
+	"a block the map or the mode protects is not dug by a zombie either");
+protected = nil;
 zombie_dig = false;
+step();
+check(may_edit_block(zp, at, 1) == false, "zombie_dig off: a zombie digs nothing (a tower is safe)");
+check(may_edit_block(zp, at, 0) == false, "and builds nothing");
+check(told_of("edit", zp) == "none", "its routes are told not to dig, live");
+for _, s in ipairs(settings) do if (s[1] == "zombie_dig" and s[3] == nil) then world_told = s[2]; end end
+check(world_told == "off", "and the tree is told `zombie_dig off`");
+zombie_dig = true;
 step();
 pickup_intel(0);
 check(last_core() == nil or last_core()[1] ~= "pickup", "nobody picks the intel up");
@@ -406,9 +419,11 @@ check(text ~= "" and string.find(text, "^# zombie.bt") ~= nil or string.find(tex
 	"bot/trees/zombie.bt is the tree the mode names");
 local code = string.gsub(text, "#[^\n]*", "");
 check(not string.find(code, "throw_grenade") and not string.find(code, "build") and not string.find(code, "take_cover")
-	and not string.find(code, "dig") and not string.find(code, "camp"),
-	"it throws, builds, digs and takes no cover");
+	and not string.find(code, "dig_at") and not string.find(code, "camp"),
+	"it throws, builds and takes no cover");
 check(string.find(text, "do fight", 1, true) ~= nil, "it fights (with no round in the gun: the spade)");
+check(string.find(code, "dig_weakest enemy", 1, true) ~= nil and string.find(code, "setting zombie_dig on", 1, true) ~= nil,
+	"and cuts what a man out of its reach stands on, where the mode lets it dig");
 
 print("\n10. the catalog");
 C = dofile("catalog/core/catalog.lua");
@@ -427,7 +442,7 @@ check(g ~= nil and g:is_a(C.Gamemode) and g.rider == "zombie", "the catalog list
 local defaults = {};
 for _, q in ipairs(g and g.questions or {}) do defaults[q.key] = q.default; end
 check(defaults.zombie_zombies == 20 and defaults.zombie_team_name == "Zoombie" and defaults.zombie_survivor_bots == 0
-	and defaults.zombie_level == 10 and defaults.zombie_dig == false, "its setup asks the settings, with these defaults");
+	and defaults.zombie_level == 10 and defaults.zombie_dig == true, "its setup asks the settings, with these defaults");
 check(zombie_zombies ~= nil and zombie_minutes ~= nil and zombie_respawn ~= nil and zombie_zombie_points ~= nil
 	and zombie_survivor_points ~= nil, "and the mode reads them");
 local needs = {};

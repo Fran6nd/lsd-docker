@@ -12,10 +12,17 @@
 # "melee" because there needs none. Nothing here fires, throws, takes
 # cover, flinches from a shot or builds: a zombie is hit and keeps coming.
 #
-# Digging is the mode's rule, not the tree's: the server tells each zombie
+# Digging is the mode's rule (zombie_dig): the server tells each zombie
 # whether its routes may cut through what is in the way (the setting
-# `edit`, from zombie_dig), and every word that walks -- fight's chase,
-# go_to, seek -- does as that says.
+# `edit`), and says `zombie_dig on` for the tree below. A man the horde has
+# no way to -- on a tower, a pillar, a bridge -- is not safe where digging
+# is allowed: `fight` never gives up a chase (it strafes at the foot), so
+# the way to him is asked of `go_to enemy`, which FAILS when the engine
+# finds none; then the zombie cuts what is round him (`dig_weakest enemy 20`:
+# of the blocks within 20 voxels of him -- a tower's foot is that far under
+# him -- the one where the structure falls most, with the spade as dig_at
+# digs, so it falls with him on it). Every zombie that comes to cut chooses
+# the same cut: the word does not spread them over several.
 #
 # It looks again every half second, and at once when something happens
 # (a man comes into sight).
@@ -29,10 +36,27 @@ pick every=0.5 sticky=0.3 noise=0
 	option none has_order x30                 # the server said so
 		do obey
 	option none enemy_visible x5              # a man in sight: at him, and hit him
-		do fight
+		tree zombie_man
 	option none enemy_known x4                # a man it knew of and lost: to where he is thought to be
-		do go_to enemy 2
+		tree zombie_man
 	option none search x3                     # a noise, a hit's source, a told sighting: go and see
 		do investigate
 	option none always x0.1                   # nobody known: toward the people's base
 		do seek
+
+# A man it knows of. By a way to him: go to him and hit him. With none
+# (go_to FAILS): where the mode lets it dig, cut what he stands on, as far
+# as anything there falls; else hit him if he is in reach, and wait.
+tree zombie_man:
+select
+	seq
+		do go_to enemy 2
+		do fight
+	seq
+		if setting zombie_dig on
+		cooldown 4                        # a cut is looked for over 20 voxels: not at every look
+			do dig_weakest enemy 20
+	seq
+		if enemy_visible
+		do fight
+	do hold self 5

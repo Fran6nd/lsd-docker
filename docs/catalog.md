@@ -246,12 +246,25 @@ why (`lib_team_lock`, the same one rule as the range's targets' team:
 
 A zombie holds the spade and nothing else: the server gives it no round
 at every spawn, forces the spade whatever tool is asked for, stops its
-grenades, and refuses every block it would put (and every one it would
-dig unless `zombie_dig`, which is also told to its routes as the bot's
-`edit`: they dig through what is in the way, or go round). Its tree
-runs at the nearest man it sees, chases one it lost or heard, and hits
-him: `fight` with no round in the gun is a chase to arm's length and
-the spade, so the engine needs no word of its own for melee.
+grenades, and refuses every block it would put. Its tree runs at the
+nearest man it sees, chases one it lost or heard, and hits him: `fight`
+with no round in the gun is a chase to arm's length and the spade, so
+the engine needs no word of its own for melee.
+
+`zombie_dig` (on by default) lets the zombies dig. It is the owner's
+rule that a man out of their reach is not safe: where `go_to` finds no
+way to him -- on a tower, a pillar, a bridge -- the tree runs
+`dig_weakest` on the blocks within 20 voxels of him, the spade cutting
+where the structure falls most, so it falls with him on it (a cut is
+looked for every 4 s at most). The same setting lets their routes dig
+through what is in the way. Off, a tower is safe and the zombies stand
+at its foot. Whichever, every edit still goes through `may_edit_block`:
+what the map or the mode protects stays protected, and a zombie builds
+nothing. Limits of the engine's word (`dig_weakest`): the zombies that
+come to cut choose the same block (it does not spread them), and a wall
+two blocks wide or a solid tower is not one cut -- what it finds there
+drops nothing -- so only a pillar, a stair or a bridge a block wide falls
+(bot/tests/zombie_tower_test.c).
 
 Zombies come back by the core's timing. A survivor, a person or a bot,
 is put back `zombie_respawn` seconds (10) after he died. A kill of a

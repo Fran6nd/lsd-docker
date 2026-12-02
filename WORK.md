@@ -1310,4 +1310,25 @@ DONE (commit), BLOCKED (on what).
   survivors on a tie, through capture_intel's winning case. Callouts
   file and fr/es/zh/ru added. No live check was made. Open for the engine
   agent, optional: a `melee` word that does not depend on an empty gun.
+- 2026-12-03 (zombie agent): the owner asked that zombies dig weakest to
+  reach men they cannot walk to (a tower). zombie_dig is now on by
+  default (setup question reworded: off = a tower is safe); the mode tells
+  the tree `zombie_dig on|off` (botlink_set) and each zombie's `edit`.
+  zombie.bt: a known man goes through tree zombie_man: `go_to enemy 2`
+  then `fight`; when go_to FAILS (no way), `dig_weakest enemy 20` under
+  `cooldown 4` if `setting zombie_dig on`, else hit him if in reach and
+  hold. Why not `stranded`: in open ground the searches always find a
+  partial way and never shut the bot in, so it wandered (measured). Why
+  radius 20: the default 6 finds no block a zombie can dig when the man is
+  over 10 high (the foot of the tower is farther than that from him).
+  Engine facts, bot/core untouched: `fight` never fails (it strafes at the
+  foot); `go_to` FAILS once the engine finds no way (and select takes the
+  next child); dig_weakest accepts `enemy`; it does NOT spread zombies
+  (all choose the same cut) and cuts only a pillar/stair/bridge one block
+  wide -- a wall 2 wide or a solid tower is not cut (cand drops 0-2
+  blocks), measured in bot/tests/zombie_tower_test.c's scratch runs; to be
+  taken up by the engine agent if wanted (a cut of a whole base layer).
+  Tests: bot/tests/zombie_tower_test.c (pillar 10 with a platform and 20
+  without: he comes down in 3.8 s; digging off: nothing is cut; a man on
+  the ground still dies in 7.4 s), tests/zombie_test.lua.
 

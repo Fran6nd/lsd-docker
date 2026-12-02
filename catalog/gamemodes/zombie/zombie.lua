@@ -19,9 +19,12 @@
 -- tree: they are born with no round (set_ammo) on every spawn, the only
 -- tool they can hold is the spade (on_tool_change, in the late chain
 -- where nothing above can undo it), they throw no grenade (on_grenade
--- stops), they put no block and dig none unless zombie_dig (the one
--- question every edit answers to, lib_block_filter: may_edit_block; and
--- the same rule told to the bot's routes as its own `edit`). What they
+-- stops), they put no block and dig none unless zombie_dig, which is on by
+-- default (the one question every edit answers to, lib_block_filter:
+-- may_edit_block, so what the map or the mode protects stays protected;
+-- told to the bot's routes as its own `edit`, and to the tree as the
+-- setting zombie_dig, which makes a zombie with no way to a man -- on a
+-- tower -- cut what he stands on with `dig_weakest`). What they
 -- DO is the tree's: `fight` with no round in the gun is a chase to
 -- arm's length and the spade.
 --
@@ -46,7 +49,7 @@ getcfg("zombie_minutes", 10, "Minutes a round lasts.");
 getcfg("zombie_respawn", 10, "Seconds before a dead survivor respawns.");
 getcfg("zombie_zombie_points", 1, "Points the survivors' team scores for a zombie killed.");
 getcfg("zombie_survivor_points", 5, "Points the zombies' team scores for a survivor killed.");
-getcfg("zombie_dig", false, "May the zombies dig through what is in their way.");
+getcfg("zombie_dig", true, "May the zombies dig: through what is in their way, and down what a man stands on out of their reach (a tower). Off: such a man is safe. They build nothing either way.");
 getcfg("zombie_level", 10, "Skill level (1 to 10) of the bots.");
 getcfg("zombie_team_name", "Zoombie", "Name of the zombie team (9 bytes at most).");
 getcfg("zombie_survivors_name", "Survivors", "Name of the people's team (9 bytes at most).");
@@ -154,6 +157,16 @@ local function edit_rule()
 	return zombie_dig and "dig" or "none";
 end
 
+-- the tree reads `setting zombie_dig on` (bot/trees/zombie.bt)
+local tree_told;
+local function tell_tree(rule)
+	local word = rule == "dig" and "on" or "off";
+	if (tree_told ~= word) then
+		tree_told = word;
+		botlink_set("zombie_dig", word);
+	end
+end
+
 local function forget_gone(set)
 	for pid in pairs(set) do
 		if (bot_is_bot == nil or not bot_is_bot(pid)) then
@@ -194,9 +207,10 @@ local function keep_bots()
 	forget_gone(allies);
 	keep(zombies, math.max(0, math.floor(tonumber(zombie_zombies) or 0)), ZOMBIES, "Zombie", ZOMBIE_TREE);
 	keep(allies, math.max(0, math.floor(tonumber(zombie_survivor_bots) or 0)), SURVIVORS, "Survivor", SURVIVOR_TREE);
-	-- what its routes may do to the map is the mode's rule, said to each
-	-- zombie when it changes (the setting is live)
+	-- what the horde may do to the map is the mode's rule, said to the
+	-- tree and to each zombie's routes when it changes (the setting is live)
 	local rule = edit_rule();
+	tell_tree(rule);
 	for pid in pairs(zombies) do
 		if (edit_told[pid] ~= rule) then
 			edit_told[pid] = rule;
