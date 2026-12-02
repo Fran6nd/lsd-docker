@@ -1070,41 +1070,11 @@ end
 
 --============================== ONE TEAM ============================--
 -- Team 2 is the targets' (green, where the map does not say otherwise);
--- every person is on team 1. Every way onto a team comes to the core
--- through on_join or on_switch: the client's join (Existing Player), its
--- team change (Change Team, Short Player Data), and every script that
--- moves a player -- /switch, team_balance, a team held and released by
--- lib_ext_policy or edit_mode. So the rule is these two hooks, in the
--- LATE chain, the last word before the core (as the hit above): whatever
--- a script above made of the request, the core is handed team 1, and
--- the person is told why. A bot keeps the team it was made on (lib_bot
--- registers it before its join), a spectator stays one.
---
--- Late, too, because a plain mod.on_join here would not survive the
--- welcome's mod.after.on_join: core.lua's process_before_after puts the
--- after form in its place, and a person joining on team 2 got there.
-
-local function team_for(pid, team)
-	if (team == SPECTATOR or team == 1 or is_bot(pid)) then
-		return team;
-	end
-	tell(pid, targets_team_msg, {team = get_team_name(team), own = get_team_name(1)});
-	return 1;
-end
-
-function mod.late.on_join(pid, team, gun, name)
-	return mod.late.next.on_join(pid, team_for(pid, team), gun, name);
-end
-
-function mod.late.on_switch(pid, team, gun)
-	local use = team_for(pid, team);
-	-- already where the rule puts him, with the gun he has: nothing to do
-	-- (chained, it would be a gun change's death for nothing)
-	if (use ~= team and get_team(pid) == use and gun == get_gun(pid)) then
-		return;
-	end
-	return mod.late.next.on_switch(pid, use, gun);
-end
+-- every person is on team 1. The rule -- no person on team 2, by the
+-- join, a team change, /switch, team_balance or a team held and
+-- released -- is lib_team_lock's, said once here; a target is a bot and
+-- keeps the team it was made on.
+team_lock(2, targets_team_msg);
 
 -- not chaining is the veto: nobody gets an intel
 function mod.pickup_intel(pid)

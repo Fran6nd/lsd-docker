@@ -83,6 +83,7 @@ local function load_mod(path)
 end
 load_mod("lsd/scripts/team_balance.lua");
 load_mod("lsd/scripts/command_switch.lua");
+load_mod("catalog/libs/team_lock/lib_team_lock.lua");
 load_mod("catalog/gamemodes/range/range.lua");
 
 --============================= HELPERS ==============================--

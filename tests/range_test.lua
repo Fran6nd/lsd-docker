@@ -186,6 +186,7 @@ local function last(pid) local t = texts(pid); return t[#t]; end
 --============================= CHECKS ===============================--
 print("\n1. loading, and a map that names a range");
 map_web_random = true;
+function team_lock() end   -- lib_team_lock's, tested in range_teams_test.lua
 mod = dofile("catalog/gamemodes/range/range.lua");
 -- the chain as the core runs it: a hit packet first, then the damage
 function damage_player_directional(...) return mod.damage_player_directional(...); end
