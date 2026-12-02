@@ -1,0 +1,38 @@
+# zombie.bt -- the zombie gamemode's zombies: run at the people and hit them.
+#
+# Words: core/vocab.h. Grammar: core/bt.h. The mode (catalog/gamemodes/zombie)
+# gives this tree to each zombie it makes; the survivors' bots, if any, run
+# tdm's.
+#
+# A zombie is a bot the SERVER has disarmed: no round in the gun and none
+# beside, the spade the only tool it can hold, no grenade thrown, no block
+# put (zombie.lua enforces each; the tree is not what keeps it so). So
+# `fight` is, for it, what it is for a bot out of ammunition: close to
+# arm's length of the man, spade out, swing -- there is no word for
+# "melee" because there needs none. Nothing here fires, throws, takes
+# cover, flinches from a shot or builds: a zombie is hit and keeps coming.
+#
+# Digging is the mode's rule, not the tree's: the server tells each zombie
+# whether its routes may cut through what is in the way (the setting
+# `edit`, from zombie_dig), and every word that walks -- fight's chase,
+# go_to, seek -- does as that says.
+#
+# It looks again every half second, and at once when something happens
+# (a man comes into sight).
+
+tree zombie:
+pick every=0.5 sticky=0.3 noise=0
+	option none fact peace x1000              # the players voted peace: nobody is hit, the dead walk about
+		do roam
+	option none harmful_water x60             # wading in water that hurts: out, first
+		do leave_water
+	option none has_order x30                 # the server said so
+		do obey
+	option none enemy_visible x5              # a man in sight: at him, and hit him
+		do fight
+	option none enemy_known x4                # a man it knew of and lost: to where he is thought to be
+		do go_to enemy 2
+	option none search x3                     # a noise, a hit's source, a told sighting: go and see
+		do investigate
+	option none always x0.1                   # nobody known: toward the people's base
+		do seek

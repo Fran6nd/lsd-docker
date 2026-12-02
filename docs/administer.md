@@ -36,7 +36,7 @@ lsdctl remove night
 lsdctl list                          # what is installed
 
 lsdctl gamemode                      # list gamemodes (* is the current one)
-lsdctl gamemode hostage              # switch
+lsdctl gamemode hostage              # switch (tdm, ctf, babel, range, zombie ...)
 
 lsdctl set masterlist_name "'My server'"   # any setting
 lsdctl get guard_count

@@ -72,6 +72,7 @@ DONE (commit), BLOCKED (on what).
 | 37 | "bots' construction does not work on ctf or tdm" | TODO (step 2; first lead: engine_bots_edit empty = "none" = may_build 0 for every build word) |
 | 38 | Babel construction erratic: single lines that never connect; blueprints built whole and connected, not stopped at reachability nor replaced by route-builds | TODO (step 3) |
 | 39 | "On my way" (fr/es/zh/ru) from a free bot when a person or leader orders; one says when all are busy | TODO (step 4) |
+| 40 | Zombie gamemode (owner: "zombie team named Zoombie, spades only, bot only, players cannot join it"): gamemode `zombie` (catalog/gamemodes/zombie), tree bot/trees/zombie.bt, the bots-only team rule shared with the range as lib_team_lock | REVIEW (tests/zombie_test.lua; no live run; no engine word missing: `fight` with no round is the melee) |
 
 ## Log
 
@@ -1285,3 +1286,28 @@ DONE (commit), BLOCKED (on what).
   counts them: `ups=` each second, a `UPS` line at the end); ci.yml's
   `engine` job runs `make -C bot all tools test` on every push. Live
   checks from now on: one container at a time, no build beside them.
+
+- 2026-12-02 (zombie agent): gamemode `zombie` added. Two teams on ctf's
+  tents: survivors (people, zombie_survivor_bots of tdm's tree, default
+  0) and the zombies, named by setting, "Zoombie" by default, bots only.
+  The bots-only rule is the range's late on_join/on_switch rule, now one
+  library, lib_team_lock (`team_lock(team, msg)`); the range calls it
+  (tests/range_teams_test.lua and range_test.lua load/stub it, nothing
+  else changed there). Zombies are lib_botlink bots of the tree zombie
+  (kept at zombie_zombies, 20); the server makes them weaponless (no
+  round at each spawn, spade forced in the late on_tool_change, no
+  grenade, no block; dig only by zombie_dig, also told to each bot's
+  routes as its `edit`). VOCABULARY: no melee word is missing --
+  skill_fight.c's `fight` already chases to arm's length and swings the
+  spade when the bot has no round (mag and reserve 0), so zombie.bt uses
+  `fight`; no engine C touched. Not done, on purpose: zombie health and
+  speed (set_hp is capped at the client's 100; no clean speed hook).
+  Survivors' respawn is the mode's own (get_spawn_time 0, then
+  spawn_player after zombie_respawn s) because that clk is not seconds.
+  team_balance_max_diff is set to infinity on load (as parkour does):
+  it would send each zombie to the people's side. Round: zombie_minutes,
+  winner by points (zombie_zombie_points 1, zombie_survivor_points 5),
+  survivors on a tie, through capture_intel's winning case. Callouts
+  file and fr/es/zh/ru added. No live check was made. Open for the engine
+  agent, optional: a `melee` word that does not depend on an empty gun.
+

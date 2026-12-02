@@ -1,0 +1,28 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: lsd-docker\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "ZOMBIE: the %(zombies) are bots with spades only, and they run at you. Shoot them down; the best score when the time is up wins."
+msgstr "ЗОМБИ: %(zombies) — это боты только с лопатами, и они бегут на тебя. Расстреливай их; побеждает лучший счёт, когда выйдет время."
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "%(team) is the horde's team: only bots play it. You are on %(own)."
+msgstr "%(team) — команда орды: в неё играют только боты. Ты в команде %(own)."
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "You respawn in %(secs) s."
+msgstr "Ты возродишься через %(secs) с."
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "%(survivors) %(s) - %(z) %(zombies), %(left) left"
+msgstr "%(survivors) %(s) - %(z) %(zombies), осталось %(left)"
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "%(team) wins, %(s) - %(z)!"
+msgstr "Побеждает %(team), %(s) - %(z)!"

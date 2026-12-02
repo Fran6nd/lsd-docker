@@ -1,0 +1,28 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: lsd-docker\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: es\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "ZOMBIE: the %(zombies) are bots with spades only, and they run at you. Shoot them down; the best score when the time is up wins."
+msgstr "ZOMBIE: los %(zombies) son bots que solo llevan palas, y corren hacia ti. Derríbalos; gana el mejor puntaje cuando se acabe el tiempo."
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "%(team) is the horde's team: only bots play it. You are on %(own)."
+msgstr "%(team) es el equipo de la horda: solo lo juegan bots. Estás en %(own)."
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "You respawn in %(secs) s."
+msgstr "Reapareces en %(secs) s."
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "%(survivors) %(s) - %(z) %(zombies), %(left) left"
+msgstr "%(survivors) %(s) - %(z) %(zombies), quedan %(left)"
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "%(team) wins, %(s) - %(z)!"
+msgstr "¡%(team) gana, %(s) - %(z)!"

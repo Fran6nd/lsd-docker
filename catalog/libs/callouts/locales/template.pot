@@ -12,6 +12,7 @@ msgstr ""
 #: catalog/libs/callouts/callouts/hostage.lua
 #: catalog/libs/callouts/callouts/onectf.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Orders"
 msgstr ""
 
@@ -78,11 +79,13 @@ msgstr ""
 
 #: catalog/libs/callouts/callouts/arena.lua
 #: catalog/libs/callouts/callouts/hostage.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Cover me"
 msgstr ""
 
 #: catalog/libs/callouts/callouts/arena.lua
 #: catalog/libs/callouts/callouts/hostage.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Cover me!"
 msgstr ""
 
@@ -106,6 +109,7 @@ msgstr ""
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Hold here"
 msgstr ""
 
@@ -213,6 +217,7 @@ msgstr ""
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Hold this spot!"
 msgstr ""
 
@@ -243,12 +248,14 @@ msgstr ""
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Fall back"
 msgstr ""
 
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Fall back!"
 msgstr ""
 
@@ -259,6 +266,7 @@ msgstr ""
 #: catalog/libs/callouts/callouts/hostage.lua
 #: catalog/libs/callouts/callouts/onectf.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Defend"
 msgstr ""
 
@@ -267,6 +275,7 @@ msgstr ""
 #: catalog/libs/callouts/callouts/default.lua
 #: catalog/libs/callouts/callouts/parkour.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Go here"
 msgstr ""
 
@@ -489,6 +498,38 @@ msgstr ""
 
 #: catalog/libs/callouts/callouts/range.lua
 msgid "Target"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Horde here"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "The horde is coming this way!"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Reloading"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Reloading, cover me!"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Clear"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "All clear!"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Zombies"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "High ground"
 msgstr ""
 
 #: catalog/libs/callouts/lib_callouts.lua

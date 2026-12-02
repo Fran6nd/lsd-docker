@@ -14,6 +14,7 @@ msgstr ""
 #: catalog/libs/callouts/callouts/hostage.lua
 #: catalog/libs/callouts/callouts/onectf.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Orders"
 msgstr "Órdenes"
 
@@ -80,11 +81,13 @@ msgstr "¡Francotirador ahí!"
 
 #: catalog/libs/callouts/callouts/arena.lua
 #: catalog/libs/callouts/callouts/hostage.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Cover me"
 msgstr "Cúbreme"
 
 #: catalog/libs/callouts/callouts/arena.lua
 #: catalog/libs/callouts/callouts/hostage.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Cover me!"
 msgstr "¡Cúbreme!"
 
@@ -108,6 +111,7 @@ msgstr "Flanquear aquí"
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Hold here"
 msgstr "Aguantar aquí"
 
@@ -215,6 +219,7 @@ msgstr "¡Avancemos todos juntos!"
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Hold this spot!"
 msgstr "¡Aguanta en este punto!"
 
@@ -245,12 +250,14 @@ msgstr "¡Necesito refuerzos!"
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Fall back"
 msgstr "Retirarse"
 
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Fall back!"
 msgstr "¡Retírate!"
 
@@ -261,6 +268,7 @@ msgstr "¡Retírate!"
 #: catalog/libs/callouts/callouts/hostage.lua
 #: catalog/libs/callouts/callouts/onectf.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Defend"
 msgstr "Defender"
 
@@ -269,6 +277,7 @@ msgstr "Defender"
 #: catalog/libs/callouts/callouts/default.lua
 #: catalog/libs/callouts/callouts/parkour.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Go here"
 msgstr "Ve aquí"
 
@@ -492,6 +501,38 @@ msgstr "¡Supera eso!"
 #: catalog/libs/callouts/callouts/range.lua
 msgid "Target"
 msgstr "Objetivo"
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Horde here"
+msgstr "Horda aquí"
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "The horde is coming this way!"
+msgstr "¡La horda viene por aquí!"
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Reloading"
+msgstr "Recargando"
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Reloading, cover me!"
+msgstr "¡Recargando, cúbranme!"
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Clear"
+msgstr "Despejado"
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "All clear!"
+msgstr "¡Todo despejado!"
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Zombies"
+msgstr "Zombis"
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "High ground"
+msgstr "Terreno alto"
 
 #: catalog/libs/callouts/lib_callouts.lua
 msgid "Mark"

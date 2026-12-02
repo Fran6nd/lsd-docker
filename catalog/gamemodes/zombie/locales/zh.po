@@ -1,0 +1,28 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: lsd-docker\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: zh\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "ZOMBIE: the %(zombies) are bots with spades only, and they run at you. Shoot them down; the best score when the time is up wins."
+msgstr "僵尸模式：%(zombies)是只拿铲子的机器人，它们会向你冲来。击倒它们；时间到时得分最高者获胜。"
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "%(team) is the horde's team: only bots play it. You are on %(own)."
+msgstr "%(team)是尸群的队伍：只有机器人能加入。你在%(own)。"
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "You respawn in %(secs) s."
+msgstr "你将在 %(secs) 秒后重生。"
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "%(survivors) %(s) - %(z) %(zombies), %(left) left"
+msgstr "%(survivors) %(s) - %(z) %(zombies)，剩余 %(left)"
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "%(team) wins, %(s) - %(z)!"
+msgstr "%(team)获胜，%(s) - %(z)！"

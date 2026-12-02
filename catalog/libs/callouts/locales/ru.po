@@ -14,6 +14,7 @@ msgstr ""
 #: catalog/libs/callouts/callouts/hostage.lua
 #: catalog/libs/callouts/callouts/onectf.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Orders"
 msgstr "Приказы"
 
@@ -80,11 +81,13 @@ msgstr "Снайпер там!"
 
 #: catalog/libs/callouts/callouts/arena.lua
 #: catalog/libs/callouts/callouts/hostage.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Cover me"
 msgstr "Прикрой"
 
 #: catalog/libs/callouts/callouts/arena.lua
 #: catalog/libs/callouts/callouts/hostage.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Cover me!"
 msgstr "Прикройте меня!"
 
@@ -108,6 +111,7 @@ msgstr "Обходим здесь"
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Hold here"
 msgstr "Держим здесь"
 
@@ -215,6 +219,7 @@ msgstr "Давим все вместе!"
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Hold this spot!"
 msgstr "Держите эту позицию!"
 
@@ -245,12 +250,14 @@ msgstr "Нужна поддержка!"
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Fall back"
 msgstr "Отступаем"
 
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Fall back!"
 msgstr "Отступайте!"
 
@@ -261,6 +268,7 @@ msgstr "Отступайте!"
 #: catalog/libs/callouts/callouts/hostage.lua
 #: catalog/libs/callouts/callouts/onectf.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Defend"
 msgstr "Защитить"
 
@@ -269,6 +277,7 @@ msgstr "Защитить"
 #: catalog/libs/callouts/callouts/default.lua
 #: catalog/libs/callouts/callouts/parkour.lua
 #: catalog/libs/callouts/callouts/tdm.lua
+#: catalog/libs/callouts/callouts/zombie.lua
 msgid "Go here"
 msgstr "Сюда"
 
@@ -492,6 +501,38 @@ msgstr "Переплюнь!"
 #: catalog/libs/callouts/callouts/range.lua
 msgid "Target"
 msgstr "Цель"
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Horde here"
+msgstr "Орда здесь"
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "The horde is coming this way!"
+msgstr "Орда идёт сюда!"
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Reloading"
+msgstr "Перезарядка"
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Reloading, cover me!"
+msgstr "Перезаряжаюсь, прикройте!"
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Clear"
+msgstr "Чисто"
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "All clear!"
+msgstr "Всё чисто!"
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Zombies"
+msgstr "Зомби"
+
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "High ground"
+msgstr "Высота"
 
 #: catalog/libs/callouts/lib_callouts.lua
 msgid "Mark"

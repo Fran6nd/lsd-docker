@@ -2,14 +2,14 @@
 
 | category | class | what | examples |
 |---|---|---|---|
-| gamemodes | `Gamemode` | exactly one runs; every one runs the map's layout (map_layout) | tdm, parkour, range, ctf, bots, bots_rewards, onectf, arena, babel, ffa, hostage, editor |
+| gamemodes | `Gamemode` | exactly one runs; every one runs the map's layout (map_layout) | tdm, parkour, range, ctf, bots, bots_rewards, onectf, arena, babel, ffa, hostage, zombie, editor |
 | extensions | `Extension` | protocol extensions; the setup also asks what a client lacking one costs | every extension in the [AoS protocol registry](https://github.com/zerospades/aosprotocol): player_properties, damage_markers, teamplay, pie_menu, night (daytime and flashlight), edit_mode, player_limit, message_types, kick_reason (UTF-8 chat is built into LSd); plus silent_player |
 | effects/player | `PlayerEffect` | change what a player's own actions do, or what happens around them when triggered; meant to be required by gamemodes, or forced on in setup | railgun, grenade_shotgun, pinning_smg, area_heal, area_hurt, medkit, nightvision, rocket, missile, grenade_launcher, airstrike, ammo_box |
 | effects/world | `WorldEffect` | change the map or the match for everybody; same | the_fall |
 | bots | `Bot` | server-side players | guards, battle_bots |
 | tools | `Tool` | everything else | votekick, vote_map, vote_peace, rewards, inventory, esp_demo, headless, time_limit, ... |
 | demos | `Demo` | set a server up to show something off, not to run for good | demo_reward (every reward free and unlimited) |
-| libs | `Library` | what the others need; installed with them, not listed | ext, ext_policy, bot, shot_detect, player_effect, map_layout, block_filter, stairs, callouts, blast, babel_protect, ask_player, vote |
+| libs | `Library` | what the others need; installed with them, not listed | ext, ext_policy, bot, shot_detect, player_effect, map_layout, block_filter, stairs, callouts, blast, babel_protect, ask_player, vote, team_lock |
 
 A player effect forced on in setup is everybody's (`<id>_everyone = true`).
 A gamemode can hand one out instead, per player, for a time, until death
@@ -230,6 +230,40 @@ targets (`'range_version'`, `'range_spawn'`, `'range_lanes'`,
 `'range_targets'`; the format is in `range_map.lua`). A range generated
 before the holding cell (version 3) is refused, the log says so:
 `lsdctl map course` generates a new one.
+
+## Zombie
+
+People against a horde: `lsdctl gamemode zombie`. Two teams on ctf's
+tents. The people's team (`zombie_survivors_name`, "Survivors") is
+people, and `zombie_survivor_bots` bots of tdm's tree beside them (0).
+The other team is named `zombie_team_name`, "Zoombie", and is **bots
+only**: a person who asks for it -- the join, a team change, `/switch`,
+team_balance, a team held and released -- stays a survivor and is told
+why (`lib_team_lock`, the same one rule as the range's targets' team:
+`team_lock(team, message)`). Those bots are engine bots of the tree
+`bot/trees/zombie.bt`, kept at `zombie_zombies` (20) at the level
+`zombie_level` (10); they need the engine (no bot engine, no zombies).
+
+A zombie holds the spade and nothing else: the server gives it no round
+at every spawn, forces the spade whatever tool is asked for, stops its
+grenades, and refuses every block it would put (and every one it would
+dig unless `zombie_dig`, which is also told to its routes as the bot's
+`edit`: they dig through what is in the way, or go round). Its tree
+runs at the nearest man it sees, chases one it lost or heard, and hits
+him: `fight` with no round in the gun is a chase to arm's length and
+the spade, so the engine needs no word of its own for melee.
+
+Zombies come back by the core's timing. A survivor, a person or a bot,
+is put back `zombie_respawn` seconds (10) after he died. A kill of a
+zombie is `zombie_zombie_points` (1) for the survivors' team, a kill of
+a survivor `zombie_survivor_points` (5) for the zombies'; a team kill
+or a suicide is nothing. The score is told every minute. After
+`zombie_minutes` (10) the higher score wins -- the survivors on a tie --
+through the core's winning capture, then the next map. Peace
+(`/votepeace`) stops it as everywhere; destruction goes through the
+block filter; `/pingmark` has a pie of its own (zombies, defend, go,
+high ground). team_balance is told (`team_balance_max_diff`) that a
+horde is not an imbalance.
 
 ## Bots: day and night
 
