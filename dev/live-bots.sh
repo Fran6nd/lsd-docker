@@ -34,6 +34,13 @@
 #                reach babel's platform, a step under its edge: the climb
 #                is the test)
 #   errors       no Lua error, no script crash in the server's log
+#   stale        the engine's "stale a minute" lines (a bot alive that for
+#                10 s neither moved 2 voxels, nor fired, nor edited, nor
+#                kept at a stationary job that works -- watching with a view
+#                or an enemy in sight, in cover while hit): the share of the
+#                living bots' time <= STALE_MAX, no stretch over
+#                STALE_LONGEST s; each stretch's reason is listed
+#   intel        babel: either team picks the intel up within PICKUP_SECS
 #   rounds       botd's health lines (one a minute): every one at
 #                >= ROUNDS_MIN rounds a second, its p99 round <= P99_MAX ms
 #   ups          what the person's client saw (dev/person: World Updates
@@ -60,6 +67,7 @@
 #                (dev/ping-check.sh tries cases on another map)
 #   IDLE_MAX (0.30) BLOCKS_MIN (babel 20, else 5) ROUNDS_MIN (55)
 #   P99_MAX (16.7) UPS (30: the server's) GAP_MAX (0.5)
+#   STALE_MAX (1: percent) STALE_LONGEST (30) PICKUP_SECS (300)
 #   OUT          where to keep what was measured (a new temporary folder)
 #   PORT         the UDP port (unset: 32890 and up, the first free)
 set -eu
@@ -83,6 +91,9 @@ ROUNDS_MIN=${ROUNDS_MIN:-55}
 P99_MAX=${P99_MAX:-16.7}
 UPS=${UPS:-30}
 GAP_MAX=${GAP_MAX:-0.5}
+STALE_MAX=${STALE_MAX:-1}
+STALE_LONGEST=${STALE_LONGEST:-30}
+PICKUP_SECS=${PICKUP_SECS:-300}
 if [ "$MODE" = babel ]; then BLOCKS_MIN=${BLOCKS_MIN:-20}; else BLOCKS_MIN=${BLOCKS_MIN:-5}; fi
 # On babel_arena: the platform's underside by its west edge, pinged from
 # the walkway under it; its west face, from the walkway (both a stair to
@@ -327,6 +338,17 @@ cat "$OUT"/person-*.log 2>/dev/null | awk '/^UPS/ { for (i = 2; i <= NF; i++) { 
 	k++; if (k == 1 || v["mean"] < m) m = v["mean"]; if (v["maxgap"] > g) g = v["maxgap"]; if (k == 1 || v["min"] < lo) lo = v["min"] }
 	END { printf "UPSSEEN %d cases: lowest mean %.1f a second, lowest second %d, longest wait %.3f s\n", k, m, lo, g }' | tee "$OUT/ups.txt"
 
+# STALE: the share, the longest, and each stretch's reason (what it ran,
+# its route), the commonest first
+echo
+echo "== stale bots =="
+grep 'engine: stale a minute' "$OUT/server.log" | awk '
+	{ for (i = 1; i <= NF; i++) if ($i == "of" && $(i - 1) ~ /^\(/) { s += substr($(i - 1), 2); a += $(i + 1) + 0 }
+	  for (i = 1; i <= NF; i++) if ($i == "longest") { v = $(i + 1) + 0; if (v > l) l = v } }
+	END { printf "STALE %.2f%% of the living bots time, the longest %.0f s\n", a ? 100 * s / a : 0, l }' | tee "$OUT/stale.txt"
+grep 'engine: stale: bot #' "$OUT/server.log" | sed 's/.*stale: bot #[0-9]* [0-9]* s: [a-z]* L[0-9]* | //; s/ | sees.*//' \
+	| sort | uniq -c | sort -rn | head -12 | tee -a "$OUT/stale.txt"
+
 # --- the checks -------------------------------------------------------------------
 ok=1
 check() { if [ "$1" = 1 ]; then echo "PASS $2"; else echo "FAIL $2"; ok=0; fi; }
@@ -341,6 +363,18 @@ else
 fi
 check "$([ "$CLIMB_N" -gt 0 ] && [ "$CLIMB_OK" = "$CLIMB_N" ] && echo 1 || echo 0)" "ordered structures built whole (stairs: climbed, joined to the spot): $CLIMB_OK of $CLIMB_N cases"
 check "$([ "$ERRORS" = 0 ] && echo 1 || echo 0)" "no errors in the server's log"
+read -r sshare slong <<EOF
+$(awk '/^STALE /{print $2, $10}' "$OUT/stale.txt" | tr -d '%')
+EOF
+check "$(awk -v a="${sshare:-100}" -v l="${slong:-9999}" -v am="$STALE_MAX" -v lm="$STALE_LONGEST" 'BEGIN{print (a <= am && l <= lm) ? 1 : 0}')" \
+	"stale bots: $sshare% of the living bots' time <= $STALE_MAX%, the longest $slong s <= $STALE_LONGEST"
+if [ "$MODE" = babel ]; then
+	read -r f1 f2 <<EOF
+$(echo "$last" | awk '{for (i = 1; i <= NF; i++) if ($i == "first") print $(i + 1), $(i + 2)}')
+EOF
+	check "$(awk -v a="${f1:--1}" -v b="${f2:--1}" -v m="$PICKUP_SECS" 'BEGIN{print ((a >= 0 && a <= m) || (b >= 0 && b <= m)) ? 1 : 0}')" \
+		"the intel picked up within $PICKUP_SECS s: team 1 first at ${f1:--1} s, team 2 at ${f2:--1} s (-1: never)"
+fi
 read -r rn rlow rp99 <<EOF
 $(awk '/^ROUNDS/{print $2, $5, $9}' "$OUT/rounds.txt")
 EOF

@@ -4,10 +4,14 @@
 -- (the harness copies it in); loading it again changes nothing. It only
 -- counts and reads: no setting, no player, no block is touched.
 --
---   live_report()           "LIVE t=<s> blocks <t1> <t2> captures <c1> <c2>"
+--   live_report()           "LIVE t=<s> blocks <t1> <t2> captures <c1> <c2>
+--                           pickups <p1> <p2> first <s1> <s2>"
 --                           blocks: voxels placed by each team (a block
 --                           line counts its voxels) since the probe was
---                           loaded; captures: each team's intel captures
+--                           loaded; captures: each team's intel captures;
+--                           pickups: each team's intel pickups, and the
+--                           seconds after the probe's load of each team's
+--                           first (-1: none)
 --   live_positions()        "POS <pid>:<team>:<x>:<y>:<z> ..." for every
 --                           living player (the eye, as get_position says)
 --   live_ground(x, y)       "GROUND <x> <y> <z>": the top of the ground in a
@@ -36,7 +40,7 @@ probe.name = "live_probe";
 LIVE_PROBE = probe;
 
 local since = get_time();
-local blocks, captures = {0, 0}, {0, 0};
+local blocks, captures, pickups, first = {0, 0}, {0, 0}, {0, 0}, {-1, -1};
 
 local function team_of(pid)
 	local t = pid ~= nil and get_team(pid) or nil;
@@ -56,6 +60,14 @@ function probe.after.on_block_line(pid, s, e)
 	end
 end
 
+function probe.after.pickup_intel(pid)
+	local t = team_of(pid);
+	if (t ~= nil) then
+		pickups[t] = pickups[t] + 1;
+		if (first[t] < 0) then first[t] = get_time() - since; end
+	end
+end
+
 function probe.after.capture_intel(pid)
 	local t = team_of(pid);
 	if (t ~= nil) then captures[t] = captures[t] + 1; end
@@ -64,8 +76,8 @@ end
 register(probe);
 
 function live_report()
-	log("LIVE t=%d blocks %d %d captures %d %d", get_time() - since,
-		blocks[1], blocks[2], captures[1], captures[2]);
+	log("LIVE t=%d blocks %d %d captures %d %d pickups %d %d first %d %d", get_time() - since,
+		blocks[1], blocks[2], captures[1], captures[2], pickups[1], pickups[2], first[1], first[2]);
 end
 
 function live_positions()

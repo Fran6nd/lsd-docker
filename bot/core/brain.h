@@ -331,6 +331,11 @@ typedef struct bc_bot {
 	struct { double until; bl_vec3 goal; float mx, my; uint8_t free, pad_[3]; } elsewhere;
 	struct { double turn_at; float mx, my; } pace;      /* shut in: what it does meanwhile */
 	double stuck_said_at;
+	/* STALE (engine.c, stale_tick): its place 10 s ago, and when it last
+	 * moved 2 voxels, fired or edited; stale since (0: it is not), and why */
+	bl_vec3 stale_anchor;
+	double active_at, stale_since;
+	char stale_why[96];
 	double stuck_out_at;    /* when a goal was last dropped for it */
 	uint32_t stuck_outs;    /* times a goal was dropped for it */
 	struct { uint8_t tries, pad_[7]; bl_vec3 goal; double until, cd_until; bl_vec3 bad[4]; } dry;
@@ -446,6 +451,11 @@ struct bc_engine {
 	 * bc_edit_sent) */
 	uint32_t edit_min[6];
 	double edit_said_at;
+	/* STALE a minute: thinks of living bots, of stale ones; the longest
+	 * stale stretch that ended or goes on, whose and why */
+	uint32_t stale_n, alive_n;
+	double stale_longest;
+	char stale_longest_why[128];
 	bc_nav_zone zones[BC_ZONES_MAX];
 	int nzones;
 	int nsearch;

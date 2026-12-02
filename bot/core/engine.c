@@ -2422,6 +2422,96 @@ static int waiting_for_route(bc_bot *b, const bc_body *body, float *wx, float *w
 	return 1;
 }
 
+/* STALE (the owner: "0 percent stale bots"): a bot alive that, for
+ * STALE_SECS, has neither moved 2 voxels, nor fired, nor edited the map,
+ * nor kept at a stationary job that works -- holding, guarding, camping
+ * or watching with an enemy in sight or open ground before its eyes, or
+ * down in cover while it is being hit. What it was doing then is said
+ * when it ends (or each minute while it goes on): the reason to fix. */
+static const double STALE_SECS = 10.0;
+static const float VIEW_OPEN = 12.0f;               /* voxels of open ground that make a view */
+
+static const char *leaf_of(const char *doing)
+{
+	const char *gt = strrchr(doing, '>');
+
+	return gt ? gt + 2 : doing;
+}
+
+static int stale_working(bc_engine *e, const bc_bot *b, const char *leaf)
+{
+	const bl_player *me = &e->w.players[b->pid];
+
+	if (!strcmp(leaf, "take_cover") || !strcmp(leaf, "crouch") || !strcmp(leaf, "fall_back_by_cover"))
+		return e->now - e->hurt_at[b->pid] < 5.0;       /* hiding from what hits it */
+	if (strcmp(leaf, "hold") && strcmp(leaf, "guard") && strcmp(leaf, "camp") && strcmp(leaf, "watch"))
+		return 0;
+	if (b->senses.n_visible > 0)
+		return 1;                                       /* its man in sight */
+	{
+		/* open ground before it: VIEW_OPEN voxels the way it looks, clear */
+		bl_vec3 far = me->pos;
+		float l = sqrtf(me->ori.x * me->ori.x + me->ori.y * me->ori.y);
+
+		if (!e->have_map || l < 0.1f)
+			return 0;
+		far.x += me->ori.x / l * VIEW_OPEN;
+		far.y += me->ori.y / l * VIEW_OPEN;
+		return bc_map_in((int)floorf(far.x), (int)floorf(far.y), 0) && bc_sight_clear(e->map, me->pos, far);
+	}
+}
+
+static void stale_ended(bc_engine *e, bc_bot *b)
+{
+	double secs = e->now - b->stale_since;
+
+	if (secs > e->stale_longest) {
+		e->stale_longest = secs;
+		snprintf(e->stale_longest_why, sizeof e->stale_longest_why, "#%d %s", b->pid, b->stale_why);
+	}
+	bc_engine_log(e, 1, "stale: bot #%d %.0f s: %s", b->pid, secs, b->stale_why);
+	b->stale_since = 0.0;
+}
+
+static void stale_tick(bc_engine *e, bc_bot *b, uint8_t mouse, uint8_t tool)
+{
+	const bl_player *me = &e->w.players[b->pid];
+	float dx = me->pos.x - b->stale_anchor.x, dy = me->pos.y - b->stale_anchor.y, dz = me->pos.z - b->stale_anchor.z;
+
+	e->alive_n++;
+	if (b->active_at <= 0.0 || dx * dx + dy * dy + dz * dz > 4.0f ||
+	    ((mouse & BL_M_PRIMARY) && (tool == BL_TOOL_GUN || tool == BL_TOOL_GRENADE))) {
+		b->stale_anchor = me->pos;
+		b->active_at = e->now;
+	}
+	if (e->now - b->active_at >= STALE_SECS) {
+		char doing[160] = "";
+
+		if (b->forest && b->bt)
+			bt_describe(b->forest, b->bt, doing, sizeof doing);
+		if (stale_working(e, b, leaf_of(doing))) {
+			b->active_at = e->now;                      /* at a job that works */
+		} else {
+			if (b->stale_since <= 0.0) {
+				b->stale_since = b->active_at + STALE_SECS;
+				bc_engine_describe(e, b->pid, b->stale_why, sizeof b->stale_why);
+			}
+			e->stale_n++;
+			return;
+		}
+	}
+	if (b->stale_since > 0.0)
+		stale_ended(e, b);
+}
+
+/* a bot gone or dead: no longer stale (and its clock afresh) */
+static void stale_off(bc_engine *e, bc_bot *b)
+{
+	if (b->stale_since > 0.0)
+		stale_ended(e, b);
+	b->active_at = 0.0;
+}
+
 static void act(bc_engine *e, bc_bot *b, float dt)
 {
 	const bl_player *me = bc_me(b);
@@ -2627,6 +2717,7 @@ static void act(bc_engine *e, bc_bot *b, float dt)
 	b->out.flags = flags;
 	b->out.ori = ori;
 	b->aim_out = out;
+	stale_tick(e, b, mouse, tool);
 }
 
 void bc_engine_plan_bound(bc_engine *e, int most)
@@ -2688,6 +2779,7 @@ void bc_edit_sent(bc_bot *b, int x0, int y0, int z0, int x1, int y1, int z1, int
 	int n = abs(x1 - x0) + abs(y1 - y0) + abs(z1 - z0), k;
 
 	e->stats.edits++;
+	b->active_at = e->now;
 	for (k = 0; k <= n; k++) {
 		int x = x0 + (n ? (x1 - x0) * k / n : 0), y = y0 + (n ? (y1 - y0) * k / n : 0), z = z0 + (n ? (z1 - z0) * k / n : 0);
 		int part = parts && bc_nav_protect_has(parts, x, y, z);
@@ -2715,6 +2807,27 @@ static void edits_said(bc_engine *e)
 		              m[BC_ED_ROUTE_DIG] + m[BC_ED_WORD_DIG], m[BC_ED_ROUTE_DIG]);
 	memset(e->edit_min, 0, sizeof e->edit_min);
 	e->edit_said_at = e->now;
+	{
+		/* STALE A MINUTE: the share of the living bots' thinks spent stale,
+		 * and the longest stretch (one going on counts as long as it is) */
+		int i;
+
+		for (i = 0; i < e->max_bots; i++) {
+			const bc_bot *b = &e->bots[i];
+
+			if (b->used && b->stale_since > 0.0 && e->now - b->stale_since > e->stale_longest) {
+				e->stale_longest = e->now - b->stale_since;
+				snprintf(e->stale_longest_why, sizeof e->stale_longest_why, "#%d %s (going on)", b->pid, b->stale_why);
+			}
+		}
+		if (e->alive_n)
+			bc_engine_log(e, 1, "stale a minute: %.2f%% of the living bots' time (%u of %u), the longest %.0f s%s%s",
+			              100.0 * e->stale_n / e->alive_n, e->stale_n, e->alive_n, e->stale_longest,
+			              e->stale_longest > 0.0 ? ": " : "", e->stale_longest > 0.0 ? e->stale_longest_why : "");
+		e->stale_n = e->alive_n = 0;
+		e->stale_longest = 0.0;
+		e->stale_longest_why[0] = 0;
+	}
 }
 
 void bc_engine_think(bc_engine *e, const bl_world *world, bl_intent *intents,
@@ -2794,6 +2907,7 @@ void bc_engine_think(bc_engine *e, const bl_world *world, bl_intent *intents,
 		p = &e->w.players[b->pid];
 		if (!living(e, p)) {
 			/* dead, in limbo, or no map: it thinks nothing */
+			stale_off(e, b);
 			if (b->alive)
 				bot_died(b);
 			memset(&b->out, 0, sizeof b->out);

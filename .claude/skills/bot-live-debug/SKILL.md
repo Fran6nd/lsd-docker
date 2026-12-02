@@ -173,6 +173,21 @@ build, the Alpine build and the Mac's `make test` all share the machine
 with the owner's demo (its botd says "woke 50 ms late" when starved, and
 the planner's cost an expansion, measured in wall time, climbs with it).
 
+### 4d. Stale bots (the owner: "0 percent stale bots")
+
+A bot alive that for 10 s neither moved 2 voxels, nor fired, nor edited,
+nor kept at a stationary job that works (hold/guard/camp/watch with an
+enemy in sight or 12 voxels of open ground before its eyes; in cover
+while hit) is STALE (`bot/core/engine.c`, `stale_tick`). The engine logs
+`stale: bot #N S s: <what it ran, its route>` when a stretch ends, and
+each minute `stale a minute: X% of the living bots' time ..., the
+longest N s: #id why`. `dev/live-bots.sh` prints `== stale bots ==`
+(the share, the longest, the reasons, commonest first, in `stale.txt`)
+and fails over `STALE_MAX` (1%) or a stretch over `STALE_LONGEST`
+(30 s); on babel it also fails when neither team picks the intel up
+within `PICKUP_SECS` (300 s; the probe's LIVE line: `pickups`, `first`).
+The measure itself is held by `bot/tests/stale_test.c`.
+
 ## 5. Reproduce before fixing
 
 Every live bug becomes a scenario that fails first: navigation in
