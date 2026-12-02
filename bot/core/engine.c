@@ -2512,6 +2512,47 @@ static void stale_off(bc_engine *e, bc_bot *b)
 	b->active_at = 0.0;
 }
 
+/* A VIEW from `eye`: the yaw `steps` steps of 20 degrees to `side` of
+ * `want` sees VIEW_OPEN voxels clear (as far out at the eye's height) */
+static int view_open(const bc_engine *e, bl_vec3 eye, float want, int steps, float side)
+{
+	float yaw = want + side * (float)steps * 0.3490659f;
+	bl_vec3 far = eye;
+
+	far.x += cosf(yaw) * VIEW_OPEN;
+	far.y += sinf(yaw) * VIEW_OPEN;
+	return bc_map_in((int)floorf(far.x), (int)floorf(far.y), 0) && bc_sight_clear(e->map, eye, far);
+}
+
+/* the way to look from `eye` nearest the way to *at that sees open ground:
+ * *at turned to it; 0, no way round sees that far (the look is left).
+ * A head that sees open ground already keeps to its side of the way it
+ * is to look: a sweep (skill_misc.c, watch) across a wall stays on one
+ * side of it, not whipped round to the other each time it nears the
+ * middle; a head that does not see turns the nearest way */
+static int look_open(const bc_engine *e, bl_vec3 eye, bl_vec3 head, bl_vec3 *at)
+{
+	float want = atan2f(at->y - eye.y, at->x - eye.x);
+	float side = cosf(want) * head.y - sinf(want) * head.x >= 0.0f ? 1.0f : -1.0f;
+	int sees = view_open(e, eye, atan2f(head.y, head.x), 0, 1.0f);
+	int n[2] = { -1, -1 }, i, k, pick;
+
+	if (view_open(e, eye, want, 0, 1.0f))
+		return 1;
+	for (i = 0; i < 2; i++)
+		for (k = 1; k <= 9 && n[i] < 0; k++)
+			if (view_open(e, eye, want, k, i ? -side : side))
+				n[i] = k;
+	if (n[0] < 0 && n[1] < 0)
+		return 0;
+	pick = n[0] >= 0 && (sees || n[1] < 0 || n[0] <= n[1]) ? 0 : 1;
+	want += (pick ? -side : side) * (float)n[pick] * 0.3490659f;
+	at->x = eye.x + cosf(want) * 20.0f;
+	at->y = eye.y + sinf(want) * 20.0f;
+	at->z = eye.z;
+	return 1;
+}
+
 static void act(bc_engine *e, bc_bot *b, float dt)
 {
 	const bl_player *me = bc_me(b);
@@ -2586,6 +2627,14 @@ static void act(bc_engine *e, bc_bot *b, float dt)
 		look_at.x += b->wish.mx * 8.0f;
 		look_at.y += b->wish.my * 8.0f;
 	}
+
+	/* A VIEW: standing, looking at a point it cannot see past a wall a few
+	 * voxels off (a guard's way they come, a camp's area, a hold's
+	 * sweep, wherever it stands): the nearest way round from there it can
+	 * see open ground -- a man posted to watch watches (the owner: "0
+	 * percent stale bots"; a guard looked into a hill for minutes) */
+	if (!nav && look == BC_LOOK_POINT && b->wish.move == BC_MOVE_NONE && e->now >= b->guide.until && e->have_map)
+		look_open(e, me->pos, me->ori, &look_at);
 
 	/* --- the head */
 	eye.x = me->pos.x; eye.y = me->pos.y; eye.z = me->pos.z;
