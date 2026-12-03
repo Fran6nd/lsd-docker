@@ -54,7 +54,6 @@ function get_score(pid) return players[pid].score; end
 function get_team_name(team) return names[team]; end
 function set_team_name(team, name) names[team] = name; end
 function get_map_meta() return {}; end
-function get_spawn_position(pid) return {x = 1, y = 2, z = 3}; end
 function objgrav(p) return p; end
 function drop_move_intel() end
 function masterlist_set_gamemode() end
@@ -100,6 +99,7 @@ end
 function server.on_tool_change(pid, tool) tools[pid] = tool; end
 local grenades = {};
 function server.on_grenade(pid) grenades[#grenades + 1] = pid; end
+function server.get_spawn_position(pid) return {x = 1, y = 2, z = 3}; end
 function server.get_spawn_time(pid) return 12345; end
 local protected;   -- an x the mode below refuses
 function server.may_edit_block(who, pos) return pos.x ~= protected; end
@@ -415,7 +415,72 @@ step(1);
 check(players[2].alive, "zombie_respawn 0: back at the next tick");
 zombie_respawn = 10;
 
-print("\n9. the tree");
+print("\n9. where a zombie appears");
+-- flat land at z 50, the sea west of x 100, and a wall across the map at
+-- x 280 to 281, up to z 30; a survivor each side of it, or one
+local wall = true;
+local at_pid = {};
+function get_position(pid) return at_pid[pid]; end
+function is_solid(p)
+	if (p.z >= 63) then return true; end
+	if (wall and (p.x == 280 or p.x == 281) and p.z >= 30) then return true; end
+	return p.x >= 100 and p.z >= 50;
+end
+-- lib_bot's, on this land: the line walked in small steps
+local function clear(a, b)
+	for k = 1, 2000 do
+		local t = k / 2001;
+		if (is_solid({x = math.floor(a.x + (b.x - a.x) * t), y = math.floor(a.y + (b.y - a.y) * t),
+			z = math.floor(a.z + (b.z - a.z) * t)})) then return false; end
+	end
+	return true;
+end
+function bot_can_see(pid, pos) return clear(at_pid[pid], pos); end
+local function flat(a, b) return math.sqrt((a.x - b.x)^2 + (a.y - b.y)^2); end
+local function draw(n)
+	local list = {};
+	for k = 1, n do list[k] = get_spawn_position(zp); end
+	return list;
+end
+for pid = 0, 5 do if (players[pid] ~= nil) then players[pid].alive = false; end end
+players[0].alive = true;
+at_pid[0] = {x = 256.5, y = 256.5, z = 50 - 2.251};
+check(get_spawn_position(0).x == 1, "a survivor: his tent, as ctf has it");
+math.randomseed(7);
+local seen, near, wet, off, east, west, columns = 0, 0, 0, 0, 0, 0, {};
+for _, p in ipairs(draw(300)) do
+	local d = flat(p, at_pid[0]);
+	if (d < 128 and clear(at_pid[0], p)) then seen = seen + 1; end
+	if (d < 32) then near = near + 1; end
+	if (p.x < 100) then wet = wet + 1; end
+	if (p.z ~= 50 - 2.251 and p.z ~= 30 - 2.251) then off = off + 1; end
+	if (p.x > 281) then east = east + 1; else west = west + 1; end
+	columns[p.x .. " " .. p.y] = true;
+end
+local different = 0;
+for _ in pairs(columns) do different = different + 1; end
+check(seen == 0, "never where the survivor can see it: behind the wall, or past the fog");
+check(near == 0, "nor at arm's length of him");
+check(wet == 0 and off == 0, "on land, standing on it");
+check(different > 250 and east > 50 and west > 20, "another place each time, on every side (" .. east .. " behind the wall, " .. west .. " in the fog)");
+players[2].alive = true;
+at_pid[2] = {x = 330.5, y = 256.5, z = 50 - 2.251};
+seen = 0;
+for _, p in ipairs(draw(300)) do
+	for _, pid in ipairs{0, 2} do
+		if (flat(p, at_pid[pid]) < 128 and clear(at_pid[pid], p)) then seen = seen + 1; end
+	end
+end
+check(seen == 0, "hidden from every survivor, not only the nearest");
+wall = false;
+bot_can_see = function() return true; end
+check(draw(20)[20] ~= nil, "on open land there is always a place");
+for pid = 0, 5 do if (players[pid] ~= nil) then players[pid].alive = false; end end
+check(get_spawn_position(zp).x >= 100, "nobody alive: anywhere on the land");
+is_solid = function(p) return p.z >= 63; end
+check(get_spawn_position(zp).x == 1, "no land at all: the tent");
+
+print("\n10. the tree");
 local f = io.open("bot/trees/zombie.bt");
 local text = f and f:read("*a") or "";
 if (f) then f:close(); end
@@ -429,7 +494,7 @@ check(string.find(text, "do fight", 1, true) ~= nil, "it fights (with no round i
 check(string.find(code, "dig_weakest enemy", 1, true) ~= nil and string.find(code, "setting zombie_dig on", 1, true) ~= nil,
 	"and cuts what a man out of its reach stands on, where the mode lets it dig");
 
-print("\n10. the catalog");
+print("\n11. the catalog");
 C = dofile("catalog/core/catalog.lua");
 local cat = C.open({"catalog"}, {
 	exists = function(p) local r = os.execute("test -e '" .. p .. "'"); return r == 0 or r == true; end,

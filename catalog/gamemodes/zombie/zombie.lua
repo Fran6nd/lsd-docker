@@ -28,6 +28,10 @@
 -- DO is the tree's: `fight` with no round in the gun is a chase to
 -- arm's length and the spade.
 --
+-- WHERE THEY COME FROM. Not their tent: anywhere round the living
+-- survivors that none of them sees, another place each time
+-- (get_spawn_position, below).
+--
 -- RESPAWNS. A zombie comes back as any dead bot does, by the core's
 -- timing. A survivor, a person or a bot, after zombie_respawn seconds:
 -- the core's respawn is switched off for him (get_spawn_time 0, the one
@@ -119,6 +123,90 @@ function mod.after.spawn_player(pid)
 	if (is_zombie(pid)) then
 		set_ammo(pid, 0, 0);
 	end
+end
+
+-- WHERE A ZOMBIE APPEARS. A column drawn round a living survivor, himself
+-- drawn, so that the horde comes from every side and to all of them: no
+-- nearer than SPAWN_NEAR to any, no farther than SPAWN_FAR from the one
+-- drawn, on land (the sea is the map's floor, z 63), and hidden from every
+-- one of them -- past the client's fog, or with blocks between his eyes
+-- and the whole of the zombie, whichever way he looks: he may turn round.
+-- On a map too open for that, the farthest of the places drawn. With
+-- nobody alive to come for, anywhere on the map.
+local SPAWN_NEAR, SPAWN_FAR = 32, 160;
+local FOG = 128;             -- what a client draws, in blocks across the ground
+local SPAWN_DRAWS = 64;
+local MAP_SIZE = 512;
+local SEA = 63;
+local EYE = 2.251;           -- a standing man's eye over his floor
+
+-- the land at a column, as the position of who stands on it, or nil
+local function stand_on(x, y)
+	x, y = math.floor(x), math.floor(y);
+	if (x < 0 or y < 0 or x >= MAP_SIZE or y >= MAP_SIZE) then
+		return nil;
+	end
+	for z = 0, SEA - 1 do
+		if (is_solid({x = x, y = y, z = z})) then
+			return {x = x + 0.5, y = y + 0.5, z = z - EYE};
+		end
+	end
+	return nil;
+end
+
+local function ground_distance(a, b)
+	return math.sqrt((a.x - b.x)^2 + (a.y - b.y)^2);
+end
+
+-- does he see any of who stands at `pos`: the head, or the feet
+local function sees(pid, pos)
+	return ground_distance(get_position(pid), pos) < FOG
+		and (bot_can_see(pid, pos) or bot_can_see(pid, {x = pos.x, y = pos.y, z = pos.z + EYE - 0.25}));
+end
+
+local function living_survivors()
+	local list = {};
+	for pid in piditer(PID_BROADCAST) do
+		if (is_connected(pid) and get_team(pid) == SURVIVORS and is_alive(pid)) then
+			list[#list + 1] = pid;
+		end
+	end
+	return list;
+end
+
+local function draw_column(around)
+	if (around == nil) then
+		return math.random(0, MAP_SIZE - 1), math.random(0, MAP_SIZE - 1);
+	end
+	local at, angle = get_position(around), math.random() * 2 * math.pi;
+	local far = SPAWN_NEAR + math.random() * (SPAWN_FAR - SPAWN_NEAR);
+	return at.x + far * math.cos(angle), at.y + far * math.sin(angle);
+end
+
+local function hidden_place()
+	local people = living_survivors();
+	local best, best_near;
+	for _ = 1, SPAWN_DRAWS do
+		local pos = stand_on(draw_column(people[math.random(math.max(1, #people))]));
+		if (pos ~= nil) then
+			local near, seen = math.huge, false;
+			for _, pid in ipairs(people) do
+				near = math.min(near, ground_distance(get_position(pid), pos));
+				seen = seen or sees(pid, pos);
+			end
+			if (near >= SPAWN_NEAR and not seen) then
+				return pos;
+			end
+			if (best == nil or near > best_near) then
+				best, best_near = pos, near;
+			end
+		end
+	end
+	return best;
+end
+
+function mod.get_spawn_position(pid)
+	return get_next_team(pid) == ZOMBIES and hidden_place() or mod.next.get_spawn_position(pid);
 end
 
 -- the spade, whatever asks for another
