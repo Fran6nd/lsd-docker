@@ -1,6 +1,7 @@
 # Publishes the image when dev/release.sh pushes a version tag: each
-# architecture is built and smoke-tested on its own runner, pushed by
-# digest, and the two are joined under the version tag and :latest.
+# architecture is built on its own runner, started once, pushed by
+# digest, and the two are joined under the version tag and :latest. The
+# tests are ci.yml's, run on the same commit when it is pushed to master.
 name: release
 
 on:
@@ -38,8 +39,6 @@ jobs:
           echo "lsd=$(git -C lsd rev-parse --short=10 HEAD)" >> "$GITHUB_OUTPUT"
           echo "image=ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
 
-      - run: sudo apt-get update && sudo apt-get install -y luajit && dev/test.sh
-
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -47,7 +46,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Smoke-test the exact build that is about to be published.
       - name: Build
         uses: docker/build-push-action@v6
         with:
@@ -60,7 +58,18 @@ jobs:
             LSD_COMMIT=${{ steps.v.outputs.lsd }}
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
-      - run: SKIP_BUILD=1 dev/smoke.sh
+      # The exact build about to be published comes up, and no more.
+      - name: It starts
+        run: |
+          docker run --rm -v started:/data lsd-docker:smoke setup --defaults >/dev/null
+          docker run --rm -v started:/data lsd-docker:smoke set masterlist_enabled False --no-restart
+          docker run -d --name started -v started:/data lsd-docker:smoke
+          for i in $(seq 1 60); do
+            if docker exec started lsdctl status 2>/dev/null | grep -q 'server: *running'; then exit 0; fi
+            sleep 1
+          done
+          docker logs started
+          exit 1
 
       - name: Push by digest
         id: push
