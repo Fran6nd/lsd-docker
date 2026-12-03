@@ -252,25 +252,25 @@ static bt_status edit_voxel(bc_bot *b, int x, int y, int z, int build, double se
 		return BT_RUNNING;
 	}
 	if (me->tool == (build ? BL_TOOL_BLOCK : BL_TOOL_SPADE) && e->now >= b->bld.edit_at) {
-		if (build && b->bld.line) {
-			/* a block line from here (its start the placement a player
-			 * makes, where the drag begins) to the caller's end */
-			bl_ac_line ac;
+		if (build) {
+			/* (a block line from here -- its start the placement a player
+			 * makes, where the drag begins -- to the caller's end) */
+			bc_nav_node to = b->bld.line_to;
 
-			ac.x1 = (int16_t)x; ac.y1 = (int16_t)y; ac.z1 = (int16_t)z;
-			ac.x2 = b->bld.line_to.x; ac.y2 = b->bld.line_to.y; ac.z2 = b->bld.line_to.z;
-			if (e->host.action)
-				e->host.action(e->host.ctx, BL_AC_LINE, b->pid, &ac, sizeof ac);
-			bc_edit_sent(b, x, y, z, ac.x2, ac.y2, ac.z2, 1, 0);
+			if (!b->bld.line) {
+				to.x = (int16_t)x; to.y = (int16_t)y; to.z = (int16_t)z;
+			}
+			if (!bc_send_build(b, x, y, z, to.x, to.y, to.z, 0))
+				return BT_RUNNING;      /* somebody in it: when he has gone */
 		} else {
 			bl_ac_block ac;
 
 			memset(&ac, 0, sizeof ac);
 			ac.x = (int16_t)x; ac.y = (int16_t)y; ac.z = (int16_t)z;
-			ac.action = build ? BL_B_BUILD : BL_B_DESTROY;
+			ac.action = BL_B_DESTROY;
 			if (e->host.action)
 				e->host.action(e->host.ctx, BL_AC_BLOCK, b->pid, &ac, sizeof ac);
-			bc_edit_sent(b, x, y, z, x, y, z, build, 0);
+			bc_edit_sent(b, x, y, z, x, y, z, 0, 0);
 		}
 		b->bld.edit_at = e->now + (build ? 0.5 : 0.4);
 	}
@@ -888,9 +888,10 @@ bt_status bc_do_fell(void *bot, const bt_args *a, float dt)
  * has the blocks: one to three wide. Each block as a player puts it: the
  * first on the floor's top face, the second on top of the first, both
  * under its eye, sent when its own eye sees the face (edit_voxel). Not
- * where a zone forbids building. SUCCESS the middle stands (the sides as
- * far as blocks and sight allow); FAILURE nobody shot at it, no block in
- * hand, building not allowed, in the air, or the middle cannot be made. */
+ * where a zone forbids building, nor into a man beside it. SUCCESS the
+ * middle stands (the sides as far as blocks and sight allow); FAILURE
+ * nobody shot at it, no block in hand, building not allowed, in the air,
+ * or the middle cannot be made. */
 
 /* the cells of the wall, middle first: index k -> (x, y, z) */
 static void cover_cell(const bc_bot *b, int k, int *x, int *y, int *z)
@@ -943,12 +944,13 @@ bt_status bc_do_build_cover(void *bot, const bt_args *a, float dt)
 			continue;
 		/* a side it cannot make (no block left, a zone, out of its own
 		 * eye's sight where it stands -- it does not move for a side --,
-		 * nothing to put it against): the wall is as wide as it gets */
+		 * nothing to put it against, somebody in it): the wall is as wide
+		 * as it gets */
 		eye[0] = me->pos.x; eye[1] = me->pos.y; eye[2] = me->pos.z;
-		if (k >= 2 && (me->blocks == 0 || zoned(b, x, y, z, 0) ||
+		if (k >= 2 && (me->blocks == 0 || zoned(b, x, y, z, 0) || bc_body_in(e, b, x, y, z) ||
 		               !bc_nav_sees_edit_from(e->map, b->bld.from, eye, x, y, z, 1)))
 			continue;
-		if (k < 2 && (me->blocks == 0 || zoned(b, x, y, z, 0) ||
+		if (k < 2 && (me->blocks == 0 || zoned(b, x, y, z, 0) || bc_body_in(e, b, x, y, z) ||
 		              !bc_nav_sees_edit(e->map, b->bld.from, x, y, z, 1))) {
 			b->bld.started = 0;
 			return BT_FAILURE;
@@ -993,25 +995,6 @@ static int face_neighbour(const bc_map *m, int x, int y, int z)
 {
 	return bc_map_solid(m, x + 1, y, z) || bc_map_solid(m, x - 1, y, z) || bc_map_solid(m, x, y + 1, z) ||
 	       bc_map_solid(m, x, y - 1, z) || bc_map_solid(m, x, y, z + 1) || (z > 0 && bc_map_solid(m, x, y, z - 1));
-}
-
-/* a body (anybody's, alive) in the voxel: a block cannot go there now --
- * not a part nobody can make, one somebody is standing in */
-static int body_in(const bc_engine *e, const bc_bot *self, int x, int y, int z)
-{
-	int i;
-
-	for (i = 0; i < BL_MAX_PLAYERS; i++) {
-		const bl_player *p = &e->w.players[i];
-
-		if (p->state != BL_ALIVE || (self && i == self->pid))
-			continue;
-		if (p->pos.x + 0.45f > (float)x && p->pos.x - 0.45f < (float)x + 1.0f &&
-		    p->pos.y + 0.45f > (float)y && p->pos.y - 0.45f < (float)y + 1.0f &&
-		    (float)z + 1.0f > p->pos.z - 0.5f && (float)z < p->pos.z + 2.25f)
-			return 1;
-	}
-	return 0;
 }
 
 /* an earlier part of the list, not built yet, under this one in its
@@ -1063,7 +1046,7 @@ static void part_let_go(bc_bot *b)
 	b->bld.started = 0;
 }
 
-/* a body's box (as body_in has it) at (x, y) with its eye at ez in a
+/* a body's box (as bc_body_in has it) at (x, y) with its eye at ez in a
  * part still to come */
 static int box_in_parts(const bc_engine *e, const bc_blueprint *bp, float x, float y, float ez)
 {
@@ -1144,7 +1127,7 @@ static int part_run(const bc_bot *b, const bc_blueprint *bp, int i, bc_nav_node 
 		char name[BC_CLAIM_NAME];
 
 		if (j == i || (!!dx + !!dy + !!dz) != 1 || o->rgb != c->rgb || bc_map_solid(e->map, o->x, o->y, o->z) ||
-		    e->now < o->bad_until || body_in(e, NULL, o->x, o->y, o->z))
+		    e->now < o->bad_until || bc_body_in(e, NULL, o->x, o->y, o->z))
 			continue;           /* (a line is one colour, the start's; and goes through nobody: not its own builder either) */
 		k = abs(dx + dy + dz);
 		/* (one beside it with a part still to come under it would cover
@@ -1272,7 +1255,7 @@ static bt_status build_part_tick(bc_bot *b, const bt_args *a, float dt)
 			if (e->now < c->noway_until && (c->noway[b->pid >> 6] >> (b->pid & 63) & 1u))
 				continue;
 			if (!face_neighbour(e->map, c->x, c->y, c->z) || zoned(b, c->x, c->y, c->z, 0) ||
-			    body_in(e, b, c->x, c->y, c->z) || waits_on_below(e, bp, i))
+			    bc_body_in(e, b, c->x, c->y, c->z) || waits_on_below(e, bp, i))
 				continue;
 			part_name(bp, i, name, sizeof name);
 			if (bc_claim(b, name, 1, 0) && part_start(b, bp, i, i == first))
@@ -1316,7 +1299,7 @@ static bt_status build_part_tick(bc_bot *b, const bt_args *a, float dt)
 
 		/* somebody else standing in it: another part meanwhile, this one
 		 * not marked */
-		if (body_in(e, b, c->x, c->y, c->z)) {
+		if (bc_body_in(e, b, c->x, c->y, c->z)) {
 			part_let_go(b);
 			return BT_RUNNING;
 		}

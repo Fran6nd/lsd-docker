@@ -833,3 +833,9 @@ these rules.
   again when `archetypes` or `traits` arrives after the bot).
 - Crouch is only changed on the ground; a wading body does not duck.
 - `hp` in the world is a byte.
+- The server takes a block put into a body (LSd, BlockAction: a solid
+  neighbour and no more), and the man is held fast in it. Every build of a
+  bot's goes out by `bc_send_build` (skill_move.c), which puts none into
+  another man; brain_sim counts those that do (`into_man`). Into the
+  builder himself it does not look (2026-12-03: 1600 in 64 babel games,
+  nearly all a shoulder's width of the step he is about to climb).

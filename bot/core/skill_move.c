@@ -894,16 +894,64 @@ static int solid_neighbour(const bc_map *m, int x, int y, int z)
 	       (z > 0 && bc_map_solid(m, x, y, z - 1)) || bc_map_solid(m, x, y, z + 1);
 }
 
-static void send_block(bc_bot *b, int x, int y, int z, int action)
+int bc_body_in(const bc_engine *e, const bc_bot *self, int x, int y, int z)
+{
+	int i;
+
+	for (i = 0; i < BL_MAX_PLAYERS; i++) {
+		const bl_player *p = &e->w.players[i];
+
+		if (p->state != BL_ALIVE || (self && i == self->pid))
+			continue;
+		if (p->pos.x + 0.45f > (float)x && p->pos.x - 0.45f < (float)x + 1.0f &&
+		    p->pos.y + 0.45f > (float)y && p->pos.y - 0.45f < (float)y + 1.0f &&
+		    (float)z + 1.0f > p->pos.z - 0.5f && (float)z < p->pos.z + 2.25f)
+			return 1;
+	}
+	return 0;
+}
+
+/* The server takes a block into a body as it takes any other (LSd,
+ * BlockAction), and the man is held fast in it: he can neither walk nor
+ * stand, his routes have no floor to start from, and his own team's stair
+ * he may not dig. Players do not do that to one another; nor do bots. */
+int bc_send_build(bc_bot *b, int x0, int y0, int z0, int x1, int y1, int z1, int route)
+{
+	bc_engine *e = b->e;
+	int dx = (x1 > x0) - (x1 < x0), dy = (y1 > y0) - (y1 < y0), dz = (z1 > z0) - (z1 < z0);
+	int n = abs(x1 - x0) + abs(y1 - y0) + abs(z1 - z0), k;
+
+	for (k = 0; k <= n; k++)
+		if (bc_body_in(e, b, x0 + dx * k, y0 + dy * k, z0 + dz * k))
+			return 0;
+	if (e->host.action && n) {
+		bl_ac_line a;
+
+		a.x1 = (int16_t)x0; a.y1 = (int16_t)y0; a.z1 = (int16_t)z0;
+		a.x2 = (int16_t)x1; a.y2 = (int16_t)y1; a.z2 = (int16_t)z1;
+		e->host.action(e->host.ctx, BL_AC_LINE, b->pid, &a, sizeof a);
+	} else if (e->host.action) {
+		bl_ac_block a;
+
+		memset(&a, 0, sizeof a);
+		a.x = (int16_t)x0; a.y = (int16_t)y0; a.z = (int16_t)z0;
+		a.action = BL_B_BUILD;
+		e->host.action(e->host.ctx, BL_AC_BLOCK, b->pid, &a, sizeof a);
+	}
+	bc_edit_sent(b, x0, y0, z0, x1, y1, z1, 1, route);
+	return 1;
+}
+
+static void send_dig(bc_bot *b, int x, int y, int z)
 {
 	bl_ac_block a;
 
 	memset(&a, 0, sizeof a);
 	a.x = (int16_t)x; a.y = (int16_t)y; a.z = (int16_t)z;
-	a.action = (uint8_t)action;
+	a.action = BL_B_DESTROY;
 	if (b->e->host.action)
 		b->e->host.action(b->e->host.ctx, BL_AC_BLOCK, b->pid, &a, sizeof a);
-	bc_edit_sent(b, x, y, z, x, y, z, action == BL_B_BUILD, 1);
+	bc_edit_sent(b, x, y, z, x, y, z, 0, 1);
 }
 
 /* A bridge's steps ahead that make one straight line from (x, y, z). */
@@ -936,16 +984,7 @@ static int try_line(bc_bot *b, const bc_nav_cmd *cmd)
 	if (n < 2 || !solid_neighbour(e->map, last.x, last.y, last.z) ||
 	    !solid_neighbour(e->map, first.x, first.y, first.z))
 		return 0;
-	{
-		bl_ac_line a;
-
-		a.x1 = first.x; a.y1 = first.y; a.z1 = first.z;
-		a.x2 = last.x; a.y2 = last.y; a.z2 = last.z;
-		if (e->host.action)
-			e->host.action(e->host.ctx, BL_AC_LINE, b->pid, &a, sizeof a);
-		bc_edit_sent(b, first.x, first.y, first.z, last.x, last.y, last.z, 1, 1);
-	}
-	return 1;
+	return bc_send_build(b, first.x, first.y, first.z, last.x, last.y, last.z, 1);
 }
 
 static void do_edit(bc_bot *b, const bc_nav_cmd *cmd)
@@ -960,12 +999,11 @@ static void do_edit(bc_bot *b, const bc_nav_cmd *cmd)
 	if (me->tool != tool || e->now < mv->edit_at)
 		return;
 	if (cmd->edit == BC_NAV_EDIT_DIG) {
-		send_block(b, cmd->ex, cmd->ey, cmd->ez, BL_B_DESTROY);
+		send_dig(b, cmd->ex, cmd->ey, cmd->ez);
 		mv->edit_at = e->now + (double)(mv->pol.dig_secs < 0.26f ? 0.26f : mv->pol.dig_secs);
 	} else if (try_line(b, cmd)) {
 		mv->edit_at = e->now + (double)(mv->pol.build_secs < 0.52f ? 0.52f : mv->pol.build_secs);
-	} else {
-		send_block(b, cmd->ex, cmd->ey, cmd->ez, BL_B_BUILD);
+	} else if (bc_send_build(b, cmd->ex, cmd->ey, cmd->ez, cmd->ex, cmd->ey, cmd->ez, 1)) {
 		mv->edit_at = e->now + (double)mv->pol.build_secs;
 	}
 }
@@ -1003,7 +1041,10 @@ int bc_mover_act(bc_bot *b, const bc_body *body, bc_nav_cmd *cmd)
 
 		if (bc_nav_follow_failed(&mv->follow, &mv->route, &from, &to, &kind))
 			bc_nav_fail_note(&e->fail, from, to, kind, e->now, FAIL_TTL);
-		if (cmd->why == BC_NAV_WHY_EDIT_REFUSED) {
+		/* (a block not put because somebody stood there was refused by
+		 * nobody: another way for now, and the place is not closed) */
+		if (cmd->why == BC_NAV_WHY_EDIT_REFUSED &&
+		    !bc_body_in(e, b, mv->follow.edit_vox.x, mv->follow.edit_vox.y, mv->follow.edit_vox.z)) {
 			bc_nav_protect_add(&e->protect, mv->follow.edit_vox.x, mv->follow.edit_vox.y,
 			                   mv->follow.edit_vox.z);
 			if (++mv->refusals >= 2) {

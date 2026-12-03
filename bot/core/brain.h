@@ -724,6 +724,13 @@ const bc_nav_protect *bc_parts_for(bc_engine *e, int team);
  * lay to get somewhere (engine.c, EDITS A MINUTE) */
 enum { BC_ED_ROUTE_BUILD, BC_ED_ROUTE_PART, BC_ED_WORD_BUILD, BC_ED_WORD_PART, BC_ED_ROUTE_DIG, BC_ED_WORD_DIG };
 void bc_edit_sent(bc_bot *b, int x0, int y0, int z0, int x1, int y1, int z1, int build, int route);
+/* a body (anybody's, alive, but `self`'s) in the voxel: a block cannot go
+ * there now (skill_move.c) */
+int bc_body_in(const bc_engine *e, const bc_bot *self, int x, int y, int z);
+/* A BLOCK PUT, or a line of them along one axis (both ends the same: one):
+ * every build of a bot's goes out here, and none goes into another man.
+ * 1 sent, 0 somebody stands there: asked again when he has gone. */
+int bc_send_build(bc_bot *b, int x0, int y0, int z0, int x1, int y1, int z1, int route);
 /* A LEADER's order: the blueprint "order<pid>" his squad builds. A
  * structure (a prefab) set on the solid voxel (x, y, z), its front toward
  * him (look: the way from him to it); "stairs", a stair from where he

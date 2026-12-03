@@ -113,6 +113,7 @@ typedef struct bs_sim {
 	                               where the bot's own map said so too */
 	int vis_raced;              /* ... where its map said there was a face: an edit of somebody
 	                               else's, made meanwhile, came between (not the bot's fault) */
+	int into_man;               /* blocks bots put into a man other than the builder */
 	char last_ping[64];
 	char log2[400];             /* the last level-2 line */
 	int log2_n, log1_n;
@@ -772,6 +773,23 @@ static inline void bs_refused_sight(bs_sim *s, int pid, int x, int y, int z, int
 	else s->vis_refused++;
 }
 
+/* is a living man, `by` left out, in the voxel (an overlap worth the name) */
+static inline int bs_man_in(const bs_sim *s, int by, int x, int y, int z)
+{
+	int k;
+
+	for (k = 0; k < BL_MAX_PLAYERS; k++) {
+		const bs_player *p = &s->p[k];
+		const bl_vec3 at = { p->body.pos.x, p->body.pos.y, p->body.pos.z };
+
+		if (k != by && p->used && p->alive && at.x + 0.44f > (float)x && at.x - 0.44f < (float)x + 1.0f &&
+		    at.y + 0.44f > (float)y && at.y - 0.44f < (float)y + 1.0f && (float)z + 1.0f > at.z - 0.4f &&
+		    (float)z + 0.1f < bc_body_feet(&p->body))
+			return 1;
+	}
+	return 0;
+}
+
 static inline int bs_do_action(bs_sim *s, const bs_action *a)
 {
 	bs_player *p = &s->p[a->pid];
@@ -794,6 +812,7 @@ static inline int bs_do_action(bs_sim *s, const bs_action *a)
 				return 0;
 			p->block_at = s->time + 0.1;
 			p->blocks--;
+			s->into_man += bs_man_in(s, a->pid, b.x, b.y, b.z);
 			if (s->on_build) s->on_build(s, a->pid, b.x, b.y, b.z, p->color);
 		} else {
 			if (p->tool != BL_TOOL_SPADE || !bc_map_solid(s->truth, b.x, b.y, b.z)) return 0;
@@ -840,6 +859,12 @@ static inline int bs_do_action(bs_sim *s, const bs_action *a)
 		}
 		p->block_at = s->time + 0.5;
 		p->blocks -= n;
+		{
+			int k, dx = (l.x2 > l.x1) - (l.x2 < l.x1), dy = (l.y2 > l.y1) - (l.y2 < l.y1), dz = (l.z2 > l.z1) - (l.z2 < l.z1);
+
+			for (k = 0; k < n; k++)
+				s->into_man += bs_man_in(s, a->pid, l.x1 + dx * k, l.y1 + dy * k, l.z1 + dz * k);
+		}
 		if (s->on_build && (l.x1 != l.x2) + (l.y1 != l.y2) + (l.z1 != l.z2) <= 1) {
 			/* a straight line: each of its voxels, as a block put */
 			int k, dx = (l.x2 > l.x1) - (l.x2 < l.x1), dy = (l.y2 > l.y1) - (l.y2 < l.y1), dz = (l.z2 > l.z1) - (l.z2 < l.z1);

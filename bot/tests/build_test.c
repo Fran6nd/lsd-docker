@@ -1020,8 +1020,71 @@ static void test_long_setting(void)
 	bs_free(s);
 }
 
+/* NO BLOCK INTO A MAN: the server takes one (LSd asks for a neighbour and
+ * no more), and the man in it is held fast. A team-mate standing where a
+ * bot's block would go -- the floor a route lays, the voxel a word puts,
+ * the wall built under fire -- has none put into him; when he has gone it
+ * goes in (the place is not closed for having been stood in). */
+static int block_where_a_mate_stands(const char *act, int x, int z, int hurt, int *before, int *after)
+{
+	bs_sim *s = bs_new(G, 4);
+	bl_vec3 from = { 230.5f, 240.5f, (float)G - 2.25f };
+	char t[160];
+	int i, into;
+
+	s->have_tents = 1;
+	s->tent[0].x = 160.5f; s->tent[0].y = 240.5f; s->tent[0].z = (float)G - 2.25f;
+	s->tent[1].x = 320.5f; s->tent[1].y = 240.5f; s->tent[1].z = (float)G - 2.25f;
+	if (hurt) {                                     /* in a lane one wide, its end behind him: he does not dodge aside */
+		bs_box(s, x - 1, 239, G - 4, 235, 239, G - 1, 1);
+		bs_box(s, x - 1, 241, G - 4, 235, 241, G - 1, 1);
+		bs_box(s, x - 2, 239, G - 4, x - 2, 241, G - 1, 1);
+	}
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "edit=all");
+	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+	/* (build_at's place is over the floor it lays, put_at's the voxel itself) */
+	say_place(s, "spot", (float)x + 0.5f, 240.5f, strncmp(act, "put_at", 6) ? (float)z - 2.25f : (float)z + 0.5f);
+	snprintf(t, sizeof t, "tree=tree t:\nselect\n\tdo %s\n\twait 1\n", act);
+	bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, 5, (float)x - 0.5f, 240.5f, 1, 0);
+	bs_add(s, 1, 0, 1, 6, BL_GUN_RIFLE, 6, (float)x + 0.5f, 240.5f, 1, 0);
+	if (hurt) bs_add(s, 2, 0, 2, 6, BL_GUN_RIFLE, 7, from.x, from.y, -1, 0);
+	bs_run(s, 0.5);
+	bs_set(s, BL_NO_PLAYER, t);
+	for (i = 0; i < 60 * 6; i++) {
+		if (hurt && i % 60 == 0) bs_hurt(s, 0, 1, 2, from, 0);
+		bs_step(s);
+	}
+	*before = bc_map_solid(s->truth, x, 240, z);
+	s->p[1].script_keys = BL_K_FORWARD;             /* he goes: twenty voxels on */
+	for (i = 0; i < 60 * 40 && !bc_map_solid(s->truth, x, 240, z); i++) {
+		if (i == 60 * 4) s->p[1].script_keys = 0;
+		if (hurt && i % 60 == 0) bs_hurt(s, 0, 1, 2, from, 0);
+		bs_step(s);
+	}
+	*after = bc_map_solid(s->truth, x, 240, z);
+	into = s->into_man;
+	printf("  %s: blocks put into the man %d; where he stands: solid after 6 s %d, %.1f s after he set off %d\n", act, into, *before, i / 60.0, *after);
+	bs_free(s);
+	return into;
+}
+
+static void test_no_block_into_a_man(void)
+{
+	int before, after;
+
+	printf("no block into a man\n");
+	CHECK(block_where_a_mate_stands("build_at @spot", 200, G - 1, 0, &before, &after) == 0);
+	CHECK(!before && after);
+	CHECK(block_where_a_mate_stands("put_at @spot", 200, G - 1, 0, &before, &after) == 0);
+	CHECK(!before && after);
+	CHECK(block_where_a_mate_stands("build_cover", 200, G - 1, 1, &before, &after) == 0);
+	CHECK(!before && after);
+}
+
 int main(void)
 {
+	test_no_block_into_a_man();
 	test_dig_at();
 	test_team_zone();
 	test_stair();
