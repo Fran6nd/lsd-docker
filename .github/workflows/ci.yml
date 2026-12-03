@@ -42,7 +42,7 @@ jobs:
       - name: What failed
         if: failure()
         run: |
-          awk '/^== /{test=$2} /FAILED|error:|[Ss]egmentation|\*\*\*/{print "::error title=" test "::" last " | " $0; if (++n == 9) exit} {last=$0}' engine.log
+          awk '/^== /{test=$2} /FAILED|:[0-9]+: error:|[Ss]egmentation|\*\*\*/{print "::error title=" test "::" last " | " $0; if (++n == 9) exit} {last=$0}' engine.log
 
   shell:
     name: Shell lint
