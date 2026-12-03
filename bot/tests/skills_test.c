@@ -533,6 +533,32 @@ static void test_grenade(void)
 	bs_free(s);
 }
 
+/* AT ITS GOAL, CROUCHED (2026-12-03, babel: a builder crouched beside the
+ * stair's steps, no room to stand up, at the stand he puts the next part
+ * from: an eye 0.9 lower read as a floor one off, so he was "not there",
+ * planned a route of nothing, was there, was not... for 97 s, the time he is
+ * given at a stand begun again each time, and the part claimed). */
+static void test_there_crouched(void)
+{
+	bs_sim *s = game();
+	bc_bot *b;
+	bl_vec3 here = { 220.5f, 256.5f, (float)G - 2.25f }, up = { 220.5f, 256.5f, (float)G - 3.25f };
+	int there = 0, i;
+
+	printf("an exact goal is reached crouched as well as standing\n");
+	bs_start(s);
+	bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, 5, 220.5f, 256.5f, 1, 0);
+	bs_set(s, 0, "tree=tree t:\ndo crouch 60\n");
+	bs_run(s, 2.0);
+	CHECK(s->w.players[0].flags & BL_F_CROUCH);
+	b = &s->e->bots[s->e->by_pid[0]];
+	for (i = 0; i < 10; i++) there += bc_move_to_raw(b, here, 0.0f) == BC_MV_ARRIVED;
+	printf("  there %d times of 10 asked\n", there);
+	CHECK(there == 10);
+	CHECK(bc_move_to_raw(b, up, 0.0f) != BC_MV_ARRIVED);    /* (and not a floor over it) */
+	bs_free(s);
+}
+
 static void test_edits(void)
 {
 	bs_sim *s = game();
@@ -804,6 +830,7 @@ int main(void)
 	test_orders();
 	test_follow_and_retreat();
 	test_grenade();
+	test_there_crouched();
 	test_edits();
 	test_bridge_shot_out();
 	test_ping_once();

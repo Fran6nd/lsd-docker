@@ -292,11 +292,15 @@ static int move_to(bc_bot *b, bl_vec3 pos, float radius, int raw)
 		 * shut in, nothing farther is asked for */
 		const bl_player *me = bc_me(b);
 		float dx = pos.x - me->pos.x, dy = pos.y - me->pos.y;
+		bc_body body;
 
+		bc_body_of(me, &body);
 		/* an exact goal (raw) is that floor, not one a voxel off it: a
-		 * pillar's next block is one up from where the body stands */
+		 * pillar's next block is one up from where the body stands. (The
+		 * floor under its FEET: a crouched body's eye is 0.9 lower, and one
+		 * crouched at its goal was told it was a floor off it, for ever) */
 		if (dx * dx + dy * dy <= (radius + 0.75f) * (radius + 0.75f) &&
-		    (raw ? (int)floorf(pos.z + 2.25f + 0.5f) == (int)floorf(me->pos.z + 2.25f + 0.5f)
+		    (raw ? (int)floorf(pos.z + 2.25f + 0.5f) == (int)floorf(bc_body_feet(&body) + 0.5f)
 		         : fabsf(pos.z - me->pos.z) < 1.5f) &&
 		    !(mv->goal_set && mv->state == BC_MV_FOLLOWING))
 			return BC_MV_ARRIVED;
