@@ -64,6 +64,11 @@
  *                             the game (alive or not), their mean, the
  *                             lowest second, the tenth percentile, and the
  *                             longest wait between two (seconds)
+ *   HEARD secs=S tools=N triggers=N blocks=N   at the end: what of the
+ *                             others a client makes a sound of, since the
+ *                             join: the tools they were said to draw (one
+ *                             already in hand sounds too), their triggers
+ *                             pulled and let go, the blocks put and broken
  *   CHAT  type=T from=N: text every chat line received
  *   PING  from=N at X,Y,Z: reason   a Teamplay ping relayed to it
  *   SAID  text                a --say line, as it goes out
@@ -87,8 +92,11 @@ enum {
 	PKT_POSITION = 0,
 	PKT_ORIENTATION = 1,
 	PKT_WORLD_UPDATE = 2,
+	PKT_WEAPON_INPUT = 4,
+	PKT_SET_TOOL = 7,
 	PKT_EXISTING_PLAYER = 9,
 	PKT_CREATE_PLAYER = 12,
+	PKT_BLOCK_ACTION = 13,
 	PKT_STATE_DATA = 15,
 	PKT_KILL = 16,
 	PKT_CHAT = 17,
@@ -234,6 +242,7 @@ static struct {
 
 	double last_pos_sent, last_state_print;
 	unsigned wu_second;          /* World Updates since the last STATE line */
+	unsigned tools, triggers, blocks;    /* HEARD, since the join */
 	unsigned wu_per[4096];       /* each whole second's count, for the UPS line */
 	int wu_n;
 	double wu_last, wu_gap;      /* the last World Update's time, the longest wait */
@@ -749,6 +758,18 @@ static void on_packet(const uint8_t *d, size_t len)
 		return;
 
 	switch (d[0]) {
+	case PKT_WEAPON_INPUT:
+		g.triggers += g.joined;
+		break;
+
+	case PKT_SET_TOOL:
+		g.tools += g.joined;
+		break;
+
+	case PKT_BLOCK_ACTION:
+		g.blocks += g.joined;
+		break;
+
 	case PKT_MAP_START:
 		/* Its size field is not to be trusted (LSd sends 1): the map
 		 * ends where the StateData begins. */
@@ -1106,6 +1127,7 @@ int main(int argc, char **argv)
 	}
 
 	print_ups();
+	printf("HEARD secs=%d tools=%u triggers=%u blocks=%u\n", g.wu_n, g.tools, g.triggers, g.blocks);
 	printf("INFO  leaving\n");
 	disconnect();
 	enet_host_destroy(g.host);
