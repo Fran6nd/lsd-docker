@@ -103,7 +103,9 @@ function server.on_switch(pid, team, gun)
 	core[#core + 1] = {"on_switch", pid, team, gun};
 	players[pid].team, players[pid].gun = team, gun;
 end
-function server.on_tool_change(pid, tool) tools[pid] = tool; end
+local drawn = 0;     -- how often every client was told a tool (each time, it plays the sound of it)
+function server.on_tool_change(pid, tool) tools[pid] = tool; drawn = drawn + 1; end
+function get_tool(pid) return tools[pid] or 2; end   -- the core's: the gun, on a spawn
 local grenades = {};
 function server.on_grenade(pid) grenades[#grenades + 1] = pid; end
 function server.get_spawn_position(pid) return {x = 1, y = 2, z = 3}; end
@@ -278,8 +280,14 @@ on_tool_change(zp, 1);
 check(tools[zp] == 0, "asked for the blocks, the spade");
 on_tool_change(zp, 3);
 check(tools[zp] == 0, "asked for the grenade, the spade");
+check(drawn == 1, "told once to the clients, however often the engine asks for another (" .. drawn .. ")");
+tools[zp] = nil;        -- it died: the core gives a new life the gun
+on_tool_change(zp, 2);
+check(tools[zp] == 0 and drawn == 2, "and once for a new life");
 on_tool_change(0, 2);
 check(tools[0] == 2, "a person's tool is his own");
+on_tool_change(0, 2);
+check(drawn == 4, "told as he changes it");
 on_grenade(zp, {x = 0, y = 0, z = 0}, {x = 0, y = 0, z = 0}, 3);
 check(#grenades == 0, "a zombie throws no grenade");
 on_grenade(0, {x = 0, y = 0, z = 0}, {x = 0, y = 0, z = 0}, 3);

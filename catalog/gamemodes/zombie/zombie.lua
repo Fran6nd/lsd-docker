@@ -216,9 +216,17 @@ function mod.get_spawn_position(pid)
 	return get_next_team(pid) == ZOMBIES and hidden_place() or mod.next.get_spawn_position(pid);
 end
 
--- the spade, whatever asks for another
+-- The spade, whatever asks for another -- and once: the engine wishes for
+-- the gun at every tick it does not dig, and each change that goes on is
+-- told to every client, which plays the sound of a tool drawn, the one
+-- already in hand too.
 function mod.late.on_tool_change(pid, tool)
-	return mod.late.next.on_tool_change(pid, is_zombie(pid) and SPADE or tool);
+	if (not is_zombie(pid)) then
+		return mod.late.next.on_tool_change(pid, tool);
+	end
+	if (get_tool(pid) ~= SPADE) then
+		return mod.late.next.on_tool_change(pid, SPADE);
+	end
 end
 
 -- not chaining is the veto: no grenade of a zombie's is thrown
