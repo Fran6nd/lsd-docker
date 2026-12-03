@@ -199,6 +199,45 @@ static void test_fov_first(void)
 	}
 }
 
+/* A GUARD STANDS ON THE FLOOR HE GUARDS. Babel's `guard @platform_watch`,
+ * the platform's edge over the other side: a spot of his own toward the
+ * enemy is past the edge, and the nearest floor there is the other team's
+ * stair, two voxels under the platform -- he stood guard on the stair his
+ * own raiders came to cut, and no cut that drops a team-mate is made
+ * (2026-12-03). Ten guards at such an edge: all on the platform, and not
+ * all in one place. */
+static void test_guard_on_its_floor(void)
+{
+	bs_sim *s = bs_new(G, 12);
+	int i, j, k, off = 0, apart = 0, far = 0, P = 8, N = 10;
+
+	printf("guards at a platform's edge, the other team's stair under it: on the platform\n");
+	s->have_tents = 1;
+	s->tent[0].x = 150.5f; s->tent[0].y = 256.5f; s->tent[0].z = (float)G - 2.25f;
+	s->tent[1].x = 361.5f; s->tent[1].y = 256.5f; s->tent[1].z = (float)G - 2.25f;
+	bs_box(s, 226, 240, P, 275, 271, P, 1);
+	for (k = 0; P + 1 + k < G; k++)             /* the stair from its edge down, three rows wide */
+		bs_box(s, 276 + k, 255, P + 1 + k, 276 + k, 257, P + 2 + k, 1);
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+	bs_set(s, BL_NO_PLAYER, "edit=none");
+	bs_set(s, BL_NO_PLAYER, "place.watch=274.50 256.50 5.75");
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo guard @watch 60\n\twait 1\n");
+	for (i = 0; i < N; i++)
+		bs_add(s, i, 1, 1, 6, BL_GUN_RIFLE, 8200u + (uint32_t)i * 13u, 250.5f, 244.5f + 2.5f * (float)i, 1, 0);
+	bs_run(s, 20.0);
+	for (i = 0; i < N; i++) {
+		off += !s->p[i].alive || bc_body_feet(&s->p[i].body) > (float)P + 0.5f;
+		far += fabsf(s->p[i].body.pos.x - 274.5f) > 12.0f || fabsf(s->p[i].body.pos.y - 256.5f) > 12.0f;
+		for (j = 0; j < i; j++) apart += bs_dist(s, i, j) > 4.0f;
+	}
+	printf("  of %d: %d off the platform, %d not near the place; %d of %d pairs over 4 apart\n", N, off, far, apart, N * (N - 1) / 2);
+	CHECK(off == 0);
+	CHECK(far == 0);
+	CHECK(apart * 3 >= N * (N - 1) / 2);
+	bs_free(s);
+}
+
 /* BABEL, A MAN JUST SPAWNED looks up at the platform's edge over his spawn
  * first (the owner: "on spawn every bot must look at the platform to see
  * if enemies are spawn-killing; if so, engage"): one of theirs stands on
@@ -759,6 +798,7 @@ int main(void)
 	test_mate_in_line();
 	test_crowds();
 	test_fov_first();
+	test_guard_on_its_floor();
 	test_babel_spawn_look();
 	test_investigate();
 	test_orders();

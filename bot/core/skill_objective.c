@@ -516,12 +516,27 @@ bt_status bc_do_guard(void *bot, const bt_args *a, float dt)
 		}
 		r = 4.0f + 4.0f * fabsf(cosf(b->station_bearing * 1.7f));
 		b->guard.spot = place;
-		if (e->have_map && bc_nav_snap_dry(e->map, (int)clampf(place.x + cosf(yaw) * r, 3.0f, 508.0f),
-		                                   (int)clampf(place.y + sinf(yaw) * r, 3.0f, 508.0f),
-		                                   (int)floorf(place.z + 2.75f), 4, &n)) {
-			b->guard.spot.x = (float)n.x + 0.5f;
-			b->guard.spot.y = (float)n.y + 0.5f;
-			b->guard.spot.z = (float)n.z - 2.25f;
+		if (e->have_map) {
+			/* on the floor it guards: level with the place, a step either
+			 * way, round to either side of the way they come (past a
+			 * platform's edge, the nearest floor that way is the other
+			 * team's stair, or the ground); none level, the first found */
+			int fz = (int)floorf(place.z + 2.75f), k, found = 0, level = 0;
+
+			for (k = 0; k < 5 && !level; k++) {
+				float w = yaw + (k & 1 ? 0.7853982f : -0.7853982f) * (float)((k + 1) / 2);      /* 45 degrees a try */
+
+				if (!bc_nav_snap_dry(e->map, (int)clampf(place.x + cosf(w) * r, 3.0f, 508.0f),
+				                     (int)clampf(place.y + sinf(w) * r, 3.0f, 508.0f), fz, 4, &n))
+					continue;
+				level = n.z - fz <= 1 && fz - n.z <= 1;
+				if (found && !level)
+					continue;
+				found = 1;
+				b->guard.spot.x = (float)n.x + 0.5f;
+				b->guard.spot.y = (float)n.y + 0.5f;
+				b->guard.spot.z = (float)n.z - 2.25f;
+			}
 		}
 		b->guard.place = place;
 		b->guard.started = 1;

@@ -235,7 +235,7 @@ For `do`. Each says what it answers: RUNNING while it goes on, SUCCESS or FAILUR
   - `voxels`: a number; left out: 14
 - **`escort`** -- stay by the team-mate who carries the intel: ahead of him toward the base and to a side, shooting what it sees. RUNNING; FAILURE nobody carries
 - **`intercept`** -- cut off the enemy who carries this team's intel: to the point of his way home it can reach before he does, and fight him on sight. RUNNING; FAILURE nobody has it
-- **`guard [place] [secs]`** -- hold near a place (default own_intel) at a spot of its own on the side the enemy comes from, crouched if careful, watching that way, shooting what appears. SUCCESS after secs (default 30); FAILURE no such place, no way
+- **`guard [place] [secs]`** -- hold near a place (default own_intel) at a spot of its own on the side the enemy comes from, level with the place where there is such a floor (not down the stair at a platform's edge), crouched if careful, watching that way, shooting what appears. SUCCESS after secs (default 30); FAILURE no such place, no way
   - `place`: a [place](#places); left out: `own_intel`
   - `secs`: a number; left out: 30
 - **`fight`** -- fight the enemy it has chosen (nearest in sight, kept until another is at half his distance): close to its own range, strafe, burst, reload, spade when it comes to that. RUNNING while he lives; SUCCESS on his death; FAILURE with nobody
