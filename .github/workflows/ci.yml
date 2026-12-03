@@ -34,7 +34,15 @@ jobs:
       # every scenario on the simulated server, and the performance gate
       # (perf_test: the planner's cost an expansion and the engine's round
       # time on a real babel map, against a calibration of the machine)
-      - run: make -C bot CFLAGS=-O2 all tools test
+      - name: Build and tests
+        shell: bash   # with pipefail: the status is make's
+        run: make -C bot CFLAGS=-O2 all tools test 2>&1 | tee engine.log
+      # which check it was, as annotations: a run's log is for who is logged
+      # in, these are on its page for everybody (and in the API)
+      - name: What failed
+        if: failure()
+        run: |
+          awk '/^== /{test=$2} /FAILED|error:|[Ss]egmentation|\*\*\*/{print "::error title=" test "::" last " | " $0; if (++n == 9) exit} {last=$0}' engine.log
 
   shell:
     name: Shell lint
