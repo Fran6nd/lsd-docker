@@ -55,7 +55,10 @@ static int zoned(const bc_bot *b, int x, int y, int z, int dig)
  * out between every two blocks. A skill that builds holds the block out
  * the whole time (hold_block), and only this says when the focus is
  * broken -- the one place:
- *   - an enemy in sight (sight is the field of view: senses.c);
+ *   - an enemy in sight that it would fire at (bc_would_fire: in its gun's
+ *     engaging range; sight is the field of view: senses.c). One farther
+ *     off is no reason to stand with the gun out: it does not shoot him,
+ *     and the tree that has it build with him there meant it to;
  *   - shot at: hurt by somebody, a round close by, a team-mate killed by
  *     it (senses' shot_at, `under_fire`'s), within FOCUS_SECS;
  *   - an enemy heard close, shooting or running (a shot, a step), within
@@ -72,7 +75,7 @@ static int focus_broken(bc_bot *b)
 	const bc_senses *s = &b->senses;
 	const bl_player *me = bc_me(b);
 
-	if (s->n_visible > 0 || e->now - s->shot_at < FOCUS_SECS || bc_grenade_threat(b, NULL) >= 25.0f)
+	if (bc_would_fire(b) || e->now - s->shot_at < FOCUS_SECS || bc_grenade_threat(b, NULL) >= 25.0f)
 		return 1;
 	if (s->noise.valid && e->now - s->noise.at < FOCUS_SECS &&
 	    (s->noise.kind == BL_S_SHOT || s->noise.kind == BL_S_STEP) &&

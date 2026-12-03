@@ -618,6 +618,9 @@ float bc_engage_range(const bc_bot *b);
  * whim of the man in hand (engage_range is this times that whim) */
 float bc_gun_reach(const bc_bot *b);
 float bc_hold_range(const bc_bot *b);
+/* the man it would fight is in sight, in its engaging range, and it has a
+ * round: it would fire at him now */
+int bc_would_fire(const bc_bot *b);
 /* opportunity fire for a skill that is doing something else */
 void bc_fire_at_will(bc_bot *b);
 

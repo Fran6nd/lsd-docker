@@ -536,6 +536,62 @@ static void test_focus(void)
 	CHECK(made1 == total && aways1 == 1);
 }
 
+/* A MAN IT WOULD NOT FIRE AT STOPS NO BUILDER. Parts put from a stand (a
+ * low wall under a beam: nothing to climb onto), an enemy standing in
+ * plain sight past what the builder engages at, the whole time: the wall
+ * goes up at once. Builders stood at their stand with the gun out for such
+ * a man, 60 to 140 off, without a round fired, till the part was given up
+ * after 15 s and kept from the whole team for 30 (babel, 2026-12-03: 93%
+ * of the time spent standing still at a part). One near enough to be shot
+ * at still takes the block away (focus_pass). */
+static void far_man_pass(int there, double *secs, int *made, int *seen, int *shots, float *off)
+{
+	enum { N = 10, X = 180, Y = 250 };
+	bs_sim *s = bs_new(G, 4);
+	char t[512];
+	int i, k, len = snprintf(t, sizeof t, "blueprint.wall@1=");
+
+	for (k = 0; k < N; k++)
+		len += snprintf(t + len, sizeof t - (size_t)len, "%s%d %d %d", k ? "; " : "", X + k, Y, G - 1);
+	bs_box(s, X, Y, G - 2, X + N - 1, Y, G - 2, 1);         /* the beam */
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "edit=dig");
+	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+	bs_set(s, BL_NO_PLAYER, t);
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo build_part wall\n\twait 1\n");
+	bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, 500u, (float)X + 4.5f, (float)Y + 4.5f, 0, -1);
+	if (there)
+		bs_add(s, 100, 0, 2, 5, BL_GUN_RIFLE, 1, (float)X + 4.5f, (float)Y - 106.5f, 0, 1);
+	*seen = *made = 0;
+	for (i = 0; i < 60 * 90 && *made < N; i++) {
+		s->p[0].blocks = 50;
+		if (there) s->p[100].hp = 100;
+		bs_step(s);
+		*seen += bc_engine_bot(s->e, 0)->senses.n_visible > 0;
+		for (*made = 0, k = 0; k < N; k++) *made += bc_map_solid(s->truth, X + k, Y, G - 1);
+	}
+	*secs = i / 60.0;
+	*shots = s->p[0].shots;
+	*off = there ? bs_dist(s, 0, 100) - bc_engage_range(bc_engine_bot(s->e, 0)) : 0.0f;
+	bs_free(s);
+}
+
+static void test_far_man(void)
+{
+	double alone, with;
+	int made0, made1, seen, shots;
+	float off;
+
+	printf("a man it would not fire at, in plain sight, stops no builder\n");
+	far_man_pass(0, &alone, &made0, &seen, &shots, &off);
+	far_man_pass(1, &with, &made1, &seen, &shots, &off);
+	printf("  10 parts put from a stand: alone %d in %.1f s; with an enemy %.0f voxels past its range, in sight for %.1f s: %d in %.1f s, %d rounds\n",
+	       made0, alone, (double)off, seen / 60.0, made1, with, shots);
+	CHECK(made0 == 10);
+	CHECK(off > 5.0f && shots == 0 && seen > with * 60.0 / 2);      /* it had him in sight, and would not fire */
+	CHECK(made1 == 10 && with < 2.0 * alone + 2.0);
+}
+
 /* LINKS (brace): a stair stands on its foot only; two builders brace it --
  * a line from the ground up beside the middle of what the worst cut would
  * drop, chosen by the server's collapse -- once, twice: the worst single
@@ -942,6 +998,7 @@ int main(void)
 	test_platform_men();
 	test_blueprint();
 	test_focus();
+	test_far_man();
 	test_brace();
 	test_brace_unfinished();
 	test_repair();
