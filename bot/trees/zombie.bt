@@ -33,12 +33,12 @@ pick every=0.5 sticky=0.3 noise=0
 		do roam
 	option none harmful_water x60             # wading in water that hurts: out, first
 		do leave_water
-	option none has_order x30                 # the server said so
-		do obey
 	option none enemy_visible x5              # a man in sight: at him, and hit him
 		tree zombie_man
 	option none enemy_known x4                # a man it knew of and lost: to where he is thought to be
 		tree zombie_man
+	option none has_order x3.5                # nobody seen or known: after the man the server sent it for
+		do obey
 	option none search x3                     # a noise, a hit's source, a told sighting: go and see
 		do investigate
 	option none always x0.1                   # nobody known: toward the people's base

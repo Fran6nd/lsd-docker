@@ -274,7 +274,8 @@ drops nothing -- so only a pillar, a stair or a bridge a block wide falls
 A zombie does not come from a tent: each time it appears somewhere else
 round a living survivor, 32 to 160 blocks from him, on land, where no
 survivor sees it whichever way he looks (blocks between them, or past the
-fog). Zombies come back by the core's timing. A survivor, a person or a bot,
+fog). The server sends it after the survivor nearest it, wherever he is.
+Zombies come back by the core's timing. A survivor, a person or a bot,
 is put back `zombie_respawn` seconds (10) after he died. A kill of a
 zombie is `zombie_zombie_points` (1) for the survivors' team, a kill of
 a survivor `zombie_survivor_points` (5) for the zombies'; a team kill

@@ -83,6 +83,10 @@ function botlink_remove(pid)
 	bots[pid], players[pid] = nil, nil;
 	removed[#removed + 1] = pid;
 end
+local orders = {};       -- pid -> the last order, and how many it got
+function botlink_order(pid, o) orders[pid] = {o.order, o.target, orders[pid] and orders[pid][3] + 1 or 1}; end
+local at_pid = {};
+function get_position(pid) return at_pid[pid] or {x = 200.5, y = 200.5, z = 40}; end
 function botlink_set(key, value, pid) settings[#settings + 1] = {key, value, pid}; end
 function team_balance_noop() end
 
@@ -419,8 +423,6 @@ print("\n9. where a zombie appears");
 -- flat land at z 50, the sea west of x 100, and a wall across the map at
 -- x 280 to 281, up to z 30; a survivor each side of it, or one
 local wall = true;
-local at_pid = {};
-function get_position(pid) return at_pid[pid]; end
 function is_solid(p)
 	if (p.z >= 63) then return true; end
 	if (wall and (p.x == 280 or p.x == 281) and p.z >= 30) then return true; end
@@ -480,7 +482,38 @@ check(get_spawn_position(zp).x >= 100, "nobody alive: anywhere on the land");
 is_solid = function(p) return p.z >= 63; end
 check(get_spawn_position(zp).x == 1, "no land at all: the tent");
 
-print("\n10. the tree");
+print("\n10. whom a zombie comes for");
+at_pid[0], at_pid[2], at_pid[zp] = {x = 100, y = 100, z = 40}, {x = 300, y = 300, z = 40}, {x = 290, y = 290, z = 40};
+players[0].alive, players[2].alive, players[zp].alive = true, true, true;
+finish_map_load();
+orders = {};
+step();
+check(orders[zp] ~= nil and orders[zp][1] == "hunt" and orders[zp][2] == 2, "the survivor nearest it, wherever he is");
+step(5);
+check(orders[zp][3] == 1, "told once");
+kill(2, 4, zp);
+step();
+check(orders[zp][2] == 0, "he is dead: the next one");
+players[2].alive = true;
+kill(zp, 0, 0);
+step();
+check(orders[zp][3] == 2, "a dead zombie is sent after nobody");
+players[zp].alive = true;
+step();
+check(orders[zp][2] == 2 and orders[zp][3] == 3, "and back, after the nearest again");
+players[2].team = SPECTATOR;
+step();
+check(orders[zp][2] == 0, "not after a spectator");
+players[2].team = 1;
+kill(0, 4, zp);
+players[0].alive = true;
+step();
+check(orders[zp][3] == 5, "a man killed and back within the second is hunted again");
+finish_map_load();
+step();
+check(orders[zp][3] == 6, "and on a new map");
+
+print("\n11. the tree");
 local f = io.open("bot/trees/zombie.bt");
 local text = f and f:read("*a") or "";
 if (f) then f:close(); end
@@ -494,7 +527,7 @@ check(string.find(text, "do fight", 1, true) ~= nil, "it fights (with no round i
 check(string.find(code, "dig_weakest enemy", 1, true) ~= nil and string.find(code, "setting zombie_dig on", 1, true) ~= nil,
 	"and cuts what a man out of its reach stands on, where the mode lets it dig");
 
-print("\n11. the catalog");
+print("\n12. the catalog");
 C = dofile("catalog/core/catalog.lua");
 local cat = C.open({"catalog"}, {
 	exists = function(p) local r = os.execute("test -e '" .. p .. "'"); return r == 0 or r == true; end,
