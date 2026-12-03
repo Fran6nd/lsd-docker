@@ -390,7 +390,9 @@ typedef struct bc_nav_policy {
 	 * platform in the sky): each voxel the goal lies above the node beyond
 	 * two (a jump) adds this: bc_nav_climb_secs(policy), the planner's own
 	 * price for a voxel climbed by a pillar. Without it, a pillar of ten to
-	 * a step of a stair took 73 000 expansions on Babelpocalypse; 0: off. */
+	 * a step of a stair took 73 000 expansions on Babelpocalypse; 0: off.
+	 * For one that may only dig, a stair cut into the land:
+	 * bc_nav_dig_up_secs(policy). */
 	float ascent_secs;
 	/* A LOCAL SEARCH: nodes farther than this many columns from the start
 	 * (either way) are not entered, so the search is bounded by what is
@@ -404,6 +406,7 @@ typedef struct bc_nav_policy {
 /* The planner's own price of a voxel of height by edits (see above). */
 float bc_nav_climb_secs(const bc_nav_policy *p);
 float bc_nav_dig_down_secs(const bc_nav_policy *p);
+float bc_nav_dig_up_secs(const bc_nav_policy *p);
 
 /* What a hit point is worth, in seconds of route. */
 #define BC_NAV_HP_SECS 1.0f

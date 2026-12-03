@@ -480,6 +480,11 @@ static int fill_policy(bc_bot *b, bc_nav_policy *p, bc_nav_danger *danger)
 	/* and up: a stair or a pillar to a floor far above (build_at) */
 	if (build && (int)floorf(me->pos.z + 2.75f) - b->mv.goal.z > 2)
 		p->ascent_secs = bc_nav_climb_secs(p);
+	/* or, with no block to lay, a stair dug into the land: without its
+	 * price the search tunnels level under the goal, all the land at that
+	 * height before one step up (a plateau six high: past the cap) */
+	else if (dig && (int)floorf(me->pos.z + 2.75f) - b->mv.goal.z > 2)
+		p->ascent_secs = bc_nav_dig_up_secs(p);
 	/* A WAY THROUGH WATER. Wading costs seven times what the heuristic
 	 * takes a column for (the sprint), so a search for a way across water
 	 * first looks at all the land it could have walked in that time: the

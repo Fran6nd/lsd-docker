@@ -1252,6 +1252,21 @@ static void test_off_the_roof(void)
 		pol.may_dig = pol.may_build = 1;
 		pol.blocks = 50;
 	}
+	if (begin("stair_into_the_land")) {
+		/* a plateau twelve high with sheer sides, dug and nothing built:
+		 * a stair cut into it, every step but the first inside the land
+		 * (the voxel over the head goes before the next column's top one,
+		 * which it hides) */
+		bc_nav_policy_default(&pol);
+		pol.may_dig = 1;
+		pol.ascent_secs = bc_nav_dig_up_secs(&pol);
+		fresh(G);
+		box(W.m, 90, 80, G - 12, 140, 130, G - 1, 1);
+		r = sim_run(&W, pol, node(80, 100, G), node(100, 100, G - 12), 0, 60 * 60);
+		report("stair_into_the_land (dig: twelve up)", &r);
+		CHECK(r.arrived && r.damage == 0);
+		CHECK((r.kinds & K(BC_NAV_DIG)) && !(r.kinds & (K(BC_NAV_BUILD) | K(BC_NAV_PILLAR))));
+	}
 	if (begin("roof_no_edits")) {
 		/* the same tower, nothing allowed: it stays up, and the search
 		 * that proves there is no way is small (the roof) */

@@ -36,6 +36,7 @@
  * down's fall of one voxel */
 #define PILLAR_SECS 0.75f
 #define DIG_FALL_SECS 0.4f
+#define DIG_STRIDE_SECS 0.6f    /* a stride up, and stopping to work */
 
 void bc_nav_policy_default(bc_nav_policy *p)
 {
@@ -427,7 +428,10 @@ static int edits_raw(const bc_nav_moves *t, const bc_map *m, const bc_nav_policy
 	 * measured stride's volume, not a guess at it: three voxels in the
 	 * column entered, a fourth above them when the body arrives a voxel
 	 * higher than it will stand (stepping down), a fourth over the
-	 * column left when stepping up. Top down, column by column. */
+	 * column left when stepping up. Top down, column by column from the
+	 * one left: inside the land the voxel over the body's head is what
+	 * hides the top one of the next column (the other way round no second
+	 * step of a stair into a hill could be planned, only a tunnel). */
 	{
 		int mvi = t->walk[BC_NAV_CLS_AXIS][tz - from.z + 1];
 		int turns = to.x > from.x ? 0 : to.y > from.y ? 1 : to.x < from.x ? 2 : 3;
@@ -440,7 +444,7 @@ static int edits_raw(const bc_nav_moves *t, const bc_map *m, const bc_nav_policy
 			mvi = tz == BC_MAP_WATER_Z - 1 ? t->water_out[BC_NAV_CLS_AXIS][1] : -1;
 		if (mvi < 0)
 			return -1;
-		for (c = t->mv[mvi].mask_n - 1; c >= 0; c--) {
+		for (c = 0; c < t->mv[mvi].mask_n; c++) {
 			const bc_nav_mcol *mc = &t->cols[t->mv[mvi].mask_off + c];
 			int cx = mc->dx, cy = mc->dy;
 
@@ -608,6 +612,13 @@ float bc_nav_climb_secs(const bc_nav_policy *p)
 float bc_nav_dig_down_secs(const bc_nav_policy *p)
 {
 	return p->dig_secs + DIG_FALL_SECS;
+}
+
+/* ... and what one costs going up INTO the land: a stride up into a column
+ * that is solid there, the three voxels the body needs dug out of it */
+float bc_nav_dig_up_secs(const bc_nav_policy *p)
+{
+	return 3.0f * p->dig_secs + DIG_STRIDE_SECS;
 }
 
 int nav_edits(const bc_nav_moves *t, const bc_map *m, const bc_nav_policy *pol,
