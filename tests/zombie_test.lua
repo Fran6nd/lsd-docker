@@ -90,6 +90,16 @@ function get_position(pid) return at_pid[pid] or {x = 200.5, y = 200.5, z = 40};
 function botlink_set(key, value, pid) settings[#settings + 1] = {key, value, pid}; end
 function team_balance_noop() end
 
+-- lib_night's
+local sky, skies = false, 0;
+function daytime_is_night() return sky; end
+function daytime_set_night(on) sky = on; skies = skies + 1; end
+-- lib_player_effect's: night vision
+local vision = {everyone = true, held = {}};
+function vision:has(pid) return self.everyone or self.held[pid] == true; end
+function vision:give(pid) self.held[pid] = true; end
+PlayerEffect = {get = function(name) return name == "nightvision" and vision or nil; end};
+
 -- the C core's, at the bottom of each chain
 server = {};
 function server.on_join(pid, team, gun, name)
@@ -158,7 +168,6 @@ local function on_team(team)
 	return n;
 end
 
-mod.on_load();
 check(team_balance_max_diff == math.huge, "team_balance is told a horde is not an imbalance");
 check(gamemode_bots == false, "engine_bots is told the horde is the mode's own");
 person(0); person(1); person(2);
@@ -513,7 +522,26 @@ finish_map_load();
 step();
 check(orders[zp][3] == 6, "and on a new map");
 
-print("\n11. the tree");
+print("\n11. day or night");
+check(sky == false and skies == 0, "day by default, and nothing sent");
+zombie_night = true;
+step();
+check(sky == true, "zombie_night: night, applied live");
+step(5);
+check(skies == 1, "said once");
+check(vision:has(zp) and not vision:has(0), "the zombies hold night vision, and the people do not");
+zombie_night = false;
+step();
+check(sky == false, "and day again");
+mod.on_unload();
+sky = true;                       -- a server whose own night is on
+mod.on_load();
+check(sky == false, "the mode's day, on a server set to night");
+mod.on_unload();
+check(sky == true and vision.everyone == true, "its own sky back when the mode goes, and whose night vision is");
+mod.on_load();
+
+print("\n12. the tree");
 local f = io.open("bot/trees/zombie.bt");
 local text = f and f:read("*a") or "";
 if (f) then f:close(); end
@@ -527,7 +555,7 @@ check(string.find(text, "do fight", 1, true) ~= nil, "it fights (with no round i
 check(string.find(code, "dig_weakest enemy", 1, true) ~= nil and string.find(code, "setting zombie_dig on", 1, true) ~= nil,
 	"and cuts what a man out of its reach stands on, where the mode lets it dig");
 
-print("\n12. the catalog");
+print("\n13. the catalog");
 C = dofile("catalog/core/catalog.lua");
 local cat = C.open({"catalog"}, {
 	exists = function(p) local r = os.execute("test -e '" .. p .. "'"); return r == 0 or r == true; end,
@@ -549,7 +577,9 @@ check(zombie_zombies ~= nil and zombie_minutes ~= nil and zombie_respawn ~= nil 
 	and zombie_survivor_points ~= nil, "and the mode reads them");
 local needs = {};
 for _, r in ipairs(g and g.requires or {}) do needs[r] = true; end
-check(needs.botlink and needs.team_lock, "it needs the engine link and the team lock");
+check(needs.botlink and needs.team_lock and needs.night and needs.nightvision,
+	"it needs the engine link, the team lock, the night and its night vision");
+check(defaults.zombie_night == false, "its setup asks whether it is night");
 
 L.clean(check);
 print(string.format("\n%d passed, %d failed", passed, failed));

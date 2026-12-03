@@ -1357,7 +1357,8 @@ end
 -- bots too (the range's targets are its own, not the engine's).
 -- `horde`: the bots are the game's own, how many is this setting of its
 -- (default, and what they are called, beside it), and the engine's bots
--- are left as they are: they do not play it (gamemode_bots).
+-- are left as they are: they do not play it (gamemode_bots). `night`:
+-- the game's own setting for night instead of day, asked too.
 local GAMES = {
 	{value = "tdm", label = "tdm", hint = "team deathmatch: every kill scores", maps = "ctf", bots = true},
 	{value = "parkour", label = "parkour", hint = "one team, no enemies: run a generated course against the clock",
@@ -1369,7 +1370,7 @@ local GAMES = {
 	{value = "bots_rewards", label = "bots_rewards", hint = "bots, with every reward free and unlimited", maps = "ctf"},
 	{value = "babel", label = "babel", hint = "build a tower to the enemy's flag", maps = "babel", bots = true},
 	{value = "zombie", label = "zombie", hint = "you against a horde of bots with spades", maps = "ctf",
-		horde = "zombie_zombies", horde_default = 20, horde_ask = "Zombies"},
+		horde = "zombie_zombies", horde_default = 20, horde_ask = "Zombies", night = "zombie_night"},
 };
 
 function game(mode)
@@ -1437,6 +1438,26 @@ local function ask_bots(ui, mode, given)
 			g.horde_default or 0);
 	end
 	return math.max(0, math.min(100, math.floor(tonumber(n) or 0)));
+end
+
+-- Day or night, for a game that is played at either: asked, or given as
+-- a word (`play zombie random 30 night`). nil for a game without.
+local SKIES = {
+	{value = "day", label = "day", hint = "ordinary daylight"},
+	{value = "night", label = "night", hint = "full darkness: flashlights are the only light"},
+};
+
+local function ask_sky(ui, mode, given, default)
+	if (game(mode) == nil or game(mode).night == nil) then
+		return nil;
+	end
+	return given or ui:choose("Day or night", SKIES, default or "day");
+end
+
+local function set_sky(doc, sky, mode)
+	if (sky ~= nil) then
+		doc:set(game(mode).night, sky == "night");
+	end
 end
 
 -- Rewards (catalog/tools/rewards): earned, off, or every one free and
@@ -1607,7 +1628,7 @@ local function set_game_and_map(doc, mode, want, opts)
 	end
 end
 
-command("play", "play [tdm|parkour|range|ctf|bots|bots_rewards|babel|zombie] [random|<page|url|source:id>] [bots per team] [on|off|infinite]",
+command("play", "play [tdm|parkour|range|ctf|bots|bots_rewards|babel|zombie] [random|<page|url|source:id>] [bots per team] [day|night] [on|off|infinite]",
 	"set up a casual game on a fresh container (the entrypoint's play runs it)",
 	function(args)
 		local words = parse_args(args, {});
@@ -1615,12 +1636,15 @@ command("play", "play [tdm|parkour|range|ctf|bots|bots_rewards|babel|zombie] [ra
 		local ui = make_ui(false);
 		local mode, want = ask_game_and_map(ui, words[1], words[2]);
 		-- after the game and the map, in any order: a number is the
-		-- bots, a word of REWARDS the rewards
-		local nbots, how;
+		-- bots, day or night the sky, a word of REWARDS the rewards
+		local nbots, sky, how;
 		for i = 3, #words do
-			if (tonumber(words[i]) ~= nil) then nbots = words[i]; else how = words[i]; end
+			if (tonumber(words[i]) ~= nil) then nbots = words[i];
+			elseif (words[i] == "day" or words[i] == "night") then sky = words[i];
+			else how = words[i]; end
 		end
 		local bots = ask_bots(ui, mode, nbots);
+		sky = ask_sky(ui, mode, sky);
 		local rewards = ask_rewards(ui, how);
 
 		-- a game among friends: never listed
@@ -1628,6 +1652,7 @@ command("play", "play [tdm|parkour|range|ctf|bots|bots_rewards|babel|zombie] [ra
 		doc:set("play_mode", true);
 		set_game_and_map(doc, mode, want, {});
 		set_bots(doc, bots, mode);
+		set_sky(doc, sky, mode);
 		set_rewards(doc, rewards);
 
 		doc:save();
@@ -2864,6 +2889,8 @@ local function quick_setup(doc, ui, existing, flags)
 	local mode, want = ask_game_and_map(ui, nil, nil,
 		game(now or "") and now or nil);
 	local bots = ask_bots(ui, mode, nil);
+	local night = game(mode).night;
+	local sky = ask_sky(ui, mode, nil, night ~= nil and doc:get(night) == true and "night" or nil);
 	local rewards = ask_rewards(ui, nil,
 		doc:get("rewards_enabled") == false and "off"
 		or doc:get("rewards_free") == true and "infinite" or "on");
@@ -2872,6 +2899,7 @@ local function quick_setup(doc, ui, existing, flags)
 	end
 	set_game_and_map(doc, mode, want, {rotation = true});
 	set_bots(doc, bots, mode);
+	set_sky(doc, sky, mode);
 	set_rewards(doc, rewards);
 
 	ensure_maps();

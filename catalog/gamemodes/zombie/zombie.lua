@@ -35,6 +35,12 @@
 -- given to know): from where it appears it would see nobody, and the
 -- tree's last resort is the people's base, where they need not be.
 --
+-- NIGHT. Day or night is the mode's while it runs (zombie_night, live):
+-- the night extension's sky, and its flashlights for the people. The
+-- zombies are given night vision, the player effect: lib_botlink tells
+-- the engine which bots hold it, and those see in the dark as by day.
+-- They alone hold it, so it is not everybody's while the mode runs.
+--
 -- RESPAWNS. A zombie comes back as any dead bot does, by the core's
 -- timing. A survivor, a person or a bot, after zombie_respawn seconds:
 -- the core's respawn is switched off for him (get_spawn_time 0, the one
@@ -51,6 +57,7 @@
 local mod = init_mod();
 
 getcfg("zombie_zombies", 20, "Zombies (bots, spade only) kept alive.");
+getcfg("zombie_night", false, "Night instead of day: the people have their flashlights, the zombies see in the dark.");
 getcfg("zombie_survivor_bots", 0, "Bots on the survivors' side, beside the people.");
 getcfg("zombie_minutes", 10, "Minutes a round lasts.");
 getcfg("zombie_respawn", 10, "Seconds before a dead survivor respawns.");
@@ -240,6 +247,7 @@ end
 
 --============================== THE BOTS ==============================--
 
+local night_vision;     -- the player effect (on_load)
 -- the pids this mode made, by kind: pid -> true
 local zombies, allies = {}, {};
 local edit_told = {};   -- zombie pid -> the `edit` its routes were last told
@@ -310,6 +318,9 @@ local function keep_bots()
 			edit_told[pid] = rule;
 			botlink_set("edit", rule, pid);
 		end
+		if (not night_vision:has(pid)) then
+			night_vision:give(pid);            -- until it leaves
+		end
 	end
 end
 
@@ -339,6 +350,15 @@ local function send_horde()
 				botlink_order(pid, {order = "hunt", target = hunts[pid]});
 			end
 		end
+	end
+end
+
+--=============================== THE SKY ==============================--
+
+local function set_sky()
+	local night = zombie_night and true or false;
+	if (daytime_is_night() ~= night) then
+		daytime_set_night(night);
 	end
 end
 
@@ -445,6 +465,7 @@ function mod.after.tick()
 	if (now >= next_second) then
 		next_second = now + 1;
 		name_teams();
+		set_sky();
 		keep_bots();
 		send_horde();
 	end
@@ -476,6 +497,8 @@ function mod.after.finish_map_load()
 	park_intels();
 end
 
+-- the server's own sky, and is night vision everybody's: back when the mode goes
+local sky_before, vision_before;
 function mod.on_load()
 	masterlist_set_gamemode("zombie");
 	-- a horde against a few people is unbalanced by design: team_balance,
@@ -484,12 +507,20 @@ function mod.on_load()
 	-- and the horde is the mode's own: engine_bots, where it is installed,
 	-- would put armed bots on both teams
 	gamemode_bots = false;
+	night_vision = PlayerEffect.get("nightvision");
+	vision_before, night_vision.everyone = night_vision.everyone, false;
+	sky_before = daytime_is_night();
+	set_sky();
 	reset();
 	park_intels();
 end
 
 function mod.on_unload()
 	gamemode_bots = nil;
+	night_vision.everyone = vision_before;
+	if (daytime_set_night ~= nil) then
+		daytime_set_night(sky_before);
+	end
 end
 
 return mod;

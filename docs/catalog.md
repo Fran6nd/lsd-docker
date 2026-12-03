@@ -235,7 +235,9 @@ before the holding cell (version 3) is refused, the log says so:
 ## Zombie
 
 People against a horde: `lsdctl gamemode zombie`, `zombie` in the quick
-setup, or `lsdctl play zombie random 30` for a casual game against 30.
+setup, or `lsdctl play zombie random 30 night` for a casual game against 30 in the
+dark. Each setup asks whether it is night (`zombie_night`, off): the
+people then have their flashlights, and the zombies see in the dark.
 Two teams on ctf's
 tents. The people's team (`zombie_survivors_name`, "Survivors") is
 people, and `zombie_survivor_bots` bots of tdm's tree beside them (0).

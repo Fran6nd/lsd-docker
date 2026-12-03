@@ -264,6 +264,12 @@ wait_up "after gamemode"
 docker logs "$NAME" 2>&1 | grep -q 'gamemode hostage' || fail "hostage not running"
 echo "ok: gamemode switch"
 
+docker exec "$NAME" lsdctl set masterlist_name "'smoke test'" || fail "set"
+docker exec "$NAME" lsdctl remove night --yes --now || fail "remove"
+sleep 3
+wait_up "after remove"
+echo "ok: set, remove"
+
 # the zombies: the mode makes its own bots, the first of the server
 docker exec "$NAME" lsdctl gamemode zombie --yes --now >/dev/null || fail "gamemode zombie"
 wait_up "after gamemode zombie"
@@ -274,12 +280,11 @@ until [ "$(docker exec "$NAME" lsdctl bots list 2>/dev/null | grep -c ' Zombie '
 	sleep 1
 done
 echo "ok: the zombie mode has its horde"
-
-docker exec "$NAME" lsdctl set masterlist_name "'smoke test'" || fail "set"
-docker exec "$NAME" lsdctl remove night --yes --now || fail "remove"
-sleep 3
-wait_up "after remove"
-echo "ok: set, remove"
+docker exec "$NAME" lsdctl set zombie_night true --now >/dev/null || fail "set zombie_night"
+wait_up "after zombie_night"
+docker exec "$NAME" lsdctl exec 'exec log("SKY|" .. tostring(daytime_is_night()) .. "|")' | grep -q "SKY|true|" ||
+	fail "zombie: no night with zombie_night"
+echo "ok: and its night, with the night extension it was without"
 
 # a script of the operator's own, on the data volume: installed like any
 # other, translated by its own locales/, and still there after the
