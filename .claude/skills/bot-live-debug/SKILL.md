@@ -202,9 +202,24 @@ rewrites in C what `babel_plus`, `lib_stairs` and upstream's `babel` and
 `babel_protect` tell the bots and refuse. Change any of those and
 `tests/babel_world_test.lua` (dev/test.sh) says which key or refusal
 differs; follow it in `babel_world.h`, then `make -C bot fixture` (without
-it `babel_parity_test` fails). What babel does is a measurement over many
-games, never one: `BG_SEEDS=16 bot/build/tests/babel_game_test`, from
-`bot/`.
+it `babel_parity_test` fails).
+
+WHAT BABEL'S BOTS DO IS SAID FROM MANY GAMES, NEVER ONE.
+`bot/tools/babelgames.c` (`make -C bot tools`; run it from `bot/`) plays
+them on the simulated server and prints a table: how many teams had a
+whole stair and when, captures, kills, falls, stairs cut, stale time,
+raiders' lives, and what the bots ran while their stair was not whole, by
+the tree it is written in.
+
+    build/bin/babelgames -n 32                        # from nothing, 300 s each, some 12 minutes
+    BC_TREES=/tmp/trees build/bin/babelgames -n 32    # the same games with other trees
+    build/bin/babelgames -n 16 -t 180 -u              # each first stair up at the start
+    build/bin/babelgames -n 8 -m some.vxl -v          # a real map, a line a game
+
+Compare over the SAME seeds, and give the difference with its standard
+error. Over 32 games that error is about half a capture a game, so a
+difference under one capture a game says nothing; nor do five whole
+stairs more or less of 64.
 
 Things that surprised us, so check them early:
 - LSd's `raycast(a, b, last)`: `last = true` is the AIR voxel before the

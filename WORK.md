@@ -1344,4 +1344,40 @@ DONE (commit), BLOCKED (on what).
   `enemy_within` is unknown with the man out of sight, hence `unless`.
   Tests: bot/tests/zombie_tower_test.c (ground kill < 4.5 s, a running man
   < 12 s, towers).
+- 2026-12-03 (engine agent): BABEL MEASURED ANEW, and what is VOID. The sim's
+  babel was wrong until 7241240 and fc8841e: no second stair, no second
+  row, "done" only with the first stair whole, nothing refused by the
+  server (grenades broke the platform, which then fell whole, in 4 games
+  of 16). It is now held to the real scripts (tests/babel_world_test.lua).
+  Void, all said before that: every stair number on live3/map2.vxl (the
+  share of bots guarding, 42-58%, and building, 1-7%; the team's no-way
+  memory, climb_failed and the shorter wait tried; the edge stand's table;
+  stairs 8000/2 and 11000/2 stuck), and the raiding tables (stairs cut
+  and falls before and after 0877ec9, and with the parked raider fix).
+  0877ec9 (no cut under a team-mate) was called a released regression by
+  this agent: not shown, withdrawn.
+  bae8b5b (a brace never stands on its own team's structure): right, and
+  its test holds (test_brace_unfinished), but its message overstates it
+  ("nobody reached its top"): over 4 games on live3 the two teams' steps
+  came to 262 before it and 265 after.
+- 2026-12-03 (engine agent): step 1, who builds while the stair is not whole.
+  bot/tools/babelgames.c, 32 games of 300 s from nothing, 20 a team, level
+  10, generated hills, the same seeds each time:
 
+      trees                                whole stairs  median  captures a game  guarding  building
+      master                               42 of 64      101 s   5.5              21%       23%
+      A: far enemy: its own job            42            101 s   4.6 (-0.9 +-0.5) 22%       20%
+      B: three guards at most, the rest    47            132 s   3.6 (-1.9 +-0.4) 8%        23%
+         build, else go out to fight
+      C: A and B                           42            116 s   3.8 (-1.7 +-0.45) 9%       20%
+
+  (the +- is the standard error of the difference to master; a few stairs
+  of 64 are noise). None is taken. Guards sent off do not become builders:
+  no more parts can be put at once, and they go out and fight instead.
+  In 22 games of 32 only one team has a whole stair. What decides it has
+  not been looked at.
+- 2026-12-03 (engine agent): raiders (a scratch harness, 16 games of 180 s with
+  each first stair up at the start, as babelgames -u plays them): 474
+  runs of dig_weakest on master, none within 7 voxels of its cut; 222 of
+  277 raiders' lives end shot, after some 33 s. Three variants of babel.bt's
+  "enemy far off" line change none of that. With the owner: raids in a group.
