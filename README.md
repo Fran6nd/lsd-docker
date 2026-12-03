@@ -15,7 +15,7 @@ on Linux. Then one line pulls the image, runs the setup wizard, starts
 the server and prints the `aos://` addresses players connect with. The
 wizard starts with a choice: **quick** asks four things -- the server's
 name, whether to list it publicly, the game (team deathmatch, parkour,
-shooting range, capture the flag or babel) and the map -- and sets up the rest as a new server has it,
+shooting range, capture the flag, babel or zombies) and the map -- and sets up the rest as a new server has it,
 with every protocol extension on and none required; **full** asks
 everything.
 

@@ -1353,6 +1353,9 @@ end
 -- the game the bot engine has a tree for (bot/trees), so the short
 -- questions offer to add some. `teams = 1`: everybody is on team 1, the
 -- bots too (the range's targets are its own, not the engine's).
+-- `horde`: the bots are the game's own, how many is this setting of its
+-- (default, and what they are called, beside it), and the engine's bots
+-- are left as they are: they do not play it (gamemode_bots).
 local GAMES = {
 	{value = "tdm", label = "tdm", hint = "team deathmatch: every kill scores", maps = "ctf", bots = true},
 	{value = "parkour", label = "parkour", hint = "one team, no enemies: run a generated course against the clock",
@@ -1363,6 +1366,8 @@ local GAMES = {
 	{value = "bots", label = "bots", hint = "team deathmatch with bots, day and night", maps = "ctf"},
 	{value = "bots_rewards", label = "bots_rewards", hint = "bots, with every reward free and unlimited", maps = "ctf"},
 	{value = "babel", label = "babel", hint = "build a tower to the enemy's flag", maps = "babel", bots = true},
+	{value = "zombie", label = "zombie", hint = "you against a horde of bots with spades", maps = "ctf",
+		horde = "zombie_zombies", horde_default = 20, horde_ask = "Zombies"},
 };
 
 function game(mode)
@@ -1420,13 +1425,14 @@ end
 -- none. nil for a game without.
 local function ask_bots(ui, mode, given)
 	local g = game(mode);
-	if (g == nil or not g.bots) then
+	if (g == nil or not (g.bots or g.horde)) then
 		return nil;
 	end
 	local n = tonumber(given);
 	if (n == nil) then
-		n = ui:ask({key = "bots", type = "number", min = 0, max = 100,
-			ask = g.teams == 1 and "Bots (0 for none)" or "Bots per team (0 for none)"}, 0);
+		n = ui:ask({key = "bots", type = "number", min = g.horde and 1 or 0, max = 100,
+			ask = g.horde_ask or (g.teams == 1 and "Bots (0 for none)" or "Bots per team (0 for none)")},
+			g.horde_default or 0);
 	end
 	return math.max(0, math.min(100, math.floor(tonumber(n) or 0)));
 end
@@ -1470,6 +1476,11 @@ local function set_bots(doc, n, mode)
 		return;
 	end
 	local g = game(mode);
+	if (g ~= nil and g.horde) then
+		doc:set(g.horde, n);
+		say("%s: %d", string.lower(g.horde_ask), n);
+		return;
+	end
 	local one = g ~= nil and g.teams == 1;
 	local have = false;
 	for _, id in ipairs(doc:installed()) do
@@ -1594,7 +1605,7 @@ local function set_game_and_map(doc, mode, want, opts)
 	end
 end
 
-command("play", "play [tdm|parkour|range|ctf|bots|bots_rewards|babel] [random|<page|url|source:id>] [bots per team] [on|off|infinite]",
+command("play", "play [tdm|parkour|range|ctf|bots|bots_rewards|babel|zombie] [random|<page|url|source:id>] [bots per team] [on|off|infinite]",
 	"set up a casual game on a fresh container (the entrypoint's play runs it)",
 	function(args)
 		local words = parse_args(args, {});

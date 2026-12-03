@@ -234,7 +234,9 @@ before the holding cell (version 3) is refused, the log says so:
 
 ## Zombie
 
-People against a horde: `lsdctl gamemode zombie`. Two teams on ctf's
+People against a horde: `lsdctl gamemode zombie`, `zombie` in the quick
+setup, or `lsdctl play zombie random 30` for a casual game against 30.
+Two teams on ctf's
 tents. The people's team (`zombie_survivors_name`, "Survivors") is
 people, and `zombie_survivor_bots` bots of tdm's tree beside them (0).
 The other team is named `zombie_team_name`, "Zoombie", and is **bots
