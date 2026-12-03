@@ -381,6 +381,52 @@ static void test_real_maps(void)
 		closedir(d);
 }
 
+/* What a cut would drop: what the cut made drops, and THE MAP LEFT AS IT
+ * WAS. (2026-12-03, babel: a block put under a stair's step, then a cut
+ * between two masses asked about: they shared a column, and the one counted
+ * first was not put back there. The engine's map had holes where the
+ * server's had blocks; a man standing on one was nowhere, and waited for a
+ * route for minutes.) */
+static void test_would_drop(void)
+{
+	bc_rng rng;
+	int t, x, y, z, masses = 0, bad_map = 0, bad_count = 0;
+
+	/* a post in the air cut in its middle: both halves float, in one column */
+	bc_map_fill_flat(m, 50);
+	box(100, 100, 40, 100, 100, 44);
+	memcpy(m2, m, sizeof *m);
+	CHECK(bc_cull_would_drop(m, cull, 100, 100, 42, -1, -1, -1) == 4);
+	CHECK(memcmp(m->col, m2->col, sizeof m->col) == 0);
+
+	/* and any heap of blocks, cut anywhere, one block or two */
+	bc_rng_seed(&rng, 7, 7);
+	for (t = 0; t < 400; t++) {
+		int cut[2][3], k, drop;
+
+		for (y = 96; y < 104; y++)
+			for (x = 96; x < 104; x++)
+				for (z = 42; z < 50; z++) bc_map_set(m, x, y, z, bc_rng_float(&rng) < 0.42f);
+		for (k = 0; k < 2; k++) {
+			cut[k][0] = 97 + (int)bc_rng_below(&rng, 6); cut[k][1] = 97 + (int)bc_rng_below(&rng, 6); cut[k][2] = 43 + (int)bc_rng_below(&rng, 6);
+		}
+		bc_map_set(m, cut[0][0], cut[0][1], cut[0][2], 1);
+		memcpy(m2, m, sizeof *m);
+		bc_cull_would_drop(m, cull, cut[0][0], cut[0][1], cut[0][2], cut[1][0], cut[1][1], cut[1][2]);
+		bad_map += memcmp(m->col, m2->col, sizeof m->col) != 0;
+		memcpy(m, m2, sizeof *m);
+		drop = bc_cull_would_drop(m, cull, cut[0][0], cut[0][1], cut[0][2], -1, -1, -1);
+		bad_map += memcmp(m->col, m2->col, sizeof m->col) != 0;
+		memcpy(m, m2, sizeof *m);
+		bad_count += bc_map_apply(m, cull, BC_BLOCK_DESTROY, cut[0][0], cut[0][1], cut[0][2], NULL) != drop + 1;
+		masses += drop > 0;
+	}
+	printf("would_drop: 400 heaps, %d cuts that drop something; the map left changed %d times, the count wrong %d times\n", masses, bad_map, bad_count);
+	CHECK(masses > 50);
+	CHECK(bad_map == 0);
+	CHECK(bad_count == 0);
+}
+
 int main(void)
 {
 	m = malloc(sizeof *m);
@@ -394,6 +440,7 @@ int main(void)
 	test_queries();
 	test_actions();
 	test_personality();
+	test_would_drop();
 	test_real_maps();
 
 	printf("%d checks, %d failed\n", checks, failed);

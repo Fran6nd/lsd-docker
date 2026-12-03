@@ -19,6 +19,9 @@
  *     platform;
  *   - the platform is there, every voxel, at the end (babel_world.h: what
  *     the server refuses);
+ *   - the engine's map is the server's, every voxel, looked at every second
+ *     (a man standing on a block his map lacks has no way to anywhere:
+ *     map_test, would_drop);
  *   - stale (engine.c, STALE): the living bots' time spent stale under
  *     STALE_PCT, no stretch over STALE_SECS_MAX;
  * and over three games or more (a fight of forty decides when the intel
@@ -73,6 +76,7 @@ typedef struct {
 	int broken[2];                  /* steps of each team's top three gone */
 	double stale_pct, stale_longest;
 	int platform;                   /* its voxels left at the end */
+	double map_off;                 /* when the engine's map was first not the server's (-1: never) */
 	char stale_why[160];
 } game;
 
@@ -86,7 +90,7 @@ static game play(uint32_t seed, int secs)
 	game g;
 
 	memset(&g, 0, sizeof g);
-	g.up[0] = g.up[1] = g.pick = g.cap = -1.0;
+	g.up[0] = g.up[1] = g.pick = g.cap = g.map_off = -1.0;
 	bw_hills(s);
 	bw_lay(s, 1, &st);
 	bs_start(s);
@@ -127,6 +131,7 @@ static game play(uint32_t seed, int secs)
 				g.up[t] = now;
 		}
 		if (k % 60 == 0) {
+			if (g.map_off < 0.0 && memcmp(s->e->map->col, s->truth->col, sizeof s->truth->col)) g.map_off = now;
 			for (i = 0; i < 2 * TEAM; i++)
 				if (s->p[i].alive) leaf_count(s, i);
 			/* a stair's top three steps broken, now (its builders mend it:
@@ -166,6 +171,8 @@ int main(void)
 		if (SEEDS >= SEEDS_TO_SCORE)
 			CHECK(g[k].pick >= 0.0);
 		CHECK(g[k].platform == BW_PLATFORM);      /* the world itself: there is something to get onto */
+		if (g[k].map_off >= 0.0) printf("  the engine's map is not the server's from %.0f s on\n", g[k].map_off);
+		CHECK(g[k].map_off < 0.0);
 		CHECK(g[k].stale_pct <= STALE_PCT);
 		CHECK(g[k].stale_longest <= STALE_SECS_MAX);
 		caps += g[k].cap >= 0.0;

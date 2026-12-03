@@ -225,8 +225,7 @@ int bc_cull_would_drop_on(bc_map *m, bc_cull *c, int x, int y, int z, int also_x
                           int (*on)[3], int n_on, int *on_dropped)
 {
 	static const int8_t d[6][3] = { {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1} };
-	int32_t trvr_ptr = 0, p;
-	int cut[2][3], n_cut = 0, k, i, q, dropped = 0;
+	int cut[2][3], at[12][3], n_cut = 0, n_at = 0, k, i, q, dropped = 0;
 
 	if (on_dropped)
 		*on_dropped = 0;
@@ -242,35 +241,38 @@ int bc_cull_would_drop_on(bc_map *m, bc_cull *c, int x, int y, int z, int also_x
 		m->col[cut[k][1] * BC_MAP_X + cut[k][0]] &= ~((uint64_t)1 << cut[k][2]);
 		n_cut++;
 	}
-	/* each neighbour's mass, as the server floods it; one that floats is
-	 * counted, and taken out too until the end, so that a mass touching
-	 * two neighbours is counted once and a later flood does not walk it */
+	/* what stands beside it */
 	for (k = 0; k < n_cut; k++)
 		for (i = 0; i < 6; i++) {
 			int nx = cut[k][0] + d[i][0], ny = cut[k][1] + d[i][1], nz = cut[k][2] + d[i][2];
-			int32_t from = trvr_ptr;
 
 			if (!bc_map_in(nx, ny, nz) || !(m->col[ny * BC_MAP_X + nx] & ((uint64_t)1 << nz)))
 				continue;
-			if (flood(m, c, nx, ny, nz, &trvr_ptr))
-				continue;
-			for (p = from; p < trvr_ptr; p++) {
-				int32_t xy = c->traversed_xy[p];
-
-				for (q = 0; q < n_on && on_dropped; q++)
-					if (bc_map_in(on[q][0], on[q][1], on[q][2]) && on[q][1] * BC_MAP_X + on[q][0] == xy &&
-					    (m->col[xy] & c->traversed[xy] & ((uint64_t)1 << on[q][2])))
-						*on_dropped = 1;
-				dropped += popcount64(m->col[xy] & c->traversed[xy]);
-				m->col[xy] &= ~c->traversed[xy];
-			}
+			at[n_at][0] = nx; at[n_at][1] = ny; at[n_at][2] = nz;
+			n_at++;
 		}
-	/* all back as it was: the masses, the cut, and nothing proven */
-	while (trvr_ptr-- > 0) {
-		int32_t xy = c->traversed_xy[trvr_ptr];
+	/* each neighbour's mass, as the server floods it, one at a time: what
+	 * floats is counted, the neighbours in the same mass are done with it,
+	 * and the scratch is clean for the next. Only the cut was ever out of
+	 * the map (masses taken out and put back by their columns lost a run
+	 * where two of them share one: the engine's map then had holes) */
+	for (k = 0; k < n_at; k++) {
+		int32_t trvr_ptr = 0;
 
-		m->col[xy] |= c->traversed[xy];
-		c->traversed[xy] = 0;
+		if (at[k][2] < 0 || flood(m, c, at[k][0], at[k][1], at[k][2], &trvr_ptr))
+			continue;
+		for (i = k + 1; i < n_at; i++)
+			if (at[i][2] >= 0 && (c->traversed[at[i][1] * BC_MAP_X + at[i][0]] >> at[i][2]) & 1)
+				at[i][2] = -1;
+		for (q = 0; q < n_on && on_dropped; q++)
+			if (bc_map_in(on[q][0], on[q][1], on[q][2]) && (c->traversed[on[q][1] * BC_MAP_X + on[q][0]] >> on[q][2]) & 1)
+				*on_dropped = 1;
+		while (trvr_ptr-- > 0) {
+			int32_t xy = c->traversed_xy[trvr_ptr];
+
+			dropped += popcount64(c->traversed[xy]);
+			c->traversed[xy] = 0;
+		}
 	}
 	for (k = 0; k < n_cut; k++)
 		m->col[cut[k][1] * BC_MAP_X + cut[k][0]] |= (uint64_t)1 << cut[k][2];
