@@ -156,6 +156,7 @@ end
 
 mod.on_load();
 check(team_balance_max_diff == math.huge, "team_balance is told a horde is not an imbalance");
+check(gamemode_bots == false, "engine_bots is told the horde is the mode's own");
 person(0); person(1); person(2);
 
 --============================= CHECKS ===============================--

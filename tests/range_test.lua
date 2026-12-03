@@ -200,6 +200,7 @@ check(listed == "range", "listed as range");
 check(team_balance_max_diff == math.huge and map_web_random == false, "team_balance and vote_map are told");
 check(commands.best ~= nil and commands.ipsc ~= nil, "/best and /ipsc are registered");
 check(gamemode_rewards == false, "it gives no rewards: says so to lib_rewards (gamemode_rewards)");
+check(gamemode_bots == false, "its targets are its only bots: says so to engine_bots (gamemode_bots)");
 check(range_noshoot_penalty == 10, "a no-shoot hit costs 10 s, a setting (range_noshoot_penalty)");
 
 mod.after.pyscrape_ext(scrape, "\n" .. R.meta(range, "range") .. "\n", meta);
@@ -790,6 +791,7 @@ tick(6000);
 check(true, "and the tick does nothing");
 mod.on_unload();
 check(gamemode_rewards == nil, "unloaded: rewards are the setting's again");
+check(gamemode_bots == nil, "and so are the engine's bots");
 
 L.clean(check);
 io.open = real_open;

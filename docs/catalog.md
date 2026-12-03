@@ -182,7 +182,8 @@ left as you set it.
 
 The targets are lib_bot bots (54 of them: 8 a lane, 10 on the course on
 the other team, 4 no-shoots on yours), not the bot engine's: no tree, no
-`lsdctl bots`, nothing asked of botd. They never move of themselves.
+`lsdctl bots`, nothing asked of botd -- and `engine_bots`, where it is
+installed, adds none (`gamemode_bots = false`, as for the rewards). They never move of themselves.
 **Nothing on the range is ever killed.** What a hit does is each target's
 kind, in the map's data, and it is a *flip*: the target is moved into the
 map's **holding cell** and a **stand-in**, a bot of the shooter's own team
@@ -278,7 +279,8 @@ through the core's winning capture, then the next map. Peace
 (`/votepeace`) stops it as everywhere; destruction goes through the
 block filter; `/pingmark` has a pie of its own (zombies, defend, go,
 high ground). team_balance is told (`team_balance_max_diff`) that a
-horde is not an imbalance.
+horde is not an imbalance, and `engine_bots` (`gamemode_bots = false`)
+that the horde is all the bots there are.
 
 ## Bots: day and night
 

@@ -1213,6 +1213,8 @@ function mod.on_load()
 	map_web_random = false;
 	-- nothing shot here is a kill or a capture: lib_rewards gives nothing
 	gamemode_rewards = false;
+	-- and the only bots are its targets: engine_bots adds none
+	gamemode_bots = false;
 	sweep();
 	place();
 	-- loaded onto a range whose wall an earlier life of this left down
@@ -1229,6 +1231,7 @@ function mod.on_unload()
 	end
 	drop_targets(1);
 	gamemode_rewards = nil;
+	gamemode_bots = nil;
 end
 
 return mod;

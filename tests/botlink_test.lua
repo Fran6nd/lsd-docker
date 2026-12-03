@@ -1275,6 +1275,13 @@ check(ours_on(1) - base1 == 0 and ours_on(2) - base2 == 1, "team 1 none, team 2 
 engine_bots_team1, engine_bots_team2 = -1, -1;
 step(130);
 check(ours_on(1) - base1 == 3 and ours_on(2) - base2 == 3, "-1: back to the count for both");
+-- a gamemode whose bots are its own (the zombies): none beside them
+gamemode_bots = false;
+step(130);
+check(ours_on(1) - base1 == 0 and ours_on(2) - base2 == 0, "gamemode_bots = false: none");
+gamemode_bots = nil;
+step(130);
+check(ours_on(1) - base1 == 3 and ours_on(2) - base2 == 3, "and the count again after that gamemode");
 for i = 0, 31 do if (P[i] and P[i].conn and bot_get(i) and bot_get(i).data.botlink) then P[i].bot = true; end end
 
 --=================== 11b. THE OPERATOR'S TREE AND WEIGHTS ===========--

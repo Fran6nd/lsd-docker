@@ -356,8 +356,15 @@ function mod.on_load()
 	-- a horde against a few people is unbalanced by design: team_balance,
 	-- where it is installed, would send each zombie to the people's side
 	team_balance_max_diff = math.huge;
+	-- and the horde is the mode's own: engine_bots, where it is installed,
+	-- would put armed bots on both teams
+	gamemode_bots = false;
 	reset();
 	park_intels();
+end
+
+function mod.on_unload()
+	gamemode_bots = nil;
 end
 
 return mod;

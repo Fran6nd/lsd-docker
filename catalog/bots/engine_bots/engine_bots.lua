@@ -23,6 +23,10 @@
 --                           bridge), "all", or nothing. What the gamemode
 --                           protects stays protected: the server refuses
 --                           the block and the bot goes another way.
+--
+-- A gamemode that makes its own bots (the zombies, the range's targets)
+-- says so, gamemode_bots = false, and none are added beside them; the
+-- count is the next gamemode's again.
 local mod = init_mod();
 
 getcfg("engine_bots_count", 6, "Engine bots kept alive per team.");
@@ -56,8 +60,11 @@ local function count(team)
 	return n;
 end
 
--- how many a team should have
+-- how many a team should have: none in a gamemode whose bots are its own
+-- affair (gamemode_bots = false, set by the mode while it is loaded, as
+-- gamemode_rewards is for lib_rewards)
 local function wanted(team)
+	if (gamemode_bots == false) then return 0; end
 	local own = tonumber(team == 1 and engine_bots_team1 or engine_bots_team2);
 	if (own ~= nil and own >= 0) then
 		return math.floor(own);
