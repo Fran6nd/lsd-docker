@@ -30,16 +30,13 @@
 --
 -- WHERE THEY COME FROM. Not their tent: anywhere round the living
 -- survivors that none of them sees, another place each time
--- (get_spawn_position, below). And each is told whom to come for, the
--- nearest survivor alive (the engine's order `hunt`: where he is, it is
--- given to know): from where it appears it would see nobody, and the
--- tree's last resort is the people's base, where they need not be.
+-- (get_spawn_position, below). They need not see anybody to come: a
+-- zombie KNOWS where every living survivor is, whatever it faces, through
+-- walls and in the dark (the engine's setting `knows`).
 --
 -- NIGHT. Day or night is the mode's while it runs (zombie_night, live):
 -- the night extension's sky, and its flashlights for the people. The
--- zombies are given night vision, the player effect: lib_botlink tells
--- the engine which bots hold it, and those see in the dark as by day.
--- They alone hold it, so it is not everybody's while the mode runs.
+-- zombies carry no light and need none.
 --
 -- RESPAWNS. A zombie comes back as any dead bot does, by the core's
 -- timing. A survivor, a person or a bot, after zombie_respawn seconds:
@@ -57,7 +54,7 @@
 local mod = init_mod();
 
 getcfg("zombie_zombies", 20, "Zombies (bots, spade only) kept alive.");
-getcfg("zombie_night", false, "Night instead of day: the people have their flashlights, the zombies see in the dark.");
+getcfg("zombie_night", false, "Night instead of day: the people have their flashlights, the zombies need no light.");
 getcfg("zombie_survivor_bots", 0, "Bots on the survivors' side, beside the people.");
 getcfg("zombie_minutes", 10, "Minutes a round lasts.");
 getcfg("zombie_respawn", 10, "Seconds before a dead survivor respawns.");
@@ -247,11 +244,9 @@ end
 
 --============================== THE BOTS ==============================--
 
-local night_vision;     -- the player effect (on_load)
 -- the pids this mode made, by kind: pid -> true
 local zombies, allies = {}, {};
 local edit_told = {};   -- zombie pid -> the `edit` its routes were last told
-local hunts = {};       -- zombie pid -> the survivor it was last sent after
 
 local function edit_rule()
 	return zombie_dig and "dig" or "none";
@@ -271,7 +266,7 @@ local function forget_gone(set)
 	for pid in pairs(set) do
 		if (bot_is_bot == nil or not bot_is_bot(pid)) then
 			set[pid] = nil;
-			edit_told[pid], hunts[pid] = nil, nil;
+			edit_told[pid] = nil;
 		end
 	end
 end
@@ -290,13 +285,16 @@ local function keep(set, want, team, name, tree)
 			level = zombie_level, seed = math.random(1, 2147483646)};
 		if (pid == nil) then return; end
 		set[pid] = true;
+		if (team == ZOMBIES) then
+			botlink_set("knows", "1", pid);
+		end
 		n = n + 1;
 	end
 	for pid in pairs(set) do
 		if (n <= want) then break; end
 		botlink_remove(pid);
 		set[pid] = nil;
-		edit_told[pid], hunts[pid] = nil, nil;
+		edit_told[pid] = nil;
 		n = n - 1;
 	end
 end
@@ -317,38 +315,6 @@ local function keep_bots()
 		if (edit_told[pid] ~= rule) then
 			edit_told[pid] = rule;
 			botlink_set("edit", rule, pid);
-		end
-		if (not night_vision:has(pid)) then
-			night_vision:give(pid);            -- until it leaves
-		end
-	end
-end
-
--- the hunt a death ends: the zombie's own, or every one after this man
-local function call_off(pid)
-	hunts[pid] = nil;
-	for z, who in pairs(hunts) do
-		if (who == pid) then hunts[z] = nil; end
-	end
-end
-
--- Each living zombie with nobody to hunt sent after the survivor nearest it.
-local function send_horde()
-	local people = living_survivors();
-	for pid in pairs(zombies) do
-		local who = hunts[pid];
-		if (who ~= nil and get_team(who) ~= SURVIVORS) then
-			hunts[pid] = nil;                  -- gone to the spectators
-		end
-		if (hunts[pid] == nil and is_alive(pid)) then
-			local from, near = get_position(pid), math.huge;
-			for _, who in ipairs(people) do
-				local d = ground_distance(from, get_position(who));
-				if (d < near) then hunts[pid], near = who, d; end
-			end
-			if (hunts[pid] ~= nil) then
-				botlink_order(pid, {order = "hunt", target = hunts[pid]});
-			end
 		end
 	end
 end
@@ -418,7 +384,6 @@ local function reset()
 	points[SURVIVORS], points[ZOMBIES] = 0, 0;
 	over = false;
 	for pid in pairs(waiting) do waiting[pid] = nil; end
-	for pid in pairs(hunts) do hunts[pid] = nil; end   -- a new map: everybody is somewhere else
 	local now = get_time();
 	ends_at = now + 60 * zombie_minutes;
 	next_tell = now + TELL_EVERY;
@@ -426,7 +391,6 @@ local function reset()
 end
 
 function mod.after.kill(pid, ktype, killer)
-	call_off(pid);
 	local team = get_team(pid);
 	if (team == SURVIVORS) then
 		waiting[pid] = get_time() + zombie_respawn;
@@ -455,7 +419,6 @@ end
 
 function mod.after.on_disconnect(pid)
 	waiting[pid] = nil;
-	call_off(pid);
 	zombies[pid], allies[pid], edit_told[pid] = nil, nil, nil;
 end
 
@@ -467,7 +430,6 @@ function mod.after.tick()
 		name_teams();
 		set_sky();
 		keep_bots();
-		send_horde();
 	end
 	for pid, at in pairs(waiting) do
 		if (not is_connected(pid) or is_alive(pid) or get_team(pid) ~= SURVIVORS) then
@@ -497,8 +459,7 @@ function mod.after.finish_map_load()
 	park_intels();
 end
 
--- the server's own sky, and is night vision everybody's: back when the mode goes
-local sky_before, vision_before;
+local sky_before;      -- the server's own, back when the mode goes
 function mod.on_load()
 	masterlist_set_gamemode("zombie");
 	-- a horde against a few people is unbalanced by design: team_balance,
@@ -507,8 +468,6 @@ function mod.on_load()
 	-- and the horde is the mode's own: engine_bots, where it is installed,
 	-- would put armed bots on both teams
 	gamemode_bots = false;
-	night_vision = PlayerEffect.get("nightvision");
-	vision_before, night_vision.everyone = night_vision.everyone, false;
 	sky_before = daytime_is_night();
 	set_sky();
 	reset();
@@ -517,7 +476,6 @@ end
 
 function mod.on_unload()
 	gamemode_bots = nil;
-	night_vision.everyone = vision_before;
 	if (daytime_set_night ~= nil) then
 		daytime_set_night(sky_before);
 	end

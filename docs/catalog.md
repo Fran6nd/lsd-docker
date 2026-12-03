@@ -237,7 +237,7 @@ before the holding cell (version 3) is refused, the log says so:
 People against a horde: `lsdctl gamemode zombie`, `zombie` in the quick
 setup, or `lsdctl play zombie random 30 night` for a casual game against 30 in the
 dark. Each setup asks whether it is night (`zombie_night`, off): the
-people then have their flashlights, and the zombies see in the dark.
+people then have their flashlights, and the zombies need no light.
 Two teams on ctf's
 tents. The people's team (`zombie_survivors_name`, "Survivors") is
 people, and `zombie_survivor_bots` bots of tdm's tree beside them (0).
@@ -252,7 +252,7 @@ why (`lib_team_lock`, the same one rule as the range's targets' team:
 A zombie holds the spade and nothing else: the server gives it no round
 at every spawn, forces the spade whatever tool is asked for, stops its
 grenades, and refuses every block it would put. Its tree runs at the
-nearest man it sees, chases one it lost or heard, and hits him: `fight`
+nearest man, seen or not, and hits him: `fight`
 with no round in the gun is a chase to arm's length and the spade, so
 the engine needs no word of its own for melee.
 
@@ -276,7 +276,9 @@ drops nothing -- so only a pillar, a stair or a bridge a block wide falls
 A zombie does not come from a tent: each time it appears somewhere else
 round a living survivor, 32 to 160 blocks from him, on land, where no
 survivor sees it whichever way he looks (blocks between them, or past the
-fog). The server sends it after the survivor nearest it, wherever he is.
+fog). A zombie knows where every living survivor is (the engine's setting
+`knows`): it needs no sight of him to come, walls and the dark do not hide
+him.
 Zombies come back by the core's timing. A survivor, a person or a bot,
 is put back `zombie_respawn` seconds (10) after he died. A kill of a
 zombie is `zombie_zombie_points` (1) for the survivors' team, a kill of

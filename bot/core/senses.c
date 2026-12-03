@@ -236,7 +236,7 @@ static void set_alert(bc_senses *s, const bc_sense_cfg *c, double now)
  * noticed and in range, close by, lit -- BC_SEE_* bits; 0: nobody it
  * could see. `seen_at`: when this bot last saw him. */
 static int candidate(const bc_sense_cfg *c, const bl_world *w, int self, int i, double seen_at,
-                     int night_vision, double now)
+                     int gifts, double now)
 {
 	const bl_player *me = &w->players[self], *p = &w->players[i];
 	float fl = sqrtf(me->ori.x * me->ori.x + me->ori.y * me->ori.y);
@@ -262,7 +262,9 @@ static int candidate(const bc_sense_cfg *c, const bl_world *w, int self, int i, 
 	 * whose head is on its heading is not walked up on at a run) */
 	notice = !loud ? c->notice * 0.5f : (p->flags & BL_F_SPRINT) ? c->notice * 1.5f : c->notice;
 
-	if (!night || night_vision) {
+	if (gifts & BC_GIFT_KNOWS)
+		return flat <= c->sight ? BC_SEE_VIEW : 0;
+	if (!night || (gifts & BC_GIFT_NIGHT)) {
 		if (d3 <= notice)
 			how |= BC_SEE_CLOSE;
 		if (flat <= c->sight && (in_view || noticed))
@@ -280,7 +282,7 @@ static int candidate(const bc_sense_cfg *c, const bl_world *w, int self, int i, 
 }
 
 void bc_senses_look(const bc_senses *s, const bc_sense_cfg *c, const bc_map *m,
-                    const bl_world *w, int self, int night_vision, double now, bc_look *out)
+                    const bl_world *w, int self, int gifts, double now, bc_look *out)
 {
 	const bl_player *me = &w->players[self];
 	int i;
@@ -292,9 +294,11 @@ void bc_senses_look(const bc_senses *s, const bc_sense_cfg *c, const bc_map *m,
 		out->how[i] = 0;
 		if (!is_enemy(w, self, i))
 			continue;
-		how = candidate(c, w, self, i, s ? s->k[i].seen_at : -1e9, night_vision, now);
+		how = candidate(c, w, self, i, s ? s->k[i].seen_at : -1e9, gifts, now);
 		if (how && bc_sight_body(m, me->pos, p->pos, (p->flags & BL_F_CROUCH) != 0))
 			out->how[i] = (uint8_t)how;
+		if (gifts & BC_GIFT_KNOWS)
+			out->how[i] |= BC_SEE_KNOWS;
 	}
 }
 
@@ -320,7 +324,7 @@ void bc_senses_take(bc_senses *s, const bc_sense_cfg *c, const bl_world *w, int 
 				k->seen_at = k->told_at = -1e9;
 			continue;
 		}
-		if (look->how[i]) {
+		if (look->how[i] & ~BC_SEE_KNOWS) {
 			float d3 = dist3(p->pos, me->pos);
 
 			k->visible = 1;
@@ -356,8 +360,11 @@ void bc_senses_take(bc_senses *s, const bc_sense_cfg *c, const bl_world *w, int 
 				s->lost.valid = 1;
 				s->lost.by = (uint8_t)i;
 			}
-			/* what the team says of him */
-			if (board && team >= 1 && team <= 2) {
+			if (look->how[i] & BC_SEE_KNOWS) {
+				k->told_at = now;
+				k->pos = p->pos;
+				k->vel = p->vel;
+			} else if (board && team >= 1 && team <= 2) {   /* what the team says of him */
 				const bc_spot *sp = &board->spot[team - 1][i];
 
 				if (sp->by != self && now - sp->since >= (double)c->relay &&
@@ -390,11 +397,11 @@ void bc_senses_take(bc_senses *s, const bc_sense_cfg *c, const bl_world *w, int 
 }
 
 void bc_senses_see(bc_senses *s, const bc_sense_cfg *c, const bc_map *m,
-                   const bl_world *w, int self, int night_vision, double now, bc_board *board)
+                   const bl_world *w, int self, int gifts, double now, bc_board *board)
 {
 	bc_look look;
 
-	bc_senses_look(s, c, m, w, self, night_vision, now, &look);
+	bc_senses_look(s, c, m, w, self, gifts, now, &look);
 	bc_senses_take(s, c, w, self, now, &look, board);
 }
 

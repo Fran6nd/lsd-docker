@@ -49,6 +49,12 @@
  *  who can see; out, it is blind -- and the choice is its character's
  *  (the tree).
  *
+ * A BOT THAT KNOWS (the setting knows=1, per bot; the zombies) does not
+ * go by its eyes to find anybody: it knows where every living enemy is, as
+ * he moves, whatever way it faces, at any distance, through walls, by day
+ * and by night, lamp or no lamp. A man within `sight` with a clear line to
+ * him is in sight (he can be fought); any other is KNOWN, where he is now.
+ *
  * MEMORY. For each enemy: where he was last seen, how he was moving and
  * when. It is kept `memory` seconds (12) and trusted less as it ages
  * (bc_senses_confidence): a place to go and look, never a target.
@@ -120,7 +126,12 @@ int bc_sense_cfg_set(bc_sense_cfg *c, const char *key, float value);
 enum bc_alert { BC_ALERT_CALM = 0, BC_ALERT_SUSPICIOUS = 1, BC_ALERT_ENGAGED = 2 };
 
 /* how a visible man is seen */
-enum { BC_SEE_VIEW = 1, BC_SEE_CLOSE = 2, BC_SEE_LIT = 4, BC_SEE_LAMP = 8 };
+enum { BC_SEE_VIEW = 1, BC_SEE_CLOSE = 2, BC_SEE_LIT = 4, BC_SEE_LAMP = 8,
+       BC_SEE_KNOWS = 16 };    /* not sight: this bot knows where he is (A BOT THAT KNOWS) */
+
+/* what a bot has beside its eyes */
+enum { BC_GIFT_NIGHT = 1,      /* night vision */
+       BC_GIFT_KNOWS = 2 };    /* it knows where everybody is */
 
 /* the kinds of ping a bot tells apart (see bc_ping_kind) */
 enum bc_ping_kind { BC_PING_NONE = 0, BC_PING_ENEMY, BC_PING_HELP, BC_PING_GO };
@@ -209,10 +220,10 @@ int bc_ping_kind(const char *reason);
 void bc_senses_reset(bc_senses *s);
 
 /* Look: fills in who is visible, the memory, the alertness. `board` may
- * be NULL (a bot alone). `self` must be alive in `w`. `night_vision`:
- * does this bot have it (it only matters by night). */
+ * be NULL (a bot alone). `self` must be alive in `w`. `gifts`:
+ * BC_GIFT_* (night vision only matters by night). */
 void bc_senses_see(bc_senses *s, const bc_sense_cfg *c, const bc_map *m,
-                   const bl_world *w, int self, int night_vision, double now, bc_board *board);
+                   const bl_world *w, int self, int gifts, double now, bc_board *board);
 
 /* SIGHT IN TWO HALVES. bc_senses_see is the two below, one after the
  * other. The rays are what sight costs (98% of a look on a flat field),
@@ -227,13 +238,13 @@ void bc_senses_see(bc_senses *s, const bc_sense_cfg *c, const bc_map *m,
  *
  * bc_senses_look: `s` is read only (NULL: a bot that remembers nobody, as
  * just born); `out` gets, for each man, how he is seen (BC_SEE_*), 0 for
- * not seen. bc_senses_take: the rest of bc_senses_see, from `look`. */
+ * not seen nor known. bc_senses_take: the rest of bc_senses_see, from `look`. */
 typedef struct bc_look {
 	uint8_t how[BL_MAX_PLAYERS];
 } bc_look;
 
 void bc_senses_look(const bc_senses *s, const bc_sense_cfg *c, const bc_map *m,
-                    const bl_world *w, int self, int night_vision, double now, bc_look *out);
+                    const bl_world *w, int self, int gifts, double now, bc_look *out);
 void bc_senses_take(bc_senses *s, const bc_sense_cfg *c, const bl_world *w, int self,
                     double now, const bc_look *look, bc_board *board);
 

@@ -269,6 +269,40 @@ static void test_night(void)
 	}
 }
 
+/* a bot that knows (the zombies): its eyes, the dark and the walls have no
+ * say in where it holds a man to be; a clear line has, in whether it sees him */
+static void test_knows(void)
+{
+	int night, x, z;
+
+	printf("a bot that knows where everybody is\n");
+	for (night = 0; night < 2; night++) {
+		fresh();
+		w.night = (uint8_t)night;
+		put(1, 2, 60.5f, 100.5f, 1.0f, 0.0f);       /* behind it, 40 away, no lamp */
+		put(2, 2, 400.5f, 400.5f, 1.0f, 0.0f);      /* the other end of the map */
+		put(3, 1, 102.5f, 100.5f, 1.0f, 0.0f);      /* a team-mate */
+		bc_senses_see(&s, &cfg, m, &w, 0, BC_GIFT_KNOWS, 0.0, NULL);
+		CHECK(s.k[1].visible && s.nearest == 1 && s.n_visible == 1);
+		CHECK(!s.k[2].visible && s.nearest_known == 2);
+		/* a wall between, and he walks behind it: not seen, known where he is now */
+		for (z = 0; z < GROUND; z++)
+			for (x = 0; x < 200; x++)
+				bc_map_set(m, 80, x, z, 1);
+		put(1, 2, 50.5f, 110.5f, 1.0f, 0.0f);
+		bc_senses_see(&s, &cfg, m, &w, 0, BC_GIFT_KNOWS, 60.0, NULL);
+		CHECK(!s.k[1].visible && s.n_visible == 0 && s.nearest_known == 1);
+		CHECK(s.k[1].pos.x == 50.5f && s.k[1].pos.y == 110.5f);
+		put(1, 2, 55.5f, 120.5f, 1.0f, 0.0f);
+		bc_senses_see(&s, &cfg, m, &w, 0, BC_GIFT_KNOWS, 60.1, NULL);
+		CHECK(s.k[1].pos.x == 55.5f && s.k[1].pos.y == 120.5f);
+		/* dead, he is nowhere */
+		w.players[1].state = BL_DEAD;
+		bc_senses_see(&s, &cfg, m, &w, 0, BC_GIFT_KNOWS, 60.2, NULL);
+		CHECK(s.nearest_known == 2);
+	}
+}
+
 static void test_hearing(void)
 {
 	bl_vec3 at;
@@ -421,6 +455,7 @@ int main(void)
 	test_day();
 	test_memory();
 	test_night();
+	test_knows();
 	test_hearing();
 	test_hurt();
 	test_board();

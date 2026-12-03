@@ -12,6 +12,11 @@
 # "melee" because there needs none. Nothing here fires, throws, takes
 # cover, flinches from a shot or builds: a zombie is hit and keeps coming.
 #
+# A zombie does not look for anybody: the server tells the engine that it
+# KNOWS (the setting `knows`, core/senses.h) where every living man is, as
+# he moves, whatever it faces, through walls and in the dark. So a man is in
+# sight or he is known, and there is no searching, no noise to go to.
+#
 # Digging is the mode's rule (zombie_dig): the server tells each zombie
 # whether its routes may cut through what is in the way (the setting
 # `edit`), and says `zombie_dig on` for the tree below. A man the horde has
@@ -33,15 +38,13 @@ pick every=0.5 sticky=0.3 noise=0
 		do roam
 	option none harmful_water x60             # wading in water that hurts: out, first
 		do leave_water
+	option none has_order x30                 # the server said so
+		do obey
 	option none enemy_visible x5              # a man in sight: at him, and hit him
 		tree zombie_man
-	option none enemy_known x4                # a man it knew of and lost: to where he is thought to be
+	option none enemy_known x4                # a man it does not see: where he is, it knows
 		tree zombie_man
-	option none has_order x3.5                # nobody seen or known: after the man the server sent it for
-		do obey
-	option none search x3                     # a noise, a hit's source, a told sighting: go and see
-		do investigate
-	option none always x0.1                   # nobody known: toward the people's base
+	option none always x0.1                   # nobody alive: toward the people's base
 		do seek
 
 # A man it knows of: at him, and hit him -- `fight` is a chase to arm's

@@ -83,8 +83,6 @@ function botlink_remove(pid)
 	bots[pid], players[pid] = nil, nil;
 	removed[#removed + 1] = pid;
 end
-local orders = {};       -- pid -> the last order, and how many it got
-function botlink_order(pid, o) orders[pid] = {o.order, o.target, orders[pid] and orders[pid][3] + 1 or 1}; end
 local at_pid = {};
 function get_position(pid) return at_pid[pid] or {x = 200.5, y = 200.5, z = 40}; end
 function botlink_set(key, value, pid) settings[#settings + 1] = {key, value, pid}; end
@@ -94,11 +92,6 @@ function team_balance_noop() end
 local sky, skies = false, 0;
 function daytime_is_night() return sky; end
 function daytime_set_night(on) sky = on; skies = skies + 1; end
--- lib_player_effect's: night vision
-local vision = {everyone = true, held = {}};
-function vision:has(pid) return self.everyone or self.held[pid] == true; end
-function vision:give(pid) self.held[pid] = true; end
-PlayerEffect = {get = function(name) return name == "nightvision" and vision or nil; end};
 
 -- the C core's, at the bottom of each chain
 server = {};
@@ -491,36 +484,14 @@ check(get_spawn_position(zp).x >= 100, "nobody alive: anywhere on the land");
 is_solid = function(p) return p.z >= 63; end
 check(get_spawn_position(zp).x == 1, "no land at all: the tent");
 
-print("\n10. whom a zombie comes for");
-at_pid[0], at_pid[2], at_pid[zp] = {x = 100, y = 100, z = 40}, {x = 300, y = 300, z = 40}, {x = 290, y = 290, z = 40};
-players[0].alive, players[2].alive, players[zp].alive = true, true, true;
-finish_map_load();
-orders = {};
+print("\n10. a zombie knows where the people are");
+check(told_of("knows", zp) == "1", "the engine is told so of a zombie");
+for k in pairs(settings) do settings[k] = nil; end
+zombie_survivor_bots = 1;
 step();
-check(orders[zp] ~= nil and orders[zp][1] == "hunt" and orders[zp][2] == 2, "the survivor nearest it, wherever he is");
-step(5);
-check(orders[zp][3] == 1, "told once");
-kill(2, 4, zp);
+check(made[#made].team == 1 and told_of("knows", made[#made].pid) == nil, "and not of a survivors' bot");
+zombie_survivor_bots = 0;
 step();
-check(orders[zp][2] == 0, "he is dead: the next one");
-players[2].alive = true;
-kill(zp, 0, 0);
-step();
-check(orders[zp][3] == 2, "a dead zombie is sent after nobody");
-players[zp].alive = true;
-step();
-check(orders[zp][2] == 2 and orders[zp][3] == 3, "and back, after the nearest again");
-players[2].team = SPECTATOR;
-step();
-check(orders[zp][2] == 0, "not after a spectator");
-players[2].team = 1;
-kill(0, 4, zp);
-players[0].alive = true;
-step();
-check(orders[zp][3] == 5, "a man killed and back within the second is hunted again");
-finish_map_load();
-step();
-check(orders[zp][3] == 6, "and on a new map");
 
 print("\n11. day or night");
 check(sky == false and skies == 0, "day by default, and nothing sent");
@@ -529,7 +500,6 @@ step();
 check(sky == true, "zombie_night: night, applied live");
 step(5);
 check(skies == 1, "said once");
-check(vision:has(zp) and not vision:has(0), "the zombies hold night vision, and the people do not");
 zombie_night = false;
 step();
 check(sky == false, "and day again");
@@ -538,7 +508,7 @@ sky = true;                       -- a server whose own night is on
 mod.on_load();
 check(sky == false, "the mode's day, on a server set to night");
 mod.on_unload();
-check(sky == true and vision.everyone == true, "its own sky back when the mode goes, and whose night vision is");
+check(sky == true, "its own sky back when the mode goes");
 mod.on_load();
 
 print("\n12. the tree");
@@ -577,8 +547,7 @@ check(zombie_zombies ~= nil and zombie_minutes ~= nil and zombie_respawn ~= nil 
 	and zombie_survivor_points ~= nil, "and the mode reads them");
 local needs = {};
 for _, r in ipairs(g and g.requires or {}) do needs[r] = true; end
-check(needs.botlink and needs.team_lock and needs.night and needs.nightvision,
-	"it needs the engine link, the team lock, the night and its night vision");
+check(needs.botlink and needs.team_lock and needs.night, "it needs the engine link, the team lock and the night");
 check(defaults.zombie_night == false, "its setup asks whether it is night");
 
 L.clean(check);

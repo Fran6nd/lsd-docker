@@ -1486,6 +1486,7 @@ comment, SETTINGS, has the detail):
 | `fire` | `hold`, or nothing | the server forbids all fire: no bot pulls a trigger or strikes a blow, whatever its tree does (a tree decides what a bot goes to do; this is the server's rule, as the water is). A server at peace sets it beside `fact.peace`, which the shipped trees read to stop fights and grenades |
 | `night.sight` | `0`, `1`; `night.cone`, `night.reach`, `night.far` | night sight and lamps (the night script sets them) |
 | `night_vision` * | `0`, `1` | the bot sees by night as by day |
+| `knows` * | `0`, `1` | the bot knows where every living enemy is, whatever it faces, walls and dark included |
 | `sight`, `fov`, `notice`, `memory`, `relay`, `board`, `noise_secs` | numbers | the senses |
 | `leaders.per` | a number | squads: one leader for every n of a team (0: no squads): every person on a team leads (the bots close to him), bots drawn make up the rest |
 | `plan.greed`, `plan.cap`, `plan.wait`, `plan.share` | | the route search (`plan.share=0`: no route board, every bot searches alone) |

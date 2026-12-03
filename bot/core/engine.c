@@ -38,6 +38,8 @@
  *   night.reach=<voxels>     and how far it lights (60)
  *   night.far=<voxels>       how far night vision sees a lit lamp (192)
  *   night_vision=0|1       * the bot sees by night as by day (senses.h)
+ *   knows=0|1              * the bot knows where every living enemy is, by
+ *                            no eyes of its own (senses.h)
  *   name=<text>            * what the server calls this bot: only for a
  *                            person reading a view of it (debug.c)
  *   edit=none|dig|build|all  * what a route may do to the map (none)
@@ -1548,6 +1550,12 @@ static void ev_set(bc_engine *e, int pid, const char *text)
 				e->bots[i].night_vision = atoi(val) != 0;
 		return;
 	}
+	if (!strcmp(key, "knows")) {
+		for (i = 0; i < e->max_bots; i++)
+			if (e->bots[i].used && (!b || b == &e->bots[i]))
+				e->bots[i].knows = atoi(val) != 0;
+		return;
+	}
 	if (b)
 		return;                 /* the rest are for everybody */
 	if (!strcmp(key, "cull")) {
@@ -1975,8 +1983,8 @@ static int living(const bc_engine *e, const bl_player *p)
  * A bot about to begin a new life looks as one that remembers nobody. */
 static void look(const bc_engine *e, bc_bot *b)
 {
-	bc_senses_look(b->born ? NULL : &b->senses, &e->sense, e->map, &e->w, b->pid, b->night_vision,
-	               e->now, &b->look);
+	bc_senses_look(b->born ? NULL : &b->senses, &e->sense, e->map, &e->w, b->pid,
+	               (b->night_vision ? BC_GIFT_NIGHT : 0) | (b->knows ? BC_GIFT_KNOWS : 0), e->now, &b->look);
 }
 
 static void look_job(void *arg, int i)

@@ -317,6 +317,7 @@ typedef struct bc_bot {
 	bc_order order;
 	uint8_t lamp;           /* BC_LAMP_* */
 	uint8_t night_vision;   /* the setting night_vision, this bot's */
+	uint8_t knows;          /* the setting knows, this bot's */
 	int8_t edit;            /* -1: the engine's; else bit 0 dig, bit 1 build */
 	bc_item items[BC_ITEMS_MAX];
 	double use_at;
