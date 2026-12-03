@@ -1358,7 +1358,9 @@ end
 -- `horde`: the bots are the game's own, how many is this setting of its
 -- (default, and what they are called, beside it), and the engine's bots
 -- are left as they are: they do not play it (gamemode_bots). `night`:
--- the game's own setting for night instead of day, asked too.
+-- the game's own setting for night instead of day, asked too. `asks`:
+-- settings of the game's own setup (its questions) the short one asks as
+-- well, in the same words.
 local GAMES = {
 	{value = "tdm", label = "tdm", hint = "team deathmatch: every kill scores", maps = "ctf", bots = true},
 	{value = "parkour", label = "parkour", hint = "one team, no enemies: run a generated course against the clock",
@@ -1370,7 +1372,8 @@ local GAMES = {
 	{value = "bots_rewards", label = "bots_rewards", hint = "bots, with every reward free and unlimited", maps = "ctf"},
 	{value = "babel", label = "babel", hint = "build a tower to the enemy's flag", maps = "babel", bots = true},
 	{value = "zombie", label = "zombie", hint = "you against a horde of bots with spades", maps = "ctf",
-		horde = "zombie_zombies", horde_default = 20, horde_ask = "Zombies", night = "zombie_night"},
+		horde = "zombie_zombies", horde_default = 20, horde_ask = "Zombies", night = "zombie_night",
+		asks = {"zombie_dig"}},
 };
 
 function game(mode)
@@ -1458,6 +1461,21 @@ local function set_sky(doc, sky, mode)
 	if (sky ~= nil) then
 		doc:set(game(mode).night, sky == "night");
 	end
+end
+
+-- The game's own questions that the short setup asks too (`asks`), each
+-- with what is set now as its default: key -> answer.
+local function ask_own(ui, doc, mode)
+	local wanted, answers = {}, {};
+	for _, key in ipairs(game(mode).asks or {}) do wanted[key] = true; end
+	for _, q in ipairs(cat():get(mode).questions) do
+		if (wanted[q.key]) then answers[q.key] = ui:ask(q, doc:get(q.key)); end
+	end
+	return answers;
+end
+
+local function set_own(doc, answers)
+	for key, v in pairs(answers) do doc:set(key, v); end
 end
 
 -- Rewards (catalog/tools/rewards): earned, off, or every one free and
@@ -1645,6 +1663,7 @@ command("play", "play [tdm|parkour|range|ctf|bots|bots_rewards|babel|zombie] [ra
 		end
 		local bots = ask_bots(ui, mode, nbots);
 		sky = ask_sky(ui, mode, sky);
+		local own = ask_own(ui, doc, mode);
 		local rewards = ask_rewards(ui, how);
 
 		-- a game among friends: never listed
@@ -1653,6 +1672,7 @@ command("play", "play [tdm|parkour|range|ctf|bots|bots_rewards|babel|zombie] [ra
 		set_game_and_map(doc, mode, want, {});
 		set_bots(doc, bots, mode);
 		set_sky(doc, sky, mode);
+		set_own(doc, own);
 		set_rewards(doc, rewards);
 
 		doc:save();
@@ -2891,6 +2911,7 @@ local function quick_setup(doc, ui, existing, flags)
 	local bots = ask_bots(ui, mode, nil);
 	local night = game(mode).night;
 	local sky = ask_sky(ui, mode, nil, night ~= nil and doc:get(night) == true and "night" or nil);
+	local own = ask_own(ui, doc, mode);
 	local rewards = ask_rewards(ui, nil,
 		doc:get("rewards_enabled") == false and "off"
 		or doc:get("rewards_free") == true and "infinite" or "on");
@@ -2900,6 +2921,7 @@ local function quick_setup(doc, ui, existing, flags)
 	set_game_and_map(doc, mode, want, {rotation = true});
 	set_bots(doc, bots, mode);
 	set_sky(doc, sky, mode);
+	set_own(doc, own);
 	set_rewards(doc, rewards);
 
 	ensure_maps();

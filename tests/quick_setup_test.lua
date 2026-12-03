@@ -34,10 +34,11 @@ end
 local MAP = "nowhere:1";
 
 print("\n1. a new server, for zombies");
-local out = quick{"First", "n", "zombie", MAP, "33", "night", "on"};
+local out = quick{"First", "n", "zombie", MAP, "33", "night", "n", "on"};
 check(not out:find("Start over", 1, true), "nothing to start over from: not asked", out);
 check(ctl("get gamemode") == "zombie" and ctl("get zombie_zombies") == "33", "the game, and how many zombies", out);
 check(ctl("get zombie_night") == "true", "at night, as answered", ctl("get zombie_night"));
+check(ctl("get zombie_dig") == "false", "the zombies break nothing, as answered", ctl("get zombie_dig"));
 check(ctl("get engine_bots_count"):find("%d") == nil, "no engine bots beside them", ctl("get engine_bots_count"));
 check(ctl("get masterlist_name") == "First" and ctl("get masterlist_enabled") == "false", "the name, unlisted");
 
@@ -54,14 +55,16 @@ ctl("set port 32899 --no-restart");
 ctl("set auth_db \"'/shared/auth.db'\" --no-restart");
 ctl("set zombie_minutes 3 --no-restart");
 ctl("install infinite_blocks --yes --no-restart");
-out = quick{"", "", "", "zombie", MAP, "40", "", "on"};
+out = quick{"", "", "", "zombie", MAP, "40", "", "", "on"};
 check(out:find("Start over", 1, true) ~= nil, "a server set up before is asked whether to start over", out);
 check(ctl("get zombie_minutes") == "3" and ctl("get scripts"):find('"infinite_blocks"', 1, true) ~= nil,
 	"Enter keeps what was set and installed", ctl("get scripts"));
 check(ctl("get masterlist_name") == "First" and ctl("get zombie_zombies") == "40", "and the answers are the new ones");
+local dug = ctl("get zombie_dig");
 check(ctl("get zombie_night") == "true", "Enter at the sky keeps the night it had", ctl("get zombie_night"));
-out = quick{"", "", "", "zombie", MAP, "40", "day", "on"};
+out = quick{"", "", "", "zombie", MAP, "40", "day", "y", "on"};
 check(ctl("get zombie_night") == "false", "and day is day", ctl("get zombie_night"));
+check(dug == "false" and ctl("get zombie_dig") == "true", "Enter keeps what they may break, y lets them", dug);
 
 print("\n3. starting over");
 out = quick{"y", "Second", "", "tdm", MAP, "5", "on"};

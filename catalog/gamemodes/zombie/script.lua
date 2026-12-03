@@ -22,7 +22,7 @@ return Gamemode {
 		{key = "zombie_survivor_points", type = "number", default = 5, min = 0, max = 100,
 			ask = "Points the zombies score for a survivor killed"},
 		{key = "zombie_dig", type = "boolean", default = true,
-			ask = "May the zombies dig, down a tower a man stands on included (off: such a man is safe)"},
+			ask = "May the zombies break blocks, to get through and to bring you down (no: high up, you are safe)"},
 		{key = "zombie_level", type = "number", default = 10, min = 1, max = 10,
 			ask = "Bots' skill level (1 to 10)"},
 		{key = "zombie_team_name", type = "string", default = "Zombie",
