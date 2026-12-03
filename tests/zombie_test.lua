@@ -522,7 +522,7 @@ check(not string.find(code, "throw_grenade") and not string.find(code, "build") 
 	and not string.find(code, "dig_at") and not string.find(code, "camp"),
 	"it throws, builds and takes no cover");
 check(string.find(text, "do fight", 1, true) ~= nil, "it fights (with no round in the gun: the spade)");
-check(string.find(code, "dig_weakest enemy", 1, true) ~= nil and string.find(code, "setting zombie_dig on", 1, true) ~= nil,
+check(string.find(code, "fell enemy", 1, true) ~= nil and string.find(code, "setting zombie_dig on", 1, true) ~= nil,
 	"and cuts what a man out of its reach stands on, where the mode lets it dig");
 
 print("\n13. the catalog");

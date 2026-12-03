@@ -1,91 +1,86 @@
-/* zombie_tower_test.c -- the zombies' reach: a man on a tower they have no
- * way up is cut down (bot/trees/zombie.bt, the gamemode zombie), or stands
- * when the mode does not let them dig.
+/* zombie_tower_test.c -- the zombies' reach: a man they have no way up to is
+ * brought down, or got at (bot/trees/zombie.bt, the gamemode zombie), or
+ * stands when the mode does not let them dig.
  *
- * The horde as the server makes it: bots of the tree zombie, no round in
- * the gun or beside it (the server's doing, kept here each tick), the
- * mode's `zombie_dig` told to the tree. The man is a person on a pillar
- * (one block wide, 10 to 20 high, with a platform on it or without) and
- * does nothing.
+ * The horde and what the man stands on are zombie_scene.h's: a pillar of 3
+ * to 20, towers 2 and 3 wide, a house, a thick wall, a deck on legs he
+ * cannot be seen on from below, a plateau. He is a person and does nothing.
  *
- *   dig on   the pillar is cut and he comes down, within COME_DOWN s
- *   dig off  nothing is cut: he is on it as long as the test watches
- *   ground   a man on the ground is hit as before: dead in a few s
+ *   dig on    every one of them: down or hit within REACHED s
+ *   dig off   nothing is cut: he is up there as long as the test watches
+ *   kept      the server keeps what he is on (its filter says no): the
+ *             horde finds out, and does not dig at it for ever
+ *   ground    a man on the ground is hit as before: dead in a few s
  *
- * NOT covered, because dig_weakest does not cut it: a wall two blocks wide
- * or a solid tower (the cut it finds -- a block, or two -- drops nothing
- * there; see WORK.md). */
-#include "brain_sim.h"
+ * One horde a scene here; many, with how long each took: tools/hordegames.c. */
+#include "zombie_scene.h"
 
 static int checks, failed;
 #define CHECK(c) do { checks++; if (!(c)) { failed++; printf("  FAILED %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
 
-enum { G = 40, MAN = 0, ZOMBIES = 6, COME_DOWN = 30, RUNNER_LIMIT = 12 };
+enum { REACHED = 40, WATCHED = 30, RUNNER_LIMIT = 12 };
 
-/* a pillar `h` high, a platform on it or not, the man on it, the horde
- * 22 voxels off */
-static bs_sim *field(int h, int platform, int dig)
-{
-	bs_sim *s = bs_new(G, 16);
-	int i;
-
-	bs_box(s, 300, 256, G - h, 300, 256, G - 1, 1);
-	if (platform)
-		bs_box(s, 299, 255, G - h, 301, 257, G - h, 1);
-	bs_start(s);
-	bs_add(s, MAN, 0, 1, 5, BL_GUN_RIFLE, 1, 300.5f, 256.5f, 1, 0);
-	for (i = 0; i < ZOMBIES; i++) {
-		int pid = 1 + i;
-
-		bs_add(s, pid, 1, 2, 10, BL_GUN_RIFLE, 100u + (unsigned)i, 322.5f + (float)(i % 3) * 2.0f, 250.5f + (float)(i / 3) * 3.0f, -1, 0);
-		bs_set(s, pid, "tree=zombie");
-		bs_set(s, pid, dig ? "edit=dig" : "edit=none");
-	}
-	bs_set(s, BL_NO_PLAYER, dig ? "zombie_dig=on" : "zombie_dig=off");
-	return s;
-}
-
-/* a tick, the horde kept weaponless (the server's doing) */
-static void step(bs_sim *s)
+static void reached(void)
 {
 	int i;
 
-	for (i = 1; i <= ZOMBIES; i++) {
-		s->p[i].mag = s->p[i].reserve = 0;
-		s->p[i].grenades = 0;
-		s->p[i].blocks = 0;
+	printf("digging allowed, %d zombies:\n", ZS_HORDE);
+	for (i = 0; i < ZS_SCENES_N; i++) {
+		bs_sim *s = zs_new(&ZS_SCENES[i], ZS_HORDE, 1, 1);
+		zs_result r = zs_play(s, (double)REACHED);
+
+		printf("  %-20s down or hit at %.1f s, dead at %.1f s, %d voxels gone\n", ZS_SCENES[i].name, r.down, r.dead, r.gone);
+		CHECK(r.down >= 0.0 && r.dead >= 0.0);
+		CHECK(s->p[ZS_MAN].shots == 0 && s->vis_refused == 0);
+		if (ZS_SCENES[i].h == 0) CHECK(r.gone == 0);
+		bs_free(s);
 	}
-	bs_step(s);
 }
 
-static float feet(const bs_sim *s, int pid) { return s->p[pid].body.pos.z; }
-
-static void tower(int h, int platform, int dig)
+static const zs_scene *scene(const char *name)
 {
-	bs_sim *s = field(h, platform, dig);
-	float top = feet(s, MAN);
-	double down_at = -1.0;
-	int i, solid0 = 0, solid1 = 0, x, y, z;
+	int i;
 
-	printf("a man on a pillar %d high%s, digging %s\n", h, platform ? " with a platform" : "", dig ? "allowed" : "not allowed");
-	for (z = 0; z < G; z++) for (y = 250; y < 262; y++) for (x = 295; x < 306; x++) solid0 += bc_map_solid(s->truth, x, y, z);
-	for (i = 0; i < 60 * (dig ? COME_DOWN : 60); i++) {
-		step(s);
-		if (down_at < 0.0 && feet(s, MAN) > top + 2.0f)
-			down_at = s->time;
-		if (dig && down_at >= 0.0)
-			break;
-	}
-	for (z = 0; z < G; z++) for (y = 250; y < 262; y++) for (x = 295; x < 306; x++) solid1 += bc_map_solid(s->truth, x, y, z);
-	printf("  came down at %.1f s; %d solid blocks round the tower, %d after; %d edits\n", down_at, solid0, solid1, s->edits);
-	if (dig) {
-		CHECK(down_at >= 0.0 && down_at < (double)COME_DOWN);
-		CHECK(solid1 < solid0);
-	} else {
-		CHECK(down_at < 0.0);
-		CHECK(solid1 == solid0 && s->edits == 0);
-	}
-	CHECK(s->p[MAN].shots == 0);
+	for (i = 0; i < ZS_SCENES_N; i++)
+		if (!strcmp(ZS_SCENES[i].name, name)) return &ZS_SCENES[i];
+	printf("  no scene \"%s\"\n", name);
+	exit(1);
+}
+
+static void safe(const char *name)
+{
+	bs_sim *s = zs_new(scene(name), ZS_HORDE, 0, 1);
+	zs_result r = zs_play(s, (double)WATCHED);
+
+	printf("digging not allowed, %s: %d voxels gone, %s\n", name, r.gone, r.down < 0.0 ? "he stands" : "he was got at");
+	CHECK(r.down < 0.0 && r.gone == 0 && r.edits == 0);
+	bs_free(s);
+}
+
+/* the tower is the server's to keep, and it says nothing */
+static int asked;
+static int keeps(bs_sim *s, int by, int x, int y, int z, int action)
+{
+	(void)s; (void)by; (void)action;
+	if (z >= ZS_G || abs(x - ZS_X) > 2 || abs(y - ZS_Y) > 2) return 1;
+	asked++;
+	return 0;
+}
+
+static void kept(void)
+{
+	bs_sim *s = zs_new(scene("tower 2x2, 10 high"), ZS_HORDE, 1, 1);
+	zs_result r;
+	int first;
+
+	s->may_edit = keeps;
+	zs_play(s, 60.0);
+	first = asked;
+	asked = 0;
+	r = zs_play(s, 60.0);
+	printf("a tower the server keeps: asked for %d times in the first minute, %d in the second\n", first, asked);
+	CHECK(s->p[ZS_MAN].hp == 100 && r.dead < 0.0);
+	CHECK(first > 0 && asked < first / 4);
 	bs_free(s);
 }
 
@@ -93,15 +88,16 @@ static void tower(int h, int platform, int dig)
  * kill him (-1: not in `limit` s) */
 static double ground_kill(int runs, double limit)
 {
-	bs_sim *s = bs_new(G, 16);
+	bs_sim *s = bs_new(ZS_G, 16);
 	double at = -1.0;
-	int i, z;
+	int i;
 
 	bs_start(s);
-	bs_add(s, MAN, 0, 1, 5, BL_GUN_RIFLE, 1, 300.5f, 256.5f, runs ? 1 : -1, 0);
+	bs_add(s, ZS_MAN, 0, 1, 5, BL_GUN_RIFLE, 1, 300.5f, 256.5f, runs ? 1 : -1, 0);
 	for (i = 1; i <= 3; i++) {
 		bs_add(s, i, 1, 2, 10, BL_GUN_RIFLE, 100u + (unsigned)i, 325.5f, 250.5f + (float)i * 3.0f, -1, 0);
 		bs_set(s, i, "tree=zombie");
+		bs_set(s, i, "knows=1");
 	}
 	bs_set(s, BL_NO_PLAYER, "zombie_dig=on");
 	for (i = 0; i < (int)(60 * limit) && at < 0.0; i++) {
@@ -109,13 +105,12 @@ static double ground_kill(int runs, double limit)
 		if (runs) {
 			double t = s->time;
 
-			s->p[MAN].ori.x = t < 4.0 ? -1.0f : 0.0f;
-			s->p[MAN].ori.y = t < 4.0 ? 0.0f : -1.0f;
-			s->p[MAN].script_keys = t < 8.0 ? BL_K_FORWARD : 0;
+			s->p[ZS_MAN].ori.x = t < 4.0 ? -1.0f : 0.0f;
+			s->p[ZS_MAN].ori.y = t < 4.0 ? 0.0f : -1.0f;
+			s->p[ZS_MAN].script_keys = t < 8.0 ? BL_K_FORWARD : 0;
 		}
-		for (z = 1; z <= 3; z++) s->p[z].mag = s->p[z].reserve = s->p[z].grenades = 0;
-		bs_step(s);
-		if (!s->p[MAN].alive) at = s->time;
+		zs_step(s);
+		if (!s->p[ZS_MAN].alive) at = s->time;
 	}
 	CHECK(s->edits == 0 || !runs);
 	bs_free(s);
@@ -133,10 +128,12 @@ static void ground(void)
 
 int main(void)
 {
-	tower(10, 1, 1);
-	tower(20, 0, 1);
-	tower(10, 1, 0);
-	tower(20, 0, 0);
+	reached();
+	safe("platform 10 high");
+	safe("pillar 6 high");
+	safe("house roof, 8 high");
+	safe("plateau, 6 high");
+	kept();
 	ground();
 	printf("%d checks, %d failed\n", checks, failed);
 	return failed ? 1 : 0;

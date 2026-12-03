@@ -588,6 +588,181 @@ bt_status bc_do_dig_weakest(void *bot, const bt_args *a, float dt)
 	return r;
 }
 
+/* --- fell <place> ---------------------------------------------------------
+ *
+ * Bringing down what is under a place -- a man on a tower, a roof, a wall
+ * there is no way up -- by cutting it through at one LEVEL, with whoever
+ * of the team does the same. dig_weakest is one bot's one cut, a block or
+ * two: what is thicker than that drops nothing for it. Here the cut is all
+ * the voxels that hold the place up at a height (bc_cull_holding), as many
+ * as there are: the height with the fewest, of equals the one nearest to
+ * eye level for who stands at it (the only one seen right into). The choice
+ * is the map's, not the bot's, so a team comes to the same one, and what one
+ * has dug makes that height the cheaper for the rest. Each digs a voxel
+ * nobody else is at (with none such, one that somebody is), then the next.
+ * Nobody is spared the fall: for a team that minds dropping its own, there
+ * is dig_weakest.
+ *
+ * RUNNING while there is something to cut; SUCCESS when the place is no
+ * longer up there; FAILURE when no height can be cut: the land itself
+ * (more than FELL_MOST voxels), what a zone or the server keeps, nothing a
+ * floor in reach sees. */
+
+enum { FELL_MOST = 160, FELL_DEEP = 40 };
+static const double FELL_SECS = 3.0;    /* at the stand, and it is still there: refused (as long as a route waits) */
+
+/* the solid voxels under the corners of a body whose eye is at p, or (it
+ * hops) up to three under its soles */
+static int floors_under(const bc_map *m, bl_vec3 p, int (*on)[3])
+{
+	int fz = (int)floorf(p.z + 2.75f), z, k, n = 0;
+
+	for (z = fz; z <= fz + 3 && n == 0; z++)
+		for (k = 0; k < 4; k++) {
+			int x = (int)floorf(p.x + (k & 1 ? 0.45f : -0.45f)), y = (int)floorf(p.y + (k & 2 ? 0.45f : -0.45f));
+
+			if (!bc_map_in(x, y, z) || !bc_map_solid(m, x, y, z))
+				continue;
+			on[n][0] = x; on[n][1] = y; on[n][2] = z;
+			n++;
+		}
+	return n;
+}
+
+/* a team-mate is at that voxel of the cut */
+static int felled_by_mate(const bc_bot *b, const int v[3])
+{
+	const bc_engine *e = b->e;
+	int i;
+
+	for (i = 0; i < e->max_bots; i++) {
+		const bc_bot *o = &e->bots[i];
+
+		if (o != b && o->used && o->alive && o->bld.fell && o->bld.cut[0].x == v[0] && o->bld.cut[0].y == v[1] &&
+		    o->bld.cut[0].z == v[2] && e->w.players[o->pid].team == bc_me(b)->team)
+			return 1;
+	}
+	return 0;
+}
+
+/* the voxels to cut at a height, all of them its to dig, or 0 */
+static int fell_level(bc_bot *b, int (*on)[3], int n_on, int z, int (*v)[3])
+{
+	bc_engine *e = b->e;
+	int n = bc_cull_holding(e->map, e->cull, on, n_on, z, v, FELL_MOST), i;
+
+	for (i = 0; i < n; i++)
+		if (zoned(b, v[i][0], v[i][1], v[i][2], 1) || bc_nav_protect_has(&e->protect, v[i][0], v[i][1], v[i][2]))
+			return 0;
+	return n;
+}
+
+/* a floor to dig it from, lower than the place (on what is to fall there is
+ * no way) */
+static int fell_stand(bc_bot *b, const int v[3], int place_z)
+{
+	return open_face(b->e->map, v[0], v[1], v[2]) && edit_stand(b, v[0], v[1], v[2], 0) && b->bld.from.z > place_z;
+}
+
+/* its voxel at the height: the nearest it can dig that nobody is at, else
+ * the nearest. Into b->bld (cut[0], from); 0 for none */
+static int fell_voxel(bc_bot *b, int (*on)[3], int n_on, int z)
+{
+	static int v[FELL_MOST][3];
+	const bl_player *me = bc_me(b);
+	int n = fell_level(b, on, n_on, z, v), i, best = -1;
+	float best_d = 0.0f;
+	bc_nav_node from = b->bld.from;
+
+	for (i = 0; i < n; i++) {
+		float dx = (float)v[i][0] + 0.5f - me->pos.x, dy = (float)v[i][1] + 0.5f - me->pos.y;
+		float d = dx * dx + dy * dy + (felled_by_mate(b, v[i]) ? 1e6f : 0.0f);
+
+		if ((best >= 0 && d >= best_d) || !fell_stand(b, v[i], on[0][2]))
+			continue;
+		best = i;
+		best_d = d;
+		from = b->bld.from;
+	}
+	if (best < 0)
+		return 0;
+	b->bld.from = from;
+	b->bld.cut[0].x = (int16_t)v[best][0]; b->bld.cut[0].y = (int16_t)v[best][1]; b->bld.cut[0].z = (int16_t)z;
+	b->bld.until = b->e->now + FELL_SECS;
+	return 1;
+}
+
+/* the height to cut at; 0 for none */
+static int fell_height(bc_bot *b, int (*on)[3], int n_on)
+{
+	static int v[FELL_MOST][3];
+	int z, best = 0, best_n = 0, best_off = 0;
+
+	for (z = on[0][2] + 1; z <= on[0][2] + FELL_DEEP && z < BC_MAP_GROUND_Z; z++) {
+		int n = fell_level(b, on, n_on, z, v), i, off;
+
+		if (n == 0 || (best && n > best_n))
+			continue;
+		for (i = 0; i < n && !fell_stand(b, v[i], on[0][2]); i++) { }
+		if (i == n)
+			continue;
+		off = abs(b->bld.from.z - 3 - z);
+		if (best && n == best_n && off >= best_off)
+			continue;
+		best = z;
+		best_n = n;
+		best_off = off;
+	}
+	return best;
+}
+
+bt_status bc_do_fell(void *bot, const bt_args *a, float dt)
+{
+	bc_bot *b = bot;
+	bc_engine *e = b->e;
+	const bc_nav_node *c = &b->bld.cut[0];
+	int on[4][3], n_on, z;
+	bl_vec3 p;
+
+	(void)dt;
+	if (a->count < 1 || !e->have_map || !e->cull || !bc_place_of(b, a->text[0], &p)) {
+		b->bld.fell = 0;
+		return BT_FAILURE;
+	}
+	n_on = floors_under(e->map, p, on);
+	if (b->bld.fell && (n_on == 0 || on[0][2] > b->bld.fell_from + 1)) {
+		b->bld.fell = 0;
+		return BT_SUCCESS;              /* it falls, or has */
+	}
+	if (n_on == 0)
+		return BT_FAILURE;
+	if (b->bld.fell) {
+		bt_status r = edit_voxel(b, c->x, c->y, c->z, 0, FELL_SECS);
+
+		if (r == BT_RUNNING && !bc_nav_protect_has(&e->protect, c->x, c->y, c->z))
+			return r;
+		if (r == BT_FAILURE) {
+			/* dug at all that while, and it is still there: the server
+			 * keeps it (said to everybody, as a route's refused edit).
+			 * Else no way to the stand, or it is not seen from there:
+			 * another */
+			if (e->now >= b->bld.until && e->now - b->bld.edit_at < 1.0)
+				bc_nav_protect_add(&e->protect, c->x, c->y, c->z);
+			else
+				no_way_noted(b, b->bld.from);
+		}
+		if (fell_voxel(b, on, n_on, c->z))
+			return BT_RUNNING;
+	}
+	b->bld.fell = 0;
+	z = fell_height(b, on, n_on);
+	if (!z || !fell_voxel(b, on, n_on, z))
+		return BT_FAILURE;
+	b->bld.fell = 1;
+	b->bld.fell_from = (int16_t)on[0][2];
+	return BT_RUNNING;
+}
+
 /* --- build_cover -----------------------------------------------------------
  *
  * Shot at with no cover in view: cover made where it stands. A wall two
@@ -1840,6 +2015,7 @@ void bc_do_build_stop(void *bot, const bt_args *a)
 	(void)a;
 	b->e->stats.action_stops++;
 	b->bld.started = 0;
+	b->bld.fell = 0;
 	bc_move_stop(b);
 }
 

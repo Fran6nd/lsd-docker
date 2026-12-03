@@ -165,6 +165,7 @@ void bc_do_tactics_stop(void *bot, const bt_args *a);
 bt_status bc_do_build_at(void *bot, const bt_args *a, float dt);
 bt_status bc_do_dig_at(void *bot, const bt_args *a, float dt);
 bt_status bc_do_dig_weakest(void *bot, const bt_args *a, float dt);
+bt_status bc_do_fell(void *bot, const bt_args *a, float dt);
 bt_status bc_do_build_cover(void *bot, const bt_args *a, float dt);
 bt_status bc_do_build_part(void *bot, const bt_args *a, float dt);
 bt_status bc_do_order_build(void *bot, const bt_args *a, float dt);

@@ -286,12 +286,14 @@ typedef struct bc_bot {
 	/* looking, cover, and what a bot does with nothing known (skill_look.c,
 	 * skill_cover.c, skill_tactics.c) */
 	bc_gaze gaze;
-	struct { double until, edit_at; uint8_t started; int8_t dx, dy; uint8_t n_cut; uint8_t blast; uint8_t line; uint8_t pad_[2];
+	struct { double until, edit_at; uint8_t started; int8_t dx, dy; uint8_t n_cut; uint8_t blast; uint8_t line;
+	         uint8_t fell, pad_;    /* fell: cut[0] is its voxel of a cut the team shares, for a place on the floor fell_from */
+	         int16_t fell_from;
 	         bc_nav_node line_to;   /* line set: the build is a block line to here (build_part's runs) */
 	         bc_nav_node from; bc_nav_node cut[2];
 	         /* stands it found no way to, lately: skipped by the next
 	          * stand search (edit_stand), for another */
-	         bc_nav_node nostand[4]; double nostand_until[4]; uint8_t nostand_k, pad2_[7]; } bld;    /* build_at, dig_at, build_perch, dig_weakest (skill_build.c) */
+	         bc_nav_node nostand[4]; double nostand_until[4]; uint8_t nostand_k, pad2_[7]; } bld;    /* build_at, dig_at, build_perch, dig_weakest, fell (skill_build.c) */
 	bc_cover_q cq;
 	struct { uint8_t phase, crouch, tries, peeking, has_peek, view, pad_[2];
 	         double until, peek_at, peek_until, seen_since, go_since, asked_at; bl_vec3 goal, peek; } tc;

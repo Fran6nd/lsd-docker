@@ -550,6 +550,54 @@ static void random_town(bc_rng *rng)
 	}
 }
 
+/* bc_cull_holding (this engine's own, no reference): what holds a place up
+ * at a height; all of it dug out, the place falls, and not before the last */
+static void holding(void)
+{
+	/* a tower 3 wide; a deck of 11 by 11 on four legs; a hall with walls one
+	 * thick and a pillar; the land; a bridge let into the land */
+	static const struct { const char *name; int n; } W[5] = { { "tower", 9 }, { "deck", 4 }, { "hall", 41 }, { "land", 0 }, { "bridge", 0 } };
+	static int v[60][3];
+	static bc_cull clean;
+	int w, i, k, before = checks;
+
+	for (w = 0; w < 5; w++) {
+		int on[1][3] = { { 100, 100, 50 } }, n;
+		uint32_t rev;
+
+		flat_both();
+		if (w == 0) box_both(99, 99, 50, 101, 101, 61);
+		if (w == 1) {
+			box_both(95, 95, 50, 105, 105, 50);
+			for (i = 0; i < 4; i++)
+				box_both(i & 1 ? 96 : 104, i & 2 ? 96 : 104, 50, i & 1 ? 96 : 104, i & 2 ? 96 : 104, 61);
+		}
+		if (w == 2) {
+			box_both(95, 95, 50, 105, 105, 61);
+			for (k = 51; k < 62; k++)
+				for (i = 0; i < 81; i++)
+					if (i != 40) set_both(96 + i % 9, 96 + i / 9, k, 0);
+		}
+		if (w == 3) box_both(80, 80, 50, 120, 120, 61);
+		if (w == 4) {
+			box_both(80, 80, 50, 90, 120, 61);
+			box_both(91, 100, 50, 100, 100, 50);
+		}
+		rev = mine->rev;
+		n = bc_cull_holding(mine, mycull, on, 1, 57, v, 60);
+		if (n != W[w].n) printf("  %s: %d hold it, not %d\n", W[w].name, n, W[w].n);
+		CHECK(n == W[w].n && mine->rev == rev);
+		CHECK(memcmp(clean.traversed, mycull->traversed, sizeof clean.traversed) == 0 &&
+		      memcmp(clean.visiting, mycull->visiting, sizeof clean.visiting) == 0);
+		for (i = 0; i < n; i++) {
+			CHECK(v[i][2] == 57 && bc_map_solid(mine, v[i][0], v[i][1], 57) && bc_map_solid(mine, 100, 100, 50));
+			both(v[i][0], v[i][1], 57, BC_BLOCK_DESTROY);
+		}
+		CHECK(bc_map_solid(mine, 100, 100, 50) == (n == 0));
+	}
+	printf("  what holds a place up at a height: %d checks\n", checks - before);
+}
+
 static unsigned char *slurp(const char *path, size_t *len)
 {
 	FILE *fp = fopen(path, "rb");
@@ -641,6 +689,7 @@ int main(void)
 			closedir(d);
 	}
 
+	holding();
 	printf("cull parity: RAN against lsd/src/libpvx2 (cull.c, read.c, map.c compiled in)\n");
 	printf("%d checks, %d failed\n", checks, failed);
 	return failed != 0;

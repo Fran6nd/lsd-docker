@@ -258,20 +258,20 @@ the engine needs no word of its own for melee.
 
 `zombie_dig` (on by default) lets the zombies dig. It is the owner's
 rule that a man out of their reach is not safe: a zombie chases and hits
-him as directly as it can (`fight`); a man still alive and out of arm's
-reach after 6 s is asked about, and where `go_to` finds no way to him --
-on a tower, a pillar, a bridge -- the tree runs
-`dig_weakest` on the blocks within 20 voxels of him, the spade cutting
-where the structure falls most, so it falls with him on it (a cut is
-looked for every 4 s at most). The same setting lets their routes dig
-through what is in the way. Off, a tower is safe and the zombies stand
-at its foot. Whichever, every edit still goes through `may_edit_block`:
-what the map or the mode protects stays protected, and a zombie builds
-nothing. Limits of the engine's word (`dig_weakest`): the zombies that
-come to cut choose the same block (it does not spread them), and a wall
-two blocks wide or a solid tower is not one cut -- what it finds there
-drops nothing -- so only a pillar, a stair or a bridge a block wide falls
-(bot/tests/zombie_tower_test.c).
+him as directly as it can (`fight`); a man still out of arm's reach after
+6 s, or whom it does not see, is gone to by any way there is, walked or
+dug (a stair cut into a cliff: `go_to`); and where there is none, or it
+takes long, the horde cuts through what he stands on (`fell`): at the
+height where the fewest blocks hold it up, each zombie a block of its
+own, until it falls with him on it -- a pillar, a thick tower, a house, a
+wall, a deck on legs -- and with whatever zombie is on it. With 20 zombies
+he is down within 20 s or so of their setting out
+(`bot/tools/hordegames.c` has the table). Off, a tower is safe and the
+zombies stand at its foot. Whichever, every edit still goes through
+`may_edit_block`: what the map or the mode protects stays protected, and a
+zombie builds nothing. What they cannot do: cut through more than 160
+blocks at one height (a solid castle: they dig a stair up it), or reach a
+man on what is protected.
 
 A zombie does not come from a tent: each time it appears somewhere else
 round a living survivor, 32 to 160 blocks from him, on land, where no

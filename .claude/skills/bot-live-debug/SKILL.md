@@ -221,6 +221,17 @@ error. Over 32 games that error is about half a capture a game, so a
 difference under one capture a game says nothing; nor do five whole
 stairs more or less of 64.
 
+HOW LONG A MAN OUT OF REACH LASTS AGAINST ZOMBIES is `bot/tools/hordegames.c`
+(same use): 20 zombies, the man on each of the scenes of
+`bot/tests/zombie_scene.h` (pillars, towers, a house, a wall, a deck he is
+not seen on from below, plateaus), when he was down or hit and when dead,
+over many seeds. A new place players are safe on is a new scene there:
+`zombie_tower_test` plays it too.
+
+    build/bin/hordegames -n 8                  # all scenes, some 2 minutes
+    build/bin/hordegames -n 1 -v "tower 3x3"   # every 2 s, what the horde runs
+    build/bin/hordegames -o                    # zombie_dig off: he must be safe
+
 Things that surprised us, so check them early:
 - LSd's `raycast(a, b, last)`: `last = true` is the AIR voxel before the
   hit, `false` the solid one (the apidoc says the opposite); a ray that

@@ -66,6 +66,15 @@ int bc_cull_would_drop(bc_map *m, bc_cull *c, int x, int y, int z, int also_x, i
 int bc_cull_would_drop_on(bc_map *m, bc_cull *c, int x, int y, int z, int also_x, int also_y, int also_z,
                           int (*on)[3], int n_on, int *on_dropped);
 
+/* WHAT HOLDS IT UP AT A LEVEL: the voxels at height z that the mass over
+ * that level rests on -- the mass the voxels `on` (higher than z) belong
+ * to, by faces, with everything at z and under it left out. With every one
+ * of them dug out the whole mass falls, `on` with it. Into `out` (at most
+ * `most`); their number, or 0 when there are more than `most`, or the mass
+ * is too wide to be anything but the land. The map and the scratch are the
+ * same after. (skill_build.c, fell) */
+int bc_cull_holding(const bc_map *m, bc_cull *c, int (*on)[3], int n_on, int z, int (*out)[3], int most);
+
 /* The action is over: forget what was proven grounded. */
 void bc_cull_end(bc_cull *c);
 

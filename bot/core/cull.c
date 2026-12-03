@@ -9,6 +9,9 @@
 
 #include <string.h>
 
+/* the widest mass bc_cull_holding walks, in columns: a hall of 90 by 90 */
+enum { HOLDING_COLUMNS = 8192 };
+
 #define Z_GROUND_BIT ((uint64_t)1 << (BC_MAP_Z - 2))
 #define Z_BOTTOM_BITS ((uint64_t)3 << (BC_MAP_Z - 2))
 
@@ -273,4 +276,61 @@ int bc_cull_would_drop_on(bc_map *m, bc_cull *c, int x, int y, int z, int also_x
 		m->col[cut[k][1] * BC_MAP_X + cut[k][0]] |= (uint64_t)1 << cut[k][2];
 	bc_cull_end(c);
 	return dropped;
+}
+
+/* a column of the mass: its runs over the level that touch `adjacent`, and
+ * the voxel at the level under them, if it is solid. 0: one too many */
+static int holding_column(const bc_map *m, bc_cull *c, int32_t xy, uint64_t adjacent, int z, int32_t *tovi_ptr,
+                          int32_t *trvr_ptr, int (*out)[3], int most, int *n)
+{
+	uint64_t over = m->col[xy] & low_bits(z), was = c->traversed[xy], now;
+
+	adjacent &= over & ~was;
+	if (!adjacent)
+		return 1;
+	now = was | isolate_neighbors(adjacent, over);
+	if (was == 0) {
+		if (*trvr_ptr == HOLDING_COLUMNS)
+			return 0;
+		c->traversed_xy[(*trvr_ptr)++] = xy;
+	}
+	c->traversed[xy] = now;
+	if (((now & ~was) >> (z - 1)) & (m->col[xy] >> z) & 1) {
+		if (*n == most)
+			return 0;
+		out[*n][0] = xy % BC_MAP_X; out[*n][1] = xy / BC_MAP_X; out[*n][2] = z;
+		(*n)++;
+	}
+	if (!(c->visiting[xy / 8] & (1 << (xy & 7)))) {
+		c->visiting[xy / 8] |= (uint8_t)(1 << (xy & 7));
+		c->to_visit_xy[(*tovi_ptr)++] = xy;
+	}
+	return 1;
+}
+
+int bc_cull_holding(const bc_map *m, bc_cull *c, int (*on)[3], int n_on, int z, int (*out)[3], int most)
+{
+	int32_t tovi_ptr = 0, trvr_ptr = 0;
+	int n = 0, i, whole = 1;
+
+	if (z < 1 || z >= BC_MAP_GROUND_Z)
+		return 0;
+	for (i = 0; i < n_on && whole; i++)
+		if (bc_map_in(on[i][0], on[i][1], on[i][2]) && on[i][2] < z)
+			whole = holding_column(m, c, on[i][1] * BC_MAP_X + on[i][0], (uint64_t)1 << on[i][2], z, &tovi_ptr, &trvr_ptr, out, most, &n);
+	while (whole && tovi_ptr > 0) {
+		int32_t xy = c->to_visit_xy[--tovi_ptr];
+		uint64_t col = c->traversed[xy];
+
+		c->visiting[xy / 8] &= (uint8_t)~(1 << (xy & 7));
+		whole = (xy % BC_MAP_X == 0 || holding_column(m, c, xy - 1, col, z, &tovi_ptr, &trvr_ptr, out, most, &n)) &&
+		        (xy % BC_MAP_X == BC_MAP_X - 1 || holding_column(m, c, xy + 1, col, z, &tovi_ptr, &trvr_ptr, out, most, &n)) &&
+		        (xy < BC_MAP_X || holding_column(m, c, xy - BC_MAP_X, col, z, &tovi_ptr, &trvr_ptr, out, most, &n)) &&
+		        (xy >= BC_MAP_XY - BC_MAP_X || holding_column(m, c, xy + BC_MAP_X, col, z, &tovi_ptr, &trvr_ptr, out, most, &n));
+	}
+	while (trvr_ptr-- > 0) {
+		c->visiting[c->traversed_xy[trvr_ptr] / 8] = 0;
+		c->traversed[c->traversed_xy[trvr_ptr]] = 0;
+	}
+	return whole ? n : 0;
 }

@@ -23,8 +23,8 @@
 -- default (the one question every edit answers to, lib_block_filter:
 -- may_edit_block, so what the map or the mode protects stays protected;
 -- told to the bot's routes as its own `edit`, and to the tree as the
--- setting zombie_dig, which makes a zombie with no way to a man -- on a
--- tower -- cut what he stands on with `dig_weakest`). What they
+-- setting zombie_dig, which makes zombies with no way to a man -- on a
+-- tower -- cut what he stands on, together: the word `fell`). What they
 -- DO is the tree's: `fight` with no round in the gun is a chase to
 -- arm's length and the spade.
 --

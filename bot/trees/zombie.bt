@@ -19,15 +19,13 @@
 #
 # Digging is the mode's rule (zombie_dig): the server tells each zombie
 # whether its routes may cut through what is in the way (the setting
-# `edit`), and says `zombie_dig on` for the tree below. A man the horde has
-# no way to -- on a tower, a pillar, a bridge -- is not safe where digging
-# is allowed: `fight` never gives up a chase (it strafes at the foot), so
-# the way to him is asked of `go_to enemy`, which FAILS when the engine
-# finds none; then the zombie cuts what is round him (`dig_weakest enemy 20`:
-# of the blocks within 20 voxels of him -- a tower's foot is that far under
-# him -- the one where the structure falls most, with the spade as dig_at
-# digs, so it falls with him on it). Every zombie that comes to cut chooses
-# the same cut: the word does not spread them over several.
+# `edit`), and says `zombie_dig on` for the tree below. Where digging is
+# allowed no man is safe for being high up: a way to him is cut into the
+# land he is on (a stair up a cliff: `go_to`, whose routes dig), and what
+# stands on its own -- a tower, a house, a wall, a deck on legs -- is cut
+# through under him by as many as come (`fell`), and falls with him, and
+# with whatever zombie is on it: a horde does not count its own. Where it
+# is not, he stands there and they at his feet.
 #
 # It looks again every half second, and at once when something happens
 # (a man comes into sight).
@@ -40,30 +38,32 @@ pick every=0.5 sticky=0.3 noise=0
 		do leave_water
 	option none has_order x30                 # the server said so
 		do obey
-	option none enemy_visible x5              # a man in sight: at him, and hit him
-		tree zombie_man
-	option none enemy_known x4                # a man it does not see: where he is, it knows
-		tree zombie_man
+	option none enemy_distance <= 3 x8        # a man at arm's length: hit him, whatever it was at
+		do fight
+	option none distance enemy < 1000 x5      # a man alive, in sight or not (one option for both: one that
+		tree zombie_man                   # shows and hides at a roof's edge must not break off the digging)
 	option none always x0.1                   # nobody alive: toward the people's base
 		do seek
 
-# A man it knows of: at him, and hit him -- `fight` is a chase to arm's
-# length and the spade, as direct as it gets, and it never gives up (at the
-# foot of a tower it strafes). So it is given SIX seconds; a man still alive
-# and out of reach after them is asked about: is there a way to him
-# (`go_to` FAILS when the engine finds none)? By a way, back to the chase.
-# With none, where the mode lets it dig, cut what he stands on, as far as
-# anything there falls (`dig_weakest`); else keep at him and watch.
+# A man out of arm's reach: at him -- `fight` is a chase as direct as it gets,
+# and it never gives up (at the foot of a tower it strafes), so it is given
+# SIX seconds (none, for a man it does not see). Then: is there a way to him,
+# walked or dug? `go_to` FAILS when the engine finds none, and a way dug up a
+# tower is a long one: after eight seconds, or with no way, what he is on is
+# felled, by who is near it. On the land itself nothing falls (`fell` FAILS):
+# the way is gone on with. With nothing to be done, at him again, and asked
+# again.
 tree zombie_man:
 select
 	limit 6
 		do fight
+	limit 8
+		do go_to enemy 2
 	seq
-		unless enemy_within 4
-		select
-			do go_to enemy 2                      # a way: it is at him; the chase goes on
-			seq
-				if setting zombie_dig on
-				cooldown 4                # a cut is looked for over 20 voxels: not at every look
-					do dig_weakest enemy 20
-	do fight
+		if setting zombie_dig on
+		if distance enemy < 12
+		do fell enemy
+	limit 20
+		do go_to enemy 2
+	limit 3
+		do fight

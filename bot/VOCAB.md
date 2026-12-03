@@ -291,6 +291,8 @@ For `do`. Each says what it answers: RUNNING while it goes on, SUCCESS or FAILUR
   - `place`: a [place](#places); must be given
   - `voxels`: a number; left out: 6: what is dug standing about the place -- the server's reach of 5, and a step
   - `item`: a word; left out: none: its grenades, else the spade
+- **`fell <place>`** -- bring down what is under the place (a man on a tower, a roof, a wall), however thick, by cutting it through at one height with whoever of the team does the same: the height where the fewest blocks hold it up, each a block nobody else is at, with the spade, as dig_at digs. Whoever of its own stands on it falls too (`dig_weakest` spares them). RUNNING while there is something to cut; SUCCESS when the place is no longer up there; FAILURE no height can be cut: the land itself, blocks a zone or the server keeps, none a floor in reach sees
+  - `place`: a [place](#places); must be given
 - **`reload`** -- reload now if the magazine is not full. SUCCESS asked, FAILURE nothing to do
 
 ## Values
