@@ -40,6 +40,14 @@ check(ctl("get gamemode") == "zombie" and ctl("get zombie_zombies") == "33", "th
 check(ctl("get engine_bots_count"):find("%d") == nil, "no engine bots beside them", ctl("get engine_bots_count"));
 check(ctl("get masterlist_name") == "First" and ctl("get masterlist_enabled") == "false", "the name, unlisted");
 
+check(ctl("get zombie_team_name") == "Zombie", "the horde's team is named Zombie", ctl("get zombie_team_name"));
+ctl("set zombie_team_name Zoombie --no-restart");   -- as a release before wrote it
+ctl("init");
+check(ctl("get zombie_team_name") == "Zombie", "the name older setups wrote, Zoombie, is brought up to date", ctl("get zombie_team_name"));
+ctl("set zombie_team_name Undead --no-restart");
+ctl("init");
+check(ctl("get zombie_team_name") == "Undead", "a name of one's own is kept");
+
 print("\n2. again, keeping the rest");
 ctl("set port 32899 --no-restart");
 ctl("set auth_db \"'/shared/auth.db'\" --no-restart");

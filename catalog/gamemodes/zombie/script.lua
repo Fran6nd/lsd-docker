@@ -23,7 +23,7 @@ return Gamemode {
 			ask = "May the zombies dig, down a tower a man stands on included (off: such a man is safe)"},
 		{key = "zombie_level", type = "number", default = 10, min = 1, max = 10,
 			ask = "Bots' skill level (1 to 10)"},
-		{key = "zombie_team_name", type = "string", default = "Zoombie",
+		{key = "zombie_team_name", type = "string", default = "Zombie",
 			ask = "Name of the zombie team (9 bytes at most)"},
 		{key = "zombie_survivors_name", type = "string", default = "Survivors",
 			ask = "Name of the people's team (9 bytes at most)"},

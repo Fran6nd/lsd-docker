@@ -11,7 +11,7 @@
 -- a person who asks for it, by the join, a team change, /switch,
 -- team_balance or a team held and released, stays a survivor and is told
 -- why (lib_team_lock, the range's rule too). The teams' names are
--- settings; the zombies' is "Zoombie" unless said otherwise.
+-- settings; the zombies' is "Zombie" unless said otherwise.
 --
 -- THE ZOMBIES are engine bots (lib_botlink) of the tree zombie.bt, kept
 -- at zombie_zombies once a second, as engine_bots keeps its count. What
@@ -51,7 +51,7 @@ getcfg("zombie_zombie_points", 1, "Points the survivors' team scores for a zombi
 getcfg("zombie_survivor_points", 5, "Points the zombies' team scores for a survivor killed.");
 getcfg("zombie_dig", true, "May the zombies dig: through what is in their way, and down what a man stands on out of their reach (a tower). Off: such a man is safe. They build nothing either way.");
 getcfg("zombie_level", 10, "Skill level (1 to 10) of the bots.");
-getcfg("zombie_team_name", "Zoombie", "Name of the zombie team (9 bytes at most).");
+getcfg("zombie_team_name", "Zombie", "Name of the zombie team (9 bytes at most).");
 getcfg("zombie_survivors_name", "Survivors", "Name of the people's team (9 bytes at most).");
 
 local SURVIVORS, ZOMBIES = 1, 2;

@@ -2778,6 +2778,13 @@ local function migrate(doc)
 		end
 	end
 
+	-- The zombies' team was "Zoombie" by default, and every setup wrote
+	-- it: it has today's default. Any other name was chosen, and is kept.
+	if (doc:get("zombie_team_name") == "Zoombie") then
+		doc:set("zombie_team_name", "Zombie");
+		changed = true;
+	end
+
 	-- Policies from when every extension came "recommended": one still
 	-- on it takes its extension's default now, for its settings.
 	local policy = doc:get("ext_policy");

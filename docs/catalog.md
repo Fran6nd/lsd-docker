@@ -239,7 +239,7 @@ setup, or `lsdctl play zombie random 30` for a casual game against 30.
 Two teams on ctf's
 tents. The people's team (`zombie_survivors_name`, "Survivors") is
 people, and `zombie_survivor_bots` bots of tdm's tree beside them (0).
-The other team is named `zombie_team_name`, "Zoombie", and is **bots
+The other team is named `zombie_team_name`, "Zombie", and is **bots
 only**: a person who asks for it -- the join, a team change, `/switch`,
 team_balance, a team held and released -- stays a survivor and is told
 why (`lib_team_lock`, the same one rule as the range's targets' team:

@@ -161,14 +161,14 @@ person(0); person(1); person(2);
 
 --============================= CHECKS ===============================--
 print("\n1. the teams' names");
-check(names[2] == "Zoombie", "the zombie team is named Zoombie");
+check(names[2] == "Zombie", "the zombie team is named Zombie");
 check(names[1] == "Survivors", "the people's team is named Survivors");
 zombie_team_name = "Undead";
 step();
 check(names[2] == "Undead", "the zombie team's name is a setting, applied live");
-zombie_team_name = "Zoombie";
+zombie_team_name = "Zombie";
 step();
-check(names[2] == "Zoombie", "and back");
+check(names[2] == "Zombie", "and back");
 zombie_survivors_name = "Les Humains !";
 step();
 check(#names[1] <= 9 and names[1] == "Les Humai", "a name over nine bytes is cut");
@@ -213,7 +213,7 @@ on_switch(5, 1, 0);
 
 print("\n4. /switch and team_balance");
 reset();
-commands.switch.func(1, {"1", "zoombie"});
+commands.switch.func(1, {"1", "zombie"});
 check(players[1].team == 1 and told(1, "horde's team"), "/switch to the zombies leaves the player a survivor, told why");
 team_balance_max_diff = 0;
 connect(6);
@@ -326,7 +326,7 @@ now = now + 80;
 tick();
 check(told(PID_BROADCAST, "wins"), "when the time is up, a team is told to have won");
 check(captured ~= nil and captured.win == true, "through the core's winning capture");
-check(told(PID_BROADCAST, "Zoombie wins, 2 - 5") or told(PID_BROADCAST, "Zoombie wins, 1 - 5"),
+check(told(PID_BROADCAST, "Zombie wins, 2 - 5") or told(PID_BROADCAST, "Zombie wins, 1 - 5"),
 	"the zombies' 5 points for a survivor killed beat the survivors' for zombies");
 check(captured ~= nil and players[captured.pid].team == 2, "captured for a zombie: the winners' team");
 
@@ -360,7 +360,7 @@ now = now + 60 * zombie_minutes + 1;
 reset();
 captured = nil;
 tick();
-check(told(PID_BROADCAST, "Zoombie wins, 3 - 7"), "points per kill are settings");
+check(told(PID_BROADCAST, "Zombie wins, 3 - 7"), "points per kill are settings");
 zombie_zombie_points, zombie_survivor_points = 1, 5;
 
 finish_map_load();
@@ -445,7 +445,7 @@ local g = cat:get("zombie");
 check(g ~= nil and g:is_a(C.Gamemode) and g.rider == "zombie", "the catalog lists the gamemode zombie");
 local defaults = {};
 for _, q in ipairs(g and g.questions or {}) do defaults[q.key] = q.default; end
-check(defaults.zombie_zombies == 20 and defaults.zombie_team_name == "Zoombie" and defaults.zombie_survivor_bots == 0
+check(defaults.zombie_zombies == 20 and defaults.zombie_team_name == "Zombie" and defaults.zombie_survivor_bots == 0
 	and defaults.zombie_level == 10 and defaults.zombie_dig == true, "its setup asks the settings, with these defaults");
 check(zombie_zombies ~= nil and zombie_minutes ~= nil and zombie_respawn ~= nil and zombie_zombie_points ~= nil
 	and zombie_survivor_points ~= nil, "and the mode reads them");
