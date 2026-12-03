@@ -89,15 +89,16 @@ typedef struct { double exp_ns, mean_ms, p99_ms, worst_ms, worst_cpu_ms, order_m
 static cost run(bs_sim *s, const char *what)
 {
 	cost c;
-	int i, k, acc = 0, steps[2];
+	bw_stairs st;
+	int i, k, acc = 0;
 	uint32_t ex = 0;
 
 	memset(&c, 0, sizeof c);
-	bw_lay(s, 0, steps);
+	bw_lay(s, 0, &st);
 	bs_start(s);
 	bc_engine_runner(s->e, timed_run, NULL);
-	bw_settings(s, steps);
-	bw_tell(s, steps);
+	bw_settings(s, &st);
+	bw_tell(s, &st);
 	CHECK(s->e->builtin && bt_forest_find(s->e->builtin, "babel") >= 0);     /* babel's own tree runs */
 	for (i = 0; i < 2 * TEAM; i++) {
 		int team = i < TEAM ? 1 : 2;
@@ -122,7 +123,7 @@ static cost run(bs_sim *s, const char *what)
 	memset(s->think_hist, 0, sizeof s->think_hist);
 	for (i = 0; i < 60 * 60; i++) {
 		for (k = 0; k < 2 * TEAM; k++) s->p[k].blocks = 50;
-		if (i % 60 == 0) bw_tell(s, steps);
+		if (i % 60 == 0) bw_tell(s, &st);
 		bs_step(s);
 		ex += bc_engine_plan_spent(s->e);
 	}

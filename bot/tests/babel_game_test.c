@@ -15,25 +15,33 @@
  * places and facts told once a second. For each of SEEDS games of
  * GAME_SECS (make test: one of 180 s, some 40 s to run; by hand,
  * BG_SEEDS=3 BG_SECS=300 -- three games, some 200 s), in each:
- *   - within UP_SECS a bot of each team stands on the platform;
+ *   - within FIRST_SECS a bot of one team or the other stands on the
+ *     platform;
+ *   - the platform is there, every voxel, at the end (babel_world.h: what
+ *     the server refuses);
  *   - stale (engine.c, STALE): the living bots' time spent stale under
  *     STALE_PCT, no stretch over STALE_SECS_MAX;
  * and over three games or more (a fight of forty decides when the intel
  * goes: one game is a throw of the dice -- the same seed picked it at
  * 93 s on the Mac and at 199 s under Alpine's gcc):
+ *   - at least three quarters of the teams up within UP_SECS: not each,
+ *     for a team up there first may hold the other down. 2026-12-03, 16
+ *     games of 180 s each on the Mac and under Alpine's gcc: 59 of 64 teams
+ *     within 120 s. Of the five others the four under Alpine were looked
+ *     at: their stair whole, two or three of the other team's men on the
+ *     platform all the while, and up 3 to 13 s after the other team was
+ *     taken out of the game;
  *   - the intel picked up in every game;
  *   - a capture in at least two thirds of them.
  * Unhindered, the intel taken and a stair's top broken are held by
- * babel_up_test. Measured (2026-12-02, three games of 300 s, Mac /
- * Alpine): up at 13-19 / 14-68 s, the intel picked at 28-100 / 24-199 s,
- * a capture in 3 of 3 / 3 of 3, stale 0.07-0.31% / 0.15-0.26%, the
- * longest 5 / 6 s. */
+ * babel_up_test. Measured (2026-12-03, those 32 games): the first team
+ * up at 12-40 s, the intel picked in every one, stale 0.2% of the time. */
 #include "babel_world.h"
 
 static int checks, failed;
 #define CHECK(c) do { checks++; if (!(c)) { failed++; printf("  FAILED %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
 
-enum { TEAM = 20, SEEDS_DEFAULT = 1, SECS_DEFAULT = 180, UP_SECS = 120, SEEDS_TO_SCORE = 3 };
+enum { TEAM = 20, SEEDS_DEFAULT = 1, SECS_DEFAULT = 180, FIRST_SECS = 90, UP_SECS = 120, SEEDS_TO_SCORE = 3 };
 static const double STALE_PCT = 1.0, STALE_SECS_MAX = 30.0;
 
 /* what the bots ran, a sample a second: the leaf (the last word of what
@@ -64,13 +72,15 @@ typedef struct {
 	double up[2], pick, cap;        /* seconds to the first (-1: never) */
 	int broken[2];                  /* steps of each team's top three gone */
 	double stale_pct, stale_longest;
+	int platform;                   /* its voxels left at the end */
 	char stale_why[160];
 } game;
 
 static game play(uint32_t seed, int secs)
 {
 	bs_sim *s = bs_new(BW_G, 2 * TEAM);
-	int steps[2], i, k, t;
+	bw_stairs st;
+	int i, k, t;
 	uint32_t stale_n = 0, alive_n = 0;
 	double longest = 0.0;
 	game g;
@@ -78,10 +88,10 @@ static game play(uint32_t seed, int secs)
 	memset(&g, 0, sizeof g);
 	g.up[0] = g.up[1] = g.pick = g.cap = -1.0;
 	bw_hills(s);
-	bw_lay(s, 1, steps);
+	bw_lay(s, 1, &st);
 	bs_start(s);
-	bw_settings(s, steps);
-	bw_tell(s, steps);
+	bw_settings(s, &st);
+	bw_tell(s, &st);
 	s->respawn = 5.0;
 	for (i = 0; i < 2 * TEAM; i++) {
 		int team = i < TEAM ? 1 : 2;
@@ -94,7 +104,7 @@ static game play(uint32_t seed, int secs)
 		double now = k / 60.0;
 
 		for (i = 0; i < 2 * TEAM; i++) s->p[i].blocks = 50;
-		if (k % 60 == 0) bw_tell(s, steps);
+		if (k % 60 == 0) bw_tell(s, &st);
 		bs_step(s);
 		/* the engine's own STALE count, over the whole game (its minute
 		 * lines reset it: read it every think) */
@@ -130,6 +140,7 @@ static game play(uint32_t seed, int secs)
 	}
 	g.stale_pct = alive_n ? 100.0 * stale_n / alive_n : 0.0;
 	g.stale_longest = longest;
+	g.platform = bw_platform(s);
 	printf("  seed %u: up at %.0f / %.0f s, the intel picked at %.0f s, a capture at %.0f s (picks %d %d, captures %d %d); "
 	       "seconds a stair's top was broken %d / %d; stale %.2f%%, the longest %.0f s%s%s\n",
 	       seed, g.up[0], g.up[1], g.pick, g.cap, s->pickups[1], s->pickups[2], s->caps[1], s->caps[2],
@@ -140,7 +151,7 @@ static game play(uint32_t seed, int secs)
 
 int main(void)
 {
-	int k, caps = 0, broken = 0, SEEDS = getenv("BG_SEEDS") ? atoi(getenv("BG_SEEDS")) : SEEDS_DEFAULT;
+	int k, caps = 0, broken = 0, in_time = 0, SEEDS = getenv("BG_SEEDS") ? atoi(getenv("BG_SEEDS")) : SEEDS_DEFAULT;
 	int GAME_SECS = getenv("BG_SECS") ? atoi(getenv("BG_SECS")) : SECS_DEFAULT;
 	game g[16];
 
@@ -150,10 +161,11 @@ int main(void)
 	printf("babel, both stairs up to the ring, %d bots a team, %d games of %d s\n", TEAM, SEEDS, GAME_SECS);
 	for (k = 0; k < SEEDS; k++) {
 		g[k] = play(11u + (uint32_t)k, GAME_SECS);
-		CHECK(g[k].up[0] >= 0.0 && g[k].up[0] <= UP_SECS);
-		CHECK(g[k].up[1] >= 0.0 && g[k].up[1] <= UP_SECS);
+		CHECK((g[k].up[0] >= 0.0 && g[k].up[0] <= FIRST_SECS) || (g[k].up[1] >= 0.0 && g[k].up[1] <= FIRST_SECS));
+		in_time += (g[k].up[0] >= 0.0 && g[k].up[0] <= UP_SECS) + (g[k].up[1] >= 0.0 && g[k].up[1] <= UP_SECS);
 		if (SEEDS >= SEEDS_TO_SCORE)
 			CHECK(g[k].pick >= 0.0);
+		CHECK(g[k].platform == BW_PLATFORM);      /* the world itself: there is something to get onto */
 		CHECK(g[k].stale_pct <= STALE_PCT);
 		CHECK(g[k].stale_longest <= STALE_SECS_MAX);
 		caps += g[k].cap >= 0.0;
@@ -163,8 +175,11 @@ int main(void)
 	printf("  what they ran (a sample a second):");
 	for (k = 0; k < leaves; k++) printf(" %s %d,", leaf_name[k], leaf_n[k]);
 	printf("\n");
-	if (SEEDS >= SEEDS_TO_SCORE)
+	printf("  teams up within %d s: %d of %d\n", UP_SECS, in_time, 2 * SEEDS);
+	if (SEEDS >= SEEDS_TO_SCORE) {
 		CHECK(3 * caps >= 2 * SEEDS);
+		CHECK(4 * in_time >= 3 * 2 * SEEDS);
+	}
 	printf("%d checks, %d failed\n", checks, failed);
 	return failed != 0;
 }

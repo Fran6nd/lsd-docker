@@ -58,7 +58,8 @@ static int about_top(const bs_sim *s, int i)
 int main(void)
 {
 	bs_sim *s = bs_new(BW_G, TEAM + 1);
-	int steps[2], i, k, up = 0, stayed_top = 0, broken = 0, idle_up = 0, dead = 0;
+	bw_stairs st;
+	int i, k, up = 0, stayed_top = 0, broken = 0, idle_up = 0, dead = 0;
 	int was_up[TEAM], top_all[TEAM], campers = 0;
 	bc_v3 anchor[TEAM];
 	double still_since[TEAM], camped[TEAM];
@@ -66,10 +67,10 @@ int main(void)
 
 	printf("babel: %d bots on their stair's top, nobody about -- up onto the platform\n", TEAM);
 	bw_hills(s);
-	bw_lay(s, 1, steps);
+	bw_lay(s, 1, &st);
 	bs_start(s);
-	bw_settings(s, steps);
-	bw_tell(s, steps);
+	bw_settings(s, &st);
+	bw_tell(s, &st);
 	for (i = 0; i < TEAM; i++) {
 		bs_add(s, i, 1, 1, 10, BL_GUN_RIFLE, 9100u + (uint32_t)i * 7u, 205.5f, 255.5f, 1.0f, 0.0f);
 		was_up[i] = 0;
@@ -81,7 +82,7 @@ int main(void)
 	}
 	for (k = 0; k < 60 * UP_SECS; k++) {
 		for (i = 0; i < TEAM; i++) s->p[i].blocks = 50;
-		if (k % 60 == 0) bw_tell(s, steps);
+		if (k % 60 == 0) bw_tell(s, &st);
 		bs_step(s);
 		for (i = 0; i < TEAM; i++) {
 			was_up[i] |= on_platform(s, i);

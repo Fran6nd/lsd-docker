@@ -93,6 +93,11 @@ typedef struct bs_sim {
 	bl_vec3 intel[2];           /* [team - 1]: that team's own, where it lies */
 	int intel_zone[2][4];       /* x0 y0 x1 y1: where it is put back */
 	double drop_timeout;
+	/* the server's one question to every edit (lib_block_filter's
+	 * may_edit_block; NULL: all allowed): asked of the action where it is
+	 * made, then, for what takes several voxels, of each of them as a
+	 * BL_B_DESTROY -- those refused stay, the rest are taken one by one */
+	int (*may_edit)(struct bs_sim *s, int by, int x, int y, int z, int action);
 	/* a box where the server refuses digs, and says nothing */
 	int prot, px0, py0, px1, py1;
 
@@ -276,6 +281,42 @@ static inline void bs_block(bs_sim *s, int by, int x, int y, int z, int action)
 	at.x = (float)x + 0.5f; at.y = (float)y + 0.5f; at.z = (float)z + 0.5f;
 	if (by != BL_NO_PLAYER || action == BL_B_GRENADE)
 		bs_sound(s, by, at, action == BL_B_BUILD ? BL_S_BUILD : action == BL_B_GRENADE ? BL_S_BLAST : BL_S_DIG);
+}
+
+static inline int bs_may(bs_sim *s, int by, int x, int y, int z, int action)
+{
+	return !s->may_edit || s->may_edit(s, by, x, y, z, action);
+}
+
+/* a removal as the server makes it (spade, three high, a grenade's 3x3x3):
+ * what the filter refuses stays. 1 if anything was taken */
+static inline int bs_take(bs_sim *s, int by, int x, int y, int z, int action)
+{
+	int r = action == BL_B_GRENADE ? 1 : 0, v = action == BL_B_DESTROY ? 0 : 1, dx, dy, dz, n = 0, no = 0, i;
+	int c[27][3];
+	bl_vec3 at;
+
+	at.x = (float)x + 0.5f; at.y = (float)y + 0.5f; at.z = (float)z + 0.5f;
+	if (!bs_may(s, by, x, y, z, action)) {
+		if (action == BL_B_GRENADE) bs_sound(s, by, at, BL_S_BLAST);    /* it bursts all the same */
+		return 0;
+	}
+	for (dz = -v; dz <= v; dz++)
+		for (dy = -r; dy <= r; dy++)
+			for (dx = -r; dx <= r; dx++) {
+				if (!bc_map_in(x + dx, y + dy, z + dz) || !bc_map_solid(s->truth, x + dx, y + dy, z + dz)) continue;
+				if (!bs_may(s, by, x + dx, y + dy, z + dz, BL_B_DESTROY)) { no++; continue; }
+				c[n][0] = x + dx; c[n][1] = y + dy; c[n][2] = z + dz;
+				n++;
+			}
+	if (!no) {
+		bs_block(s, by, x, y, z, action);
+		return 1;
+	}
+	if (action == BL_B_GRENADE) bs_sound(s, by, at, BL_S_BLAST);
+	for (i = 0; i < n; i++)
+		bs_block(s, by, c[i][0], c[i][1], c[i][2], BL_B_DESTROY);
+	return n > 0;
 }
 
 /* --- making a game ------------------------------------------------------ */
@@ -743,7 +784,7 @@ static inline int bs_do_action(bs_sim *s, const bs_action *a)
 		}
 		if (b.action == BL_B_BUILD) {
 			if (p->tool != BL_TOOL_BLOCK || p->blocks <= 0 || bc_map_solid(s->truth, b.x, b.y, b.z) ||
-			    !bs_neigh(s->truth, b.x, b.y, b.z))
+			    !bs_neigh(s->truth, b.x, b.y, b.z) || !bs_may(s, a->pid, b.x, b.y, b.z, BL_B_BUILD))
 				return 0;
 			p->block_at = s->time + 0.1;
 			p->blocks--;
@@ -752,7 +793,10 @@ static inline int bs_do_action(bs_sim *s, const bs_action *a)
 			if (p->tool != BL_TOOL_SPADE || !bc_map_solid(s->truth, b.x, b.y, b.z)) return 0;
 			if (s->prot && b.x >= s->px0 && b.x <= s->px1 && b.y >= s->py0 && b.y <= s->py1) return 0;
 			p->block_at = s->time + (b.action == BL_B_DESTROY ? 0.25 : 1.0);
+			if (!bs_take(s, a->pid, b.x, b.y, b.z, b.action)) return 0;
 			if (b.action == BL_B_DESTROY && p->blocks < 50) p->blocks++;
+			s->edits++;
+			return 1;
 		}
 		bs_block(s, a->pid, b.x, b.y, b.z, b.action);
 		s->edits++;
@@ -780,6 +824,14 @@ static inline int bs_do_action(bs_sim *s, const bs_action *a)
 		if (n > p->blocks || !bs_reach(p, l.x1, l.y1, l.z1) || !bs_neigh(s->truth, l.x1, l.y1, l.z1) ||
 		    bc_map_solid(s->truth, l.x2, l.y2, l.z2) || !bs_neigh(s->truth, l.x2, l.y2, l.z2))
 			return 0;
+		{
+			/* refused for one voxel, refused whole (upstream's on_block_line;
+			 * the bots' lines are straight) */
+			int k, dx = (l.x2 > l.x1) - (l.x2 < l.x1), dy = (l.y2 > l.y1) - (l.y2 < l.y1), dz = (l.z2 > l.z1) - (l.z2 < l.z1);
+
+			for (k = 0; k < n; k++)
+				if (!bs_may(s, a->pid, l.x1 + dx * k, l.y1 + dy * k, l.z1 + dz * k, BL_B_BUILD)) return 0;
+		}
 		p->block_at = s->time + 0.5;
 		p->blocks -= n;
 		if (s->on_build && (l.x1 != l.x2) + (l.y1 != l.y2) + (l.z1 != l.z2) <= 1) {
@@ -872,7 +924,7 @@ static inline void bs_bursts(bs_sim *s)
 			d = bc_grenade_damage(s->truth, n->burst, body);
 			if (d >= 1.0f) bs_hurt(s, k, (int)d, n->by, n->burst, 3);
 		}
-		bs_block(s, n->by, (int)floorf(n->burst.x), (int)floorf(n->burst.y), (int)floorf(n->burst.z), BL_B_GRENADE);
+		bs_take(s, n->by, (int)floorf(n->burst.x), (int)floorf(n->burst.y), (int)floorf(n->burst.z), BL_B_GRENADE);
 	}
 }
 
