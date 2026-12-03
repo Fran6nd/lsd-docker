@@ -509,10 +509,11 @@ void bc_senses_shot_at(bc_senses *s, bc_rng *rng, const bl_world *w, int self, i
 	s->threat.kind = (uint8_t)kind;
 }
 
-int bc_senses_near_miss(const bl_world *w, int self, int by, float miss)
+int bc_senses_near_miss(const bc_map *m, const bl_world *w, int self, int by, float miss)
 {
 	const bl_player *me = &w->players[self], *p;
-	float dx, dy, dz, t, ox, oy, oz;
+	float dx, dy, dz, t, ox, oy, oz, from[3], to[3];
+	int hit[3];
 
 	if (by == BL_NO_PLAYER || by == self)
 		return 0;
@@ -526,7 +527,16 @@ int bc_senses_near_miss(const bl_world *w, int self, int by, float miss)
 	if (t <= 0.0f || t > 128.0f)
 		return 0;
 	ox = dx - p->ori.x * t; oy = dy - p->ori.y * t; oz = dz - p->ori.z * t;
-	return ox * ox + oy * oy + oz * oz <= miss * miss;
+	if (ox * ox + oy * oy + oz * oz > miss * miss)
+		return 0;
+	/* its line passes: does it come that far? To where it is nearest him,
+	 * or to within `miss` of there (the wall he stands behind) */
+	from[0] = p->pos.x; from[1] = p->pos.y; from[2] = p->pos.z;
+	to[0] = p->pos.x + p->ori.x * t; to[1] = p->pos.y + p->ori.y * t; to[2] = p->pos.z + p->ori.z * t;
+	if (!m || !bc_lsd_cast_ray(m, from, to, hit))
+		return 1;
+	return t - (((float)hit[0] + 0.5f - from[0]) * p->ori.x + ((float)hit[1] + 0.5f - from[1]) * p->ori.y +
+	            ((float)hit[2] + 0.5f - from[2]) * p->ori.z) <= miss;
 }
 
 float bc_senses_confidence(const bc_senses *s, const bc_sense_cfg *c, int pid, double now)

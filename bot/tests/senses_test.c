@@ -391,6 +391,34 @@ static void test_hurt(void)
 	CHECK(!s.threat.valid && s.hurt_at == 1.0 && s.alert == BC_ALERT_CALM);
 }
 
+/* A ROUND PASSES CLOSE only if it comes that far. (2026-12-03, babel: a man
+ * in cover by the platform, unhit for a minute, kept there by rounds that
+ * struck the platform and the hills 10 and 40 voxels short of him: their
+ * lines passed within 2.5 voxels of him, through the ground.) */
+static void test_near_miss(void)
+{
+	int y, z;
+
+	printf("a near miss is a round that came that near\n");
+	fresh();
+	put(1, 2, 170.5f, 102.0f, -1.0f, 0.0f);                 /* 70 off, his line 1.5 beside the bot */
+	CHECK(bc_senses_near_miss(m, &w, 0, 1, 2.5f));
+	put(1, 2, 170.5f, 104.5f, -1.0f, 0.0f);
+	CHECK(!bc_senses_near_miss(m, &w, 0, 1, 2.5f));         /* 4 beside */
+	put(1, 2, 170.5f, 102.0f, 1.0f, 0.0f);
+	CHECK(!bc_senses_near_miss(m, &w, 0, 1, 2.5f));         /* the other way */
+	put(1, 2, 170.5f, 102.0f, -1.0f, 0.0f);
+	for (y = 98; y <= 106; y++)
+		for (z = GROUND - 5; z < GROUND; z++) bc_map_set(m, 120, y, z, 1);
+	CHECK(!bc_senses_near_miss(m, &w, 0, 1, 2.5f));         /* a wall 20 before him stops it */
+	CHECK(bc_senses_near_miss(NULL, &w, 0, 1, 2.5f));       /* no map known: open air */
+	for (y = 98; y <= 106; y++)
+		for (z = GROUND - 5; z < GROUND; z++) { bc_map_set(m, 120, y, z, 0); bc_map_set(m, 102, y, z, 1); }
+	CHECK(bc_senses_near_miss(m, &w, 0, 1, 2.5f));          /* into the wall he stands behind: he is shot at */
+	put(1, 2, 105.5f, 100.5f, 0.0f, 1.0f);
+	CHECK(bc_senses_near_miss(m, &w, 0, 1, 2.5f));          /* a shot within 6, whichever way */
+}
+
 static void test_board(void)
 {
 	bc_board *b = malloc(sizeof *b);
@@ -458,6 +486,7 @@ int main(void)
 	test_knows();
 	test_hearing();
 	test_hurt();
+	test_near_miss();
 	test_board();
 	bc_sense_cfg_default(&cfg);
 	CHECK(cfg.night_sight == 0);

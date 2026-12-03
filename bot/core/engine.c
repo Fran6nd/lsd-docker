@@ -1882,14 +1882,15 @@ void bc_engine_event(bc_engine *e, const bl_record *rec)
 		if (n < sizeof ev) break;
 		memcpy(&ev, pl, sizeof ev);
 		noise_for_all(e, ev.kind, ev.pos, pid);
-		/* a round that passes close is being shot at, hit or not */
+		/* a round that passes close is being shot at, hit or not (one
+		 * that struck something on its way did not pass) */
 		if (ev.kind == BL_S_SHOT && pid != BL_NO_PLAYER && e->have_world) {
 			int i;
 
 			for (i = 0; i < e->max_bots; i++) {
 				bc_bot *b = &e->bots[i];
 
-				if (!b->used || !b->alive || !bc_senses_near_miss(&e->w, b->pid, pid, 2.5f))
+				if (!b->used || !b->alive || !bc_senses_near_miss(e->have_map ? e->map : NULL, &e->w, b->pid, pid, 2.5f))
 					continue;
 				bc_senses_shot_at(&b->senses, &b->rng, &e->w, b->pid, b->level, ev.pos, pid, 1, e->now);
 				if (b->senses.fire_since == e->now) b->jolt = 1;

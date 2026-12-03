@@ -75,7 +75,9 @@
  * BEARING, so a poor bot turns to the wrong doorway and stays there.
  *
  * BEING SHOT AT (new) is wider than being hurt: a round passing within
- * 2.5 voxels, a shot going off within 6, a team-mate killed within 12.
+ * 2.5 voxels -- or striking what stands that near before him; not one
+ * that struck a hill or a platform on its way --, a shot going off within
+ * 6, a team-mate killed within 12.
  * It gives the same kind of place as a hit, less surely (bc_senses_shot_at),
  * and is what `under_fire` reads: the reason to duck, find cover, fall back.
  *
@@ -270,8 +272,13 @@ void bc_senses_shot_at(bc_senses *s, bc_rng *rng, const bl_world *w, int self, i
                        bl_vec3 from, int by, int kind, double now);
 
 /* Did a round fired by `by` (his place and facing as the world has them)
- * pass within `miss` voxels of `self`, or go off within 6 of it? */
-int bc_senses_near_miss(const bl_world *w, int self, int by, float miss);
+ * pass within `miss` voxels of `self` (or strike what stands no more than
+ * that before him), or go off within 6 of him? What struck something
+ * farther off never came to him: on a map with ground in it that was a
+ * quarter of the rounds whose LINE passes a man, and nine in ten of those
+ * that kept men in cover for minutes on end, unhit, at fire that could not
+ * reach them (babel, 2026-12-03). m NULL: open air. */
+int bc_senses_near_miss(const bc_map *m, const bl_world *w, int self, int by, float miss);
 
 /* How far a noise of this kind carries to a bot of this level. */
 float bc_hear_range(int kind, int level);
