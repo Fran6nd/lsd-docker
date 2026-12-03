@@ -73,6 +73,7 @@ DONE (commit), BLOCKED (on what).
 | 38 | Babel construction erratic: single lines that never connect; blueprints built whole and connected, not stopped at reachability nor replaced by route-builds | TODO (step 3) |
 | 39 | "On my way" (fr/es/zh/ru) from a free bot when a person or leader orders; one says when all are busy | TODO (step 4) |
 | 40 | Zombie gamemode (owner: "zombie team named Zoombie, spades only, bot only, players cannot join it"; renamed Zombie on his word, 3 Dec): gamemode `zombie` (catalog/gamemodes/zombie), tree bot/trees/zombie.bt, the bots-only team rule shared with the range as lib_team_lock | REVIEW (tests/zombie_test.lua; no live run; no engine word missing: `fight` with no round is the melee); 3 Dec, on his word: a zombie KNOWS where every survivor is (engine setting `knows`), appears out of every survivor's sight, `zombie_night` asked by each setup; a live run by night and by day: the player found and killed, 0% stale. a man above them is brought down whatever he is on: the word `fell` (a cut the horde shares) and a stair dug into the land (bot/tools/hordegames: 12 of 24 scenes never ended, all do now; live: a 3x3 tower and a house, down in some 22 s). The stair also changed babel, whose bots dig (32 games: captures 5.5 to 7.3 a game, falls 85 to 174, stairs cut 15 to 41, stale 0.35% to 0.47%, worst game 1.74%): look at the falls |
+| 41 | Babel: how bots destroy the enemy's stairs (owner, 3 Dec: both ways): (a) raids in groups of 3-4 that gather, set out and stay together, some cutting while the others cover; (b) from a distance where they have grenades or a rocket, the spade at the stair as the fallback. Each its own commit, measured by babelgames over the same seeds | TODO (engine agent, after the falls) |
 
 ## Log
 
@@ -1380,4 +1381,4 @@ DONE (commit), BLOCKED (on what).
   each first stair up at the start, as babelgames -u plays them): 474
   runs of dig_weakest on master, none within 7 voxels of its cut; 222 of
   277 raiders' lives end shot, after some 33 s. Three variants of babel.bt's
-  "enemy far off" line change none of that. With the owner: raids in a group.
+  "enemy far off" line change none of that. The owner chose: item 41.
