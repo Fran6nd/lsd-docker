@@ -217,10 +217,20 @@ took it and by what) and `up high` (man-minutes 12 voxels or more over
 the ground). Set falls against the last: a change that puts more men up
 there has more of them fall, and that is no new defect.
 
+`back and forth` is what the owner sees and calls that: the share of the
+time lived spent walking back over one's own ground of the last 30 s,
+having been 5 voxels or more from it, on the stair, on the platform and on
+the ground (carriers left out; `bot/tools/backforth.h` says exactly what
+it is and what it misses, and any tool with living bots can use it). Under
+it, what they ran as they walked back, what they ran at all on the way out
+or back, and the pairs. Those say where to look; what turned a man round
+is read in his story (`-w`).
+
     build/bin/babelgames -n 32                        # from nothing, 300 s each, some 12 minutes
     BC_TREES=/tmp/trees build/bin/babelgames -n 32    # the same games with other trees
     build/bin/babelgames -n 16 -t 180 -u              # each first stair up at the start
     build/bin/babelgames -n 8 -m some.vxl -v          # a real map, a line a game
+    build/bin/babelgames -n 1 -w "do fight" | grep ^back:   # each turn back with a fight in it: what he ran, from where to where
 
 Compare over the SAME seeds, and give the difference with its standard
 error. Over 32 games that error is about half a capture a game, so a

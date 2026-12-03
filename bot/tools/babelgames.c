@@ -1,7 +1,7 @@
 /* babelgames.c -- many games of babel on the simulated server, as a table
  *
  *   babelgames [-n games] [-s first seed] [-t seconds] [-b bots a team]
- *              [-u] [-m map.vxl] [-v]
+ *              [-u] [-m map.vxl] [-v] [-w word]
  *
  *     -n 16    games, each with its own bots (seed, seed + 1, ...)
  *     -s 11    the first game's seed
@@ -11,6 +11,8 @@
  *              it they build from nothing
  *     -m FILE  a real map (.vxl); without it the tests' generated hills
  *     -v       a line a game too
+ *     -w WORD  the story of every turn back (backforth.h) in which an action
+ *              with that in it was run: what he ran, from where to where
  *
  * The world is the tests' (tests/babel_world.h, held to the real scripts by
  * tests/babel_world_test.lua), the trees those of BC_TREES or ./trees: run
@@ -35,11 +37,16 @@
  *             set against: more men up there fall more;
  *   stale     the engine's own count (TREES' stale: engine.c), its mean,
  *             the worst game, the longest stretch and what the bot ran;
+ *   back and forth   time spent walking back over one's own ground, on a
+ *             stair (3 voxels or more over the ground), on the platform and
+ *             on the ground, and what they ran out and back (backforth.h
+ *             says what that is and what it misses);
  *   while a team's stair is not whole, what its living men ran: the action
  *             with the tree it is written in;
  *   raiders   lives of the men who run dig_weakest: how long, how near the
  *             other stair's weakest step they came, how they ended. */
 #include "../tests/babel_world.h"
+#include "backforth.h"
 #include <unistd.h>
 
 enum { MEN = 2 * 32, WHAT = 400, GAMES = 256 };
@@ -47,7 +54,7 @@ enum { MEN = 2 * 32, WHAT = 400, GAMES = 256 };
 typedef struct { char name[96]; int n; } tally;
 static tally what[WHAT];
 static int whats, what_all;
-static int team_n, whole_n, up_n, pick_n, caps, kills, falls, lives, life_near[3], life_shot, life_fell, part_still;
+static int team_n, whole_n, up_n, pick_n, caps, kills, kills_by[2], falls, lives, life_near[3], life_shot, life_fell, part_still;
 static double whole_s[GAMES * 2], share, up_s, stale_s[GAMES], longest, life_s, cap_g[GAMES], alive_s, unfinished_s;
 static char longest_why[160];
 static double high_s, plat_s, lived_s;
@@ -59,6 +66,7 @@ typedef struct { double at; int by, how, x, y; } taken;
 enum { TAKEN = 16 };
 static taken took[TAKEN];                   /* the last ones, a ring */
 static int tooks;
+static bf_man trail[MEN];
 static int threw_raiding[MEN];              /* the last grenade he threw, he threw as a raider */
 static int cut_by[2][HOWS], cut_unknown;    /* [0: the other team, 1: its own] */
 static int fell_kept, fell_gone[3][HOWS], fell_unknown;     /* [himself, a mate, an enemy] */
@@ -108,6 +116,19 @@ static void count(const char *name)
 	what[i].n++;
 }
 
+/* what he runs, for backforth.h: the action, and of a fight whether it walks
+ * him to the man (or to where he was) or keeps him about where he is */
+static void does(const bc_bot *b, char *out, size_t n)
+{
+	int id[64], k = b->forest && b->bt ? bt_state_running(b->forest, b->bt, b->tree, id, 64) : 0;
+	bt_node nd;
+
+	snprintf(out, n, "(nothing)");
+	if (k <= 0 || !bt_forest_node(b->forest, id[k - 1], &nd)) return;
+	snprintf(out, n, "%s%s", nd.text,
+	         strncmp(nd.text, "do fight", 8) != 0 ? "" : b->wish.move == BC_MOVE_GOTO ? ": to him" : ": about here");
+}
+
 static int raiding(const bc_bot *b)
 {
 	char r[96];
@@ -154,6 +175,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 	static struct { int alive, raider, nades, floor[4][3], floors, high; double from, air; float near; bc_v3 at; const taken *lost; int kept; taken lost_to; } m[MEN];
 
 	memset(m, 0, sizeof m);
+	for (i = 0; i < MEN; i++) bf_lose(&trail[i]);
 	memset(threw_raiding, 0, sizeof threw_raiding);
 	tooks = 0;
 	if (map) {
@@ -233,6 +255,16 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 				plat_s += (feet < 1.5f) / 60.0;
 				lived_s += 1 / 60.0;
 			}
+			if (!p->alive || s->intel_holder[0] == i) {
+				bf_lose(&trail[i]);
+			} else if (b && k % (60 / BF_HZ) == 0) {
+				float feet = bc_body_feet(&p->body);
+				char r[64];
+
+				does(b, r, sizeof r);
+				bf_see(&trail[i], i, now, p->body.pos.x, p->body.pos.y, feet,
+				       feet < 1.5f ? 1 : (float)bw_ground(s, (int)p->body.pos.x, (int)p->body.pos.y) - feet >= 3.0f ? 0 : 2, r);
+			}
 			if (m[i].alive && !p->alive) {
 				if (p->hit_by == BL_NO_PLAYER) {
 					const taken *l = m[i].lost;
@@ -304,9 +336,11 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 	pick_n += pick >= 0;
 	caps += s->caps[1] + s->caps[2]; cap_g[game] = s->caps[1] + s->caps[2];
 	kills += s->kills[1] + s->kills[2];
+	kills_by[0] += s->kills[1]; kills_by[1] += s->kills[2];
 	falls += fell;
 	stale_s[game] = alive ? 100.0 * stale / alive : 0.0;
 	if (lng > longest) longest = lng;
+	bf_game();
 	if (verbose)
 		printf("seed %u: whole stair at %.0f / %.0f s, best %.0f%% / %.0f%% at the end; on the platform %.0f / %.0f s; captures %d %d, kills %d, falls %d, cuts %d; stale %.2f%%, longest %.0f s\n",
 		       seed, whole[0], whole[1], 100 * end[0], 100 * end[1], first_up[0], first_up[1], s->caps[1], s->caps[2],
@@ -322,7 +356,7 @@ int main(int argc, char **argv)
 	const char *map = NULL;
 	double cs = 0, cs2 = 0, ss = 0, sm = 0;
 
-	while ((c = getopt(argc, argv, "n:s:t:b:um:v")) != -1)
+	while ((c = getopt(argc, argv, "n:s:t:b:um:vw:")) != -1)
 		switch (c) {
 		case 'n': n = atoi(optarg); break;
 		case 's': seed = (uint32_t)strtoul(optarg, NULL, 10); break;
@@ -331,8 +365,9 @@ int main(int argc, char **argv)
 		case 'u': up = 1; break;
 		case 'm': map = optarg; break;
 		case 'v': verbose = 1; break;
+		case 'w': bf_tell = optarg; break;
 		default:
-			fprintf(stderr, "usage: babelgames [-n games] [-s seed] [-t seconds] [-b bots a team] [-u] [-m map.vxl] [-v]\n");
+			fprintf(stderr, "usage: babelgames [-n games] [-s seed] [-t seconds] [-b bots a team] [-u] [-m map.vxl] [-v] [-w word]\n");
 			return 2;
 		}
 	if (n < 1 || n > GAMES || secs < 10 || size < 1 || size > 32) {
@@ -347,8 +382,8 @@ int main(int argc, char **argv)
 	printf("babel, %d games of %d s, %d bots a team, %s, stairs %s\n", n, secs, size, map ? map : "generated hills", up ? "up at the start" : "from nothing");
 	printf("stairs: %d of %d teams had a whole one, the median of those at %.0f s; the best stair at the end %.0f%% of its steps\n",
 	       whole_n, team_n, whole_n ? whole_s[whole_n / 2] : -1.0, 100 * share / team_n);
-	printf("play: captures %d (%.1f a game, sd %.1f), intel picked up in %d games, kills %d; on the platform %d of %d teams, the mean of those at %.0f s\n",
-	       caps, cs / n, sqrt(cs2 / n - cs / n * cs / n), pick_n, kills, up_n, team_n, up_n ? up_s / up_n : -1.0);
+	printf("play: captures %d (%.1f a game, sd %.1f), intel picked up in %d games, kills %d (%d and %d by team); on the platform %d of %d teams, the mean of those at %.0f s\n",
+	       caps, cs / n, sqrt(cs2 / n - cs / n * cs / n), pick_n, kills, kills_by[0], kills_by[1], up_n, team_n, up_n ? up_s / up_n : -1.0);
 	for (c = cut_unknown, i = 0; i < HOWS; i++) c += cut_by[0][i] + cut_by[1][i];
 	printf("cuts: %d stairs;", c);
 	for (i = 0; i < HOWS; i++) printf(" %s %d%s", HOW[i], cut_by[0][i], i + 1 < HOWS ? "," : "");
@@ -363,6 +398,7 @@ int main(int argc, char **argv)
 	printf("\nup high: %.0f man-minutes of %.0f lived (%.0f on the platform), %.2f falls a minute of them\n", high_s / 60, lived_s / 60, plat_s / 60,
 	       high_s > 0 ? 60 * falls / high_s : 0.0);
 	printf("stale: mean %.2f%%, worst game %.2f%%, longest %.0f s: %s\n", ss / n, sm, longest, longest_why);
+	bf_print((const char *const[BF_GROUNDS]){ "the stair", "the platform", "the ground" }, 16);
 	printf("raiders: %d lives, mean %.0f s; came within 7 of the stair's weakest step in %d, 20 in %d, 60 in %d; shot %d, fell %d\n",
 	       lives, lives ? life_s / lives : 0.0, life_near[0], life_near[1], life_near[2], life_shot, life_fell);
 	if (what_all) {

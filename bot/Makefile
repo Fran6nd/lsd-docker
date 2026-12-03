@@ -69,7 +69,7 @@ $(B)/bin/botd: $(patsubst botd/%.c,$(B)/botd/%.o,$(BOTD)) $(LINK_OBJ) $(B)/libbo
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ -lm -lpthread
 
 # a tool is one file with its own main(), over the core (and the tests' worlds)
-$(B)/bin/%: tools/%.c $(B)/libbotcore.a $(wildcard tests/*.h)
+$(B)/bin/%: tools/%.c $(B)/libbotcore.a $(wildcard tests/*.h tools/*.h)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(STRICT) $(INC) -D_POSIX_C_SOURCE=200809L $< $(B)/libbotcore.a -lm -o $@
 
