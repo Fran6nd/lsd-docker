@@ -321,9 +321,10 @@ bt_status bc_do_dig_at(void *bot, const bt_args *a, float dt)
  * starts; a team-mate come onto what it drops meanwhile, it gives that
  * cut up (FAILURE: the tree chooses again). HOW it is cut is
  * the cheapest it has, block by block: the weapon the tree names (an
- * item: `dig_weakest @breach 6 rocket`), a grenade -- both from where it
- * stands, at a block in its sight, the grenade landing on it (the
- * server's 3x3x3) and it clear of the blast -- else dug as dig_at digs. SUCCESS when the cut is made (or the
+ * item: `dig_weakest @breach 6 rocket`), a grenade -- both at a block in
+ * its sight, the grenade landing on it (the server's 3x3x3) and it clear
+ * of the blast: from where it stands, else from a place it can be hit from
+ * (far_stand), which it goes to --, else dug as dig_at digs. SUCCESS when the cut is made (or the
  * blocks went otherwise); FAILURE nothing there drops anything (but with
  * a team-mate on it), a team-mate came onto it, digging not allowed, no
  * way near, 15 s on one voxel. */
@@ -335,25 +336,55 @@ static int open_face(const bc_map *m, int x, int y, int z)
 	       !bc_map_solid(m, x, y, z + 1) || !bc_map_solid(m, x, y, z - 1);
 }
 
-/* a face of the voxel open to the air, in clear sight of the eye: what a
- * grenade or a weapon is aimed at (from any distance; the spade's own
- * rule, with its reach, is bc_nav_sees_edit) */
-static int face_in_sight(const bc_bot *b, int x, int y, int z, bl_vec3 *at)
+/* CAN IT BE HIT FROM AN EYE THERE, and where to aim: what a weapon that
+ * works from afar is asked of a place to stand (far_stand), and of where
+ * the bot is now */
+typedef int (*hits_from)(const bc_engine *e, bl_vec3 eye, int x, int y, int z, bl_vec3 *mark);
+
+/* a straight line: a face of the voxel open to the air, in clear sight of
+ * the eye -- its top first: what a grenade lands on and lies on till it
+ * bursts (the spade's own rule, with its reach, is bc_nav_sees_edit) */
+static const int8_t FACES[6][3] = { {0,0,-1}, {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1} };
+
+static int line_hits(const bc_engine *e, bl_vec3 eye, int x, int y, int z, bl_vec3 *mark)
 {
-	/* the top first: what a grenade lands on and lies on till it bursts */
-	static const int8_t f[6][3] = { {0,0,-1}, {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1} };
-	const bc_engine *e = b->e;
-	bl_vec3 eye = bc_me(b)->pos, p;
 	int i;
 
 	for (i = 0; i < 6; i++) {
-		if (bc_map_solid(e->map, x + f[i][0], y + f[i][1], z + f[i][2]))
+		bl_vec3 p;
+
+		if (bc_map_solid(e->map, x + FACES[i][0], y + FACES[i][1], z + FACES[i][2]))
 			continue;
-		p.x = (float)x + 0.5f + 0.55f * (float)f[i][0];
-		p.y = (float)y + 0.5f + 0.55f * (float)f[i][1];
-		p.z = (float)z + 0.5f + 0.55f * (float)f[i][2];
+		p.x = (float)x + 0.5f + 0.55f * (float)FACES[i][0];
+		p.y = (float)y + 0.5f + 0.55f * (float)FACES[i][1];
+		p.z = (float)z + 0.5f + 0.55f * (float)FACES[i][2];
 		if (bc_sight_clear(e->map, eye, p)) {
-			if (at) *at = p;
+			if (mark) *mark = p;
+			return 1;
+		}
+	}
+	return 0;
+}
+
+/* a grenade's arc: at a voxel it sees (a face of it in sight), aimed at an
+ * open face -- its top first: what a lob lands on, seen or not from below
+ * -- that lands with the voxel in its crater, the thrower clear of it */
+static int arc_hits(const bc_engine *e, bl_vec3 eye, int x, int y, int z, bl_vec3 *mark)
+{
+	bl_vec3 p, vel;
+	float flight;
+	int i;
+
+	if (!line_hits(e, eye, x, y, z, NULL))
+		return 0;
+	for (i = 0; i < 6; i++) {
+		if (bc_map_solid(e->map, x + FACES[i][0], y + FACES[i][1], z + FACES[i][2]))
+			continue;
+		p.x = (float)x + 0.5f + 0.55f * (float)FACES[i][0];
+		p.y = (float)y + 0.5f + 0.55f * (float)FACES[i][1];
+		p.z = (float)z + 0.5f + 0.55f * (float)FACES[i][2];
+		if (bc_grenade_lands(e->map, eye, p, x, y, z, &vel, &flight)) {
+			if (mark) *mark = p;
 			return 1;
 		}
 	}
@@ -362,31 +393,57 @@ static int face_in_sight(const bc_bot *b, int x, int y, int z, bl_vec3 *at)
 
 static int in_sight(const bc_bot *b, int x, int y, int z)
 {
-	return face_in_sight(b, x, y, z, NULL);
+	return line_hits(b->e, bc_me(b)->pos, x, y, z, NULL);
 }
 
-/* a grenade from where it stands at a voxel it sees (a face of it in
- * sight), aimed at an open face -- its top first: what a lob lands on,
- * seen or not from below -- that lands with the voxel in its crater: the
- * aim in *mark */
 static int grenade_takes(const bc_bot *b, int x, int y, int z, bl_vec3 *mark)
 {
-	static const int8_t f[6][3] = { {0,0,-1}, {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1} };
-	const bc_engine *e = b->e;
-	bl_vec3 eye = bc_me(b)->pos, p, vel;
-	float flight;
-	int i;
+	return arc_hits(b->e, bc_me(b)->pos, x, y, z, mark);
+}
 
-	if (!in_sight(b, x, y, z))
-		return 0;
-	for (i = 0; i < 6; i++) {
-		if (bc_map_solid(e->map, x + f[i][0], y + f[i][1], z + f[i][2]))
-			continue;
-		p.x = (float)x + 0.5f + 0.55f * (float)f[i][0];
-		p.y = (float)y + 0.5f + 0.55f * (float)f[i][1];
-		p.z = (float)z + 0.5f + 0.55f * (float)f[i][2];
-		if (bc_grenade_lands(e->map, eye, p, x, y, z, &vel, &flight)) {
-			if (mark) *mark = p;
+/* WHERE TO STAND TO HIT IT FROM AFAR: of the floors within r of the voxel,
+ * a column in two, the nearest to the bot it can be hit from (`hits`) --
+ * near across the ground, and far rather on its own level than up or down
+ * (a platform's edge before the ground under it): the route to it is the
+ * mover's to find, and one it found no way to is passed over (no_way_to).
+ * Into b->bld.from; 0 for none among the FAR_LOOKS nearest. */
+enum { FAR_LOOKS = 160 };
+
+static int far_stand(bc_bot *b, int x, int y, int z, int r, hits_from hits)
+{
+	const bc_engine *e = b->e;
+	const bl_player *me = bc_me(b);
+	struct { float d; bc_nav_node n; } c[FAR_LOOKS];
+	int sx, sy, i, n = 0;
+
+	for (sy = y - r; sy <= y + r; sy += 2)
+		for (sx = x - r; sx <= x + r; sx += 2) {
+			uint64_t st;
+
+			if (!bc_map_in(sx, sy, 0) || (sx - x) * (sx - x) + (sy - y) * (sy - y) > r * r)
+				continue;
+			for (st = bc_map_stand_bits(bc_map_col(e->map, sx, sy)); st; st &= st - 1) {
+				bc_nav_node s;
+				float dx = (float)sx + 0.5f - me->pos.x, dy = (float)sy + 0.5f - me->pos.y, d;
+
+				s.x = (int16_t)sx; s.y = (int16_t)sy; s.z = (int16_t)bc_ctz64(st);
+				if (s.z >= BC_MAP_WATER_Z || no_way_to(b, s))
+					continue;
+				d = sqrtf(dx * dx + dy * dy) + 3.0f * fabsf((float)s.z - 2.25f - me->pos.z);
+				if (n == FAR_LOOKS && d >= c[n - 1].d)
+					continue;
+				for (i = n < FAR_LOOKS ? n++ : n - 1; i > 0 && c[i - 1].d > d; i--)
+					c[i] = c[i - 1];
+				c[i].d = d;
+				c[i].n = s;
+			}
+		}
+	for (i = 0; i < n; i++) {
+		bl_vec3 eye;
+
+		eye.x = (float)c[i].n.x + 0.5f; eye.y = (float)c[i].n.y + 0.5f; eye.z = (float)c[i].n.z - 2.25f;
+		if (hits(e, eye, x, y, z, NULL)) {
+			b->bld.from = c[i].n;
 			return 1;
 		}
 	}
@@ -503,6 +560,52 @@ static int choose_cut(bc_bot *b, bl_vec3 at, int r, int with_item, int with_gren
 	return best;
 }
 
+/* To a place the voxel can be hit from, and there a moment for the throw
+ * (the caller's, tried each tick wherever the bot is). b->bld.afar: 0 none
+ * looked for yet, else which try is under way; past FAR_TRIES it is given
+ * up, and the spade's turn. RUNNING on the way and there; FAILURE given up. */
+enum { FAR_TRIES = 4 };
+static const double FAR_SECS = 4.0;         /* there, and it cannot be done after all: another place */
+
+static bt_status from_afar(bc_bot *b, const bc_nav_node *v, bl_vec3 at, int r, hits_from hits)
+{
+	bc_engine *e = b->e;
+	bl_vec3 stand;
+	int st;
+
+	if (b->bld.afar == 0) {
+		b->bld.dx = -1;                 /* (`from` is this stand's now) */
+		if (!far_stand(b, v->x, v->y, v->z, r, hits)) {
+			b->bld.afar = FAR_TRIES + 1;
+			return BT_FAILURE;
+		}
+		b->bld.afar = 1;
+	}
+	stand.x = (float)b->bld.from.x + 0.5f; stand.y = (float)b->bld.from.y + 0.5f;
+	stand.z = (float)b->bld.from.z - 2.25f;
+	st = bc_move_to_raw(b, stand, 0.0f);
+	bc_fire_at_will(b);
+	if (st != BC_MV_FAILED && st != BC_MV_ARRIVED) {
+		b->bld.until = e->now + EDIT_SECS;
+		return BT_RUNNING;
+	}
+	if (st == BC_MV_ARRIVED && b->bld.until - e->now > EDIT_SECS - FAR_SECS) {
+		b->wish.move = BC_MOVE_NONE;
+		if (b->wish.fire_pid < 0) {
+			b->wish.look = BC_LOOK_POINT;
+			b->wish.look_at = at;
+		}
+		return BT_RUNNING;
+	}
+	no_way_noted(b, b->bld.from);
+	b->bld.until = e->now + EDIT_SECS;
+	if (++b->bld.afar > FAR_TRIES || !far_stand(b, v->x, v->y, v->z, r, hits)) {
+		b->bld.afar = FAR_TRIES + 1;
+		return BT_FAILURE;
+	}
+	return BT_RUNNING;
+}
+
 bt_status bc_do_dig_weakest(void *bot, const bt_args *a, float dt)
 {
 	bc_bot *b = bot;
@@ -526,6 +629,7 @@ bt_status bc_do_dig_weakest(void *bot, const bt_args *a, float dt)
 		b->bld.started = 1;
 		b->bld.dx = -1;             /* which voxel of the cut it stands for: none yet */
 		b->bld.blast = 0;
+		b->bld.afar = 0;
 		b->bld.until = e->now + EDIT_SECS;
 	} else if (cut_drops_mate(b)) {
 		/* a team-mate came onto what it would drop: not this cut, now */
@@ -553,11 +657,12 @@ bt_status bc_do_dig_weakest(void *bot, const bt_args *a, float dt)
 		b->bld.blast = 0;
 		/* HOW, the cheapest it has: the weapon the tree named, a grenade,
 		 * then the spade -- the first two from where it stands, at a block
-		 * in its sight */
+		 * in its sight; or from a place that will do, gone to */
 		if (b->nade.phase == 0 && in_sight(b, v->x, v->y, v->z)) {
 			if (item && bc_item_use_at(b, item, c)) {
 				b->bld.blast = 1;
 				b->bld.edit_at = e->now + 3.0;      /* a weapon's flight, and the blast */
+				b->bld.until = e->now + EDIT_SECS;
 				return BT_RUNNING;
 			}
 		}
@@ -571,8 +676,16 @@ bt_status bc_do_dig_weakest(void *bot, const bt_args *a, float dt)
 			if (t == BT_SUCCESS) {
 				b->bld.blast = 1;
 				b->bld.edit_at = e->now + (double)b->nade.fuse + 0.5;
+				b->bld.until = e->now + EDIT_SECS;
 				return BT_RUNNING;
 			}
+		}
+		with_item = item && bc_item_count(b, item) > 0;
+		if (b->bld.afar <= FAR_TRIES && (with_item || me->grenades > 0)) {
+			bt_status t = from_afar(b, v, c, with_item ? 48 : 36, with_item ? line_hits : arc_hits);
+
+			if (t == BT_RUNNING)
+				return t;
 		}
 		if (b->bld.dx != k) {
 			/* this voxel's own stand */

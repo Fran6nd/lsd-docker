@@ -15,6 +15,10 @@
  *   - at least UP_MIN of them have stood on the platform;
  *   - the intel is picked up;
  *   - a step of the other stair's top three is broken;
+ *   - and it is cut from the platform with a grenade, before anybody has
+ *     gone down there (2026-12-03, the owner: stairs broken "from a
+ *     distance"; until then no raider ever cut one in a game: they went
+ *     down to it and were shot on the way);
  *   - none stood at the top all the while (from 5 s on), none of those
  *     on the platform at the end runs nothing ("idle");
  *   - none dies: nobody of theirs is about, and a stretch of a stair is
@@ -59,6 +63,7 @@ int main(void)
 {
 	bs_sim *s = bs_new(BW_G, TEAM + 1);
 	bw_stairs st;
+	int had = 0, nade_cut = 0, down = 0;
 	int i, k, up = 0, stayed_top = 0, broken = 0, idle_up = 0, dead = 0;
 	int was_up[TEAM], top_all[TEAM], campers = 0;
 	bc_v3 anchor[TEAM];
@@ -101,6 +106,15 @@ int main(void)
 				}
 			}
 		}
+		{
+			/* five steps or more gone at once to a grenade, nobody having
+			 * set foot past the platform's edge on their side */
+			int now = bw_built(s, 2, 0, &st);
+
+			for (i = 0; i < TEAM; i++) down |= s->p[i].body.pos.x > 306.5f;
+			if (had - now >= 5 && s->time - s->nade_at < 1.0 && !down) nade_cut = 1;
+			had = now;
+		}
 		for (i = 0; i < 3; i++)
 			if (!bc_map_solid(s->truth, bw_step_x(2, i), BW_ROW, 2 + i)) { broken = 1; break; }
 	}
@@ -124,6 +138,7 @@ int main(void)
 	CHECK(up >= UP_MIN * TEAM);
 	CHECK(s->pickups[1] >= 1);
 	CHECK(broken);
+	CHECK(nade_cut);
 	CHECK(stayed_top == 0);
 	CHECK(idle_up == 0);
 	CHECK(dead == 0);

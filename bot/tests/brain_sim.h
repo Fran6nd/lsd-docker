@@ -106,6 +106,7 @@ typedef struct bs_sim {
 	bs_action ac[BS_AC_MAX];
 	int ac_n;
 	bs_nade nade[BS_NADES];
+	double nade_at;             /* when one last went off */
 
 	int pings, ping_by[BL_MAX_PLAYERS], refused, edits, lines, kills[3], nades_thrown;
 	int vis_refused;            /* edits refused: no face of it in the eye's sight (lib_botlink's rule),
@@ -435,6 +436,7 @@ static inline bs_sim *bs_new(int ground_z, int max_bots)
 	s->world_every = 2;
 	s->budget = 3000;
 	s->respawn = -1.0;
+	s->nade_at = -1e9;
 	host.ctx = s;
 	host.log = bs_log;
 	host.action = bs_action_cb;
@@ -918,6 +920,7 @@ static inline void bs_bursts(bs_sim *s)
 
 		if (!n->live || s->time < n->at) continue;
 		n->live = 0;
+		s->nade_at = s->time;
 		for (k = 0; k < BL_MAX_PLAYERS; k++) {
 			bs_player *t = &s->p[k];
 			bl_vec3 body;

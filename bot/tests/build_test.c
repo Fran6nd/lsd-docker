@@ -345,6 +345,42 @@ static void ranged_pass(int grenades, const char *item, int propped, float from_
 	bs_free(s);
 }
 
+/* A PLACE TO THROW FROM (babel, 2026-12-03: raids stood at the platform's
+ * edge, 20 to 30 off the cut and over it, three grenades each, and went
+ * down the stair to dig it). A raider on a platform, 30 back from its edge,
+ * their stair under that edge: from where he is no grenade reaches the cut;
+ * from nearer the edge one does. He goes there, throws, and it falls: he
+ * never sets foot on it. */
+static void test_throwing_stand(void)
+{
+	enum { P = 8, EDGE = 275 };
+	bs_sim *s = bs_new(G, 4);
+	int i, k, steps = G - P - 1, whole = 0, left = 0, cut_at = -1, off = 0, x = EDGE + 1 + steps / 2, z = P + 1 + steps / 2;
+
+	printf("dig_weakest, no grenade reaching it from here: to a place one does\n");
+	bs_box(s, 226, 240, P, EDGE, 271, P, 1);
+	for (k = 0; k < steps; k++)
+		bs_box(s, EDGE + 1 + k, 255, P + 1 + k, EDGE + 1 + k, 255, P + 2 + k, 1);
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "edit=dig");
+	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+	say_place(s, "breach", (float)x + 0.5f, 255.5f, (float)z + 0.5f);
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo dig_weakest @breach 6\n\twait 1\n");
+	bs_add(s, 0, 1, 2, 10, BL_GUN_RIFLE, 4100u, (float)EDGE - 30.0f, 255.5f, 1, 0);
+	for (k = 0; k < steps; k++) whole += bc_map_solid(s->truth, EDGE + 1 + k, 255, P + 1 + k);
+	for (i = 0; i < 60 * 40 && cut_at < 0; i++) {
+		bs_step(s);
+		off |= bc_body_feet(&s->p[0].body) > (float)P + 0.5f;
+		for (left = k = 0; k < steps; k++) left += bc_map_solid(s->truth, EDGE + 1 + k, 255, P + 1 + k);
+		if (left < whole - 5) cut_at = i;
+	}
+	printf("  %d steps, %d left after %.1f s; %d grenades thrown, spade digs %d; he left the platform: %s\n", whole, left, i / 60.0,
+	       s->nades_thrown, s->edits, off ? "yes" : "no");
+	CHECK(cut_at >= 0 && s->nades_thrown >= 1);
+	CHECK(s->edits == 0 && !off);
+	bs_free(s);
+}
+
 static void test_ranged_cut(void)
 {
 	int fell, climbed, digs, px = SX0 - base_k() / 2;
@@ -991,6 +1027,7 @@ int main(void)
 	test_stair();
 	test_perch();
 	test_dig_weakest();
+	test_throwing_stand();
 	test_ranged_cut();
 	test_widen();
 	test_pillar();

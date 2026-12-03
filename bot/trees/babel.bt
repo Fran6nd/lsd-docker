@@ -62,6 +62,13 @@ pick every=1 sticky=0.2 noise=0
 		select
 			do build_part leader
 			do follow leader
+	option none distance @breach < 30 x6      # their stair in a grenade's reach -- from the platform's edge over it, or from under it --: whoever it is breaks it, over the fight in sight (he is shot at all the same), under being shot at
+		seq
+			if fact breach
+			if grenades > 0
+			cooldown 8
+				limit 12
+					do dig_weakest @breach 6  # (a place to throw from is looked for: the platform's edge)
 	option none enemy_visible 3 x5            # somebody in sight, or just gone behind something: the fight it is in
 		tree babel_contact
 	option none fact stairs_wanted x2         # its team's stair was cut lately: a leader orders one more, up to the platform's edge over its spawn

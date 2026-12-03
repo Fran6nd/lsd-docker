@@ -287,7 +287,8 @@ typedef struct bc_bot {
 	 * skill_cover.c, skill_tactics.c) */
 	bc_gaze gaze;
 	struct { double until, edit_at; uint8_t started; int8_t dx, dy; uint8_t n_cut; uint8_t blast; uint8_t line;
-	         uint8_t fell, pad_;    /* fell: cut[0] is its voxel of a cut the team shares, for a place on the floor fell_from */
+	         uint8_t afar;          /* the place to hit a cut from that it is trying (from_afar) */
+	         uint8_t fell;          /* fell: cut[0] is its voxel of a cut the team shares, for a place on the floor fell_from */
 	         int16_t fell_from;
 	         bc_nav_node line_to;   /* line set: the build is a block line to here (build_part's runs) */
 	         bc_nav_node from; bc_nav_node cut[2];
