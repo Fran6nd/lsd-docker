@@ -207,9 +207,15 @@ it `babel_parity_test` fails).
 WHAT BABEL'S BOTS DO IS SAID FROM MANY GAMES, NEVER ONE.
 `bot/tools/babelgames.c` (`make -C bot tools`; run it from `bot/`) plays
 them on the simulated server and prints a table: how many teams had a
-whole stair and when, captures, kills, falls, stairs cut, stale time,
-raiders' lives, and what the bots ran while their stair was not whole, by
-the tree it is written in.
+whole stair and when, captures, kills, stale time, raiders' lives, and
+what the bots ran while their stair was not whole, by the tree it is
+written in. Three lines are about stairs broken and men falling:
+`cuts` (who cut each stair and by what: a raider -- a bot running
+`dig_weakest` -- with the spade or a grenade, anybody else's grenade, a
+route's dig; or its own team), `falls` (the floor was still there, or who
+took it and by what) and `up high` (man-minutes 12 voxels or more over
+the ground). Set falls against the last: a change that puts more men up
+there has more of them fall, and that is no new defect.
 
     build/bin/babelgames -n 32                        # from nothing, 300 s each, some 12 minutes
     BC_TREES=/tmp/trees build/bin/babelgames -n 32    # the same games with other trees

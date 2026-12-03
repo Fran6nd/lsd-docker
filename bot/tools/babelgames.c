@@ -23,9 +23,16 @@
  * What it says, over all the games:
  *   stairs    of the teams, how many had a whole stair and when the first
  *             was; the steps of the best stair at the end (a share of it);
- *   play      captures, kills, deaths by falling, the intel picked up, a
- *             team's first man on the platform, stairs cut (5 steps or more
- *             gone within a second);
+ *   play      captures, kills, the intel picked up, a team's first man on
+ *             the platform;
+ *   cuts      stairs cut -- 5 steps or more of a team's gone at once --, by
+ *             whom and by what: the other team's raiders (who run
+ *             dig_weakest) with the spade or a grenade, anybody else's
+ *             grenade, a route's dig, another dig; or its own team;
+ *   falls     deaths by falling: whether the floor was still there, or who
+ *             took it and by what;
+ *   up high   man-minutes 12 voxels or more over the ground, for falls to be
+ *             set against: more men up there fall more;
  *   stale     the engine's own count (TREES' stale: engine.c), its mean,
  *             the worst game, the longest stretch and what the bot ran;
  *   while a team's stair is not whole, what its living men ran: the action
@@ -40,9 +47,21 @@ enum { MEN = 2 * 32, WHAT = 400, GAMES = 256 };
 typedef struct { char name[96]; int n; } tally;
 static tally what[WHAT];
 static int whats, what_all;
-static int team_n, whole_n, up_n, pick_n, caps, kills, falls, cuts, lives, life_near[3], life_shot, life_fell, part_still;
+static int team_n, whole_n, up_n, pick_n, caps, kills, falls, lives, life_near[3], life_shot, life_fell, part_still;
 static double whole_s[GAMES * 2], share, up_s, stale_s[GAMES], longest, life_s, cap_g[GAMES], alive_s, unfinished_s;
 static char longest_why[160];
+static double high_s, plat_s, lived_s;
+
+/* WHO TOOK A VOXEL, and with what */
+enum { H_SPADE, H_NADE, H_OTHER_NADE, H_ROUTE, H_OTHER, HOWS };
+static const char *const HOW[HOWS] = { "a raider's spade", "a raider's grenade", "another's grenade", "a route's dig", "another dig" };
+typedef struct { double at; int by, how, x, y; } taken;
+enum { TAKEN = 16 };
+static taken took[TAKEN];                   /* the last ones, a ring */
+static int tooks;
+static int threw_raiding[MEN];              /* the last grenade he threw, he threw as a raider */
+static int cut_by[2][HOWS], cut_unknown;    /* [0: the other team, 1: its own] */
+static int fell_kept, fell_gone[3][HOWS], fell_unknown;     /* [himself, a mate, an enemy] */
 
 static int by_time(const void *a, const void *b) { double d = *(const double *)a - *(const double *)b; return d < 0 ? -1 : d > 0; }
 static int by_count(const void *a, const void *b) { return ((const tally *)b)->n - ((const tally *)a)->n; }
@@ -89,15 +108,54 @@ static void count(const char *name)
 	what[i].n++;
 }
 
+static int raiding(const bc_bot *b)
+{
+	char r[96];
+
+	if (!b) return 0;
+	runs(b, r, sizeof r);
+	return strstr(r, "do dig_weakest") != NULL;
+}
+
+static void on_take(bs_sim *s, int by, int x, int y, int z, int action)
+{
+	const bc_bot *b = by >= 0 && by < MEN ? bc_engine_bot(s->e, by) : NULL;
+	taken *t = &took[tooks++ % TAKEN];
+
+	(void)z;
+	t->at = s->time; t->by = by; t->x = x; t->y = y;
+	if (action == BL_B_GRENADE) t->how = b && threw_raiding[by] ? H_NADE : H_OTHER_NADE;
+	else t->how = !b ? H_OTHER : b->mv.has_route ? H_ROUTE : raiding(b) ? H_SPADE : H_OTHER;
+}
+
+/* the last thing taken within `secs`, the nearest to (x, y) of them; NULL */
+static const taken *took_near(double now, double secs, float x, float y)
+{
+	const taken *best = NULL;
+	float bd = 1e30f;
+	int i;
+
+	for (i = 0; i < TAKEN && i < tooks; i++) {
+		float dx = (float)took[i].x - x, dy = (float)took[i].y - y, d = dx * dx + dy * dy;
+
+		if (now - took[i].at > secs || d >= bd) continue;
+		bd = d;
+		best = &took[i];
+	}
+	return best;
+}
+
 static int play(uint32_t seed, int secs, int team_size, int up, const char *map, int game, int verbose)
 {
 	bs_sim *s = bs_new(BW_G, 2 * team_size);
 	bw_stairs st;
-	int i, k, t, had[2] = { 0, 0 }, cut = 0, fell = 0, stale = 0, alive = 0;
+	int i, k, t, had[2][2] = { { 0, 0 }, { 0, 0 } }, cut = 0, fell = 0, stale = 0, alive = 0;
 	double whole[2] = { -1, -1 }, first_up[2] = { -1, -1 }, pick = -1, end[2], lng = 0;
-	static struct { int alive, raider; double from; float near; bc_v3 at; } m[MEN];
+	static struct { int alive, raider, nades, floor[4][3], floors, high; double from, air; float near; bc_v3 at; const taken *lost; int kept; taken lost_to; } m[MEN];
 
 	memset(m, 0, sizeof m);
+	memset(threw_raiding, 0, sizeof threw_raiding);
+	tooks = 0;
 	if (map) {
 		char *buf = bs_slurp(map);
 		FILE *f = fopen(map, "rb");
@@ -117,6 +175,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 	bw_settings(s, &st);
 	bw_tell(s, &st);
 	s->respawn = 5.0;
+	s->on_take = on_take;
 	for (i = 0; i < 2 * team_size; i++) {
 		int team = i < team_size ? 1 : 2, j = i % team_size;
 
@@ -128,6 +187,21 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 
 		for (i = 0; i < 2 * team_size; i++) s->p[i].blocks = 50;
 		if (k % 60 == 0) bw_tell(s, &st);
+		for (i = 0; i < 2 * team_size; i++) {
+			/* the floor he stands on, as it is before this tick */
+			const bs_player *p = &s->p[i];
+			int c, fz = (int)floorf(bc_body_feet(&p->body) + 0.5f);
+
+			m[i].nades = p->grenades;
+			if (!p->alive || p->body.airborne) continue;
+			m[i].air = -1.0;
+			for (m[i].floors = c = 0; c < 4; c++) {
+				int x = (int)floorf(p->body.pos.x + (c & 1 ? 0.45f : -0.45f)), y = (int)floorf(p->body.pos.y + (c & 2 ? 0.45f : -0.45f));
+
+				if (!bw_solid(s, x, y, fz)) continue;
+				m[i].floor[m[i].floors][0] = x; m[i].floor[m[i].floors][1] = y; m[i].floor[m[i].floors++][2] = fz;
+			}
+		}
 		bs_step(s);
 		stale += (int)s->e->stale_n; alive += (int)s->e->alive_n;
 		s->e->stale_n = s->e->alive_n = 0;
@@ -140,20 +214,58 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 				lng = s->e->now - b->stale_since;
 				if (lng > longest) snprintf(longest_why, sizeof longest_why, "seed %u #%d %s", seed, i, b->stale_why);
 			}
+			if (p->grenades < m[i].nades) threw_raiding[i] = raiding(b);
+			if (p->alive && p->body.airborne && m[i].air < 0.0) {
+				/* off his floor: is it still there, or who took it */
+				const taken *by = took_near(s->time, 0.5, p->body.pos.x, p->body.pos.y);
+				int c;
+
+				m[i].air = now;
+				for (m[i].kept = c = 0; c < m[i].floors; c++) m[i].kept |= bw_solid(s, m[i].floor[c][0], m[i].floor[c][1], m[i].floor[c][2]);
+				m[i].lost = by ? &m[i].lost_to : NULL;
+				if (by) m[i].lost_to = *by;
+			}
+			if (p->alive) {
+				float feet = bc_body_feet(&p->body);
+
+				if (k % 30 == 0) m[i].high = (float)bw_ground(s, (int)p->body.pos.x, (int)p->body.pos.y) - feet >= 12.0f;
+				high_s += m[i].high / 60.0;
+				plat_s += (feet < 1.5f) / 60.0;
+				lived_s += 1 / 60.0;
+			}
 			if (m[i].alive && !p->alive) {
-				fell += p->hit_by == BL_NO_PLAYER;
+				if (p->hit_by == BL_NO_PLAYER) {
+					const taken *l = m[i].lost;
+
+					fell++;
+					if (m[i].kept) fell_kept++;
+					else if (!l) fell_unknown++;
+					else fell_gone[l->by == i ? 0 : l->by >= 0 && l->by < MEN && s->p[l->by].team == p->team ? 1 : 2][l->how]++;
+				}
 				if (m[i].raider) { lives++; life_s += now - m[i].from; life_near[0] += m[i].near < 7; life_near[1] += m[i].near < 20; life_near[2] += m[i].near < 60; life_fell += p->hit_by == BL_NO_PLAYER; life_shot += p->hit_by != BL_NO_PLAYER; }
 			}
 			if (p->alive && !m[i].alive) { m[i].from = now; m[i].near = 1e9f; m[i].raider = 0; }
 			m[i].alive = p->alive;
 			if (p->alive && first_up[p->team - 1] < 0 && bc_body_feet(&p->body) < 1.5f && p->body.pos.x > 205.0f && p->body.pos.x < 307.0f) first_up[p->team - 1] = now;
 		}
+		for (t = 0; t < 2; t++) {
+			int w;
+
+			for (w = 0; w < 2; w++) {
+				int n = bw_built(s, t + 1, w, &st);
+
+				if (had[t][w] - n >= 5) {
+					const taken *by = took_near(s->time, 0.05, t == 0 ? 180.0f : 331.0f, (float)bw_row(w));
+
+					cut++;
+					if (by) cut_by[by->by >= 0 && by->by < MEN && s->p[by->by].team == t + 1][by->how]++;
+					else cut_unknown++;
+				}
+				had[t][w] = n;
+			}
+		}
 		if (k % 60 != 0) continue;
 		for (t = 0; t < 2; t++) {
-			int n = bw_built(s, t + 1, 0, &st) + bw_built(s, t + 1, 1, &st);
-
-			cut += had[t] - n >= 5;
-			had[t] = n;
 			if (whole[t] < 0 && (bw_whole(s, t + 1, 0, &st) || bw_whole(s, t + 1, 1, &st))) whole[t] = now;
 		}
 		for (i = 0; i < 2 * team_size; i++) {
@@ -192,7 +304,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 	pick_n += pick >= 0;
 	caps += s->caps[1] + s->caps[2]; cap_g[game] = s->caps[1] + s->caps[2];
 	kills += s->kills[1] + s->kills[2];
-	falls += fell; cuts += cut;
+	falls += fell;
 	stale_s[game] = alive ? 100.0 * stale / alive : 0.0;
 	if (lng > longest) longest = lng;
 	if (verbose)
@@ -235,8 +347,21 @@ int main(int argc, char **argv)
 	printf("babel, %d games of %d s, %d bots a team, %s, stairs %s\n", n, secs, size, map ? map : "generated hills", up ? "up at the start" : "from nothing");
 	printf("stairs: %d of %d teams had a whole one, the median of those at %.0f s; the best stair at the end %.0f%% of its steps\n",
 	       whole_n, team_n, whole_n ? whole_s[whole_n / 2] : -1.0, 100 * share / team_n);
-	printf("play: captures %d (%.1f a game, sd %.1f), intel picked up in %d games, kills %d, falls %d, stairs cut %d; on the platform %d of %d teams, the mean of those at %.0f s\n",
-	       caps, cs / n, sqrt(cs2 / n - cs / n * cs / n), pick_n, kills, falls, cuts, up_n, team_n, up_n ? up_s / up_n : -1.0);
+	printf("play: captures %d (%.1f a game, sd %.1f), intel picked up in %d games, kills %d; on the platform %d of %d teams, the mean of those at %.0f s\n",
+	       caps, cs / n, sqrt(cs2 / n - cs / n * cs / n), pick_n, kills, up_n, team_n, up_n ? up_s / up_n : -1.0);
+	for (c = cut_unknown, i = 0; i < HOWS; i++) c += cut_by[0][i] + cut_by[1][i];
+	printf("cuts: %d stairs;", c);
+	for (i = 0; i < HOWS; i++) printf(" %s %d%s", HOW[i], cut_by[0][i], i + 1 < HOWS ? "," : "");
+	for (c = i = 0; i < HOWS; i++) c += cut_by[1][i];
+	printf("; by its own team %d\n", c);
+	if (cut_unknown) printf("      (%d of them by nobody seen)\n", cut_unknown);
+	printf("falls: %d; the floor still there %d", falls, fell_kept);
+	for (c = 0; c < 3; c++)
+		for (i = 0; i < HOWS; i++)
+			if (fell_gone[c][i]) printf(", taken by %s with %s %d", c == 0 ? "himself" : c == 1 ? "a mate" : "an enemy", HOW[i], fell_gone[c][i]);
+	if (fell_unknown) printf(", gone %d", fell_unknown);
+	printf("\nup high: %.0f man-minutes of %.0f lived (%.0f on the platform), %.2f falls a minute of them\n", high_s / 60, lived_s / 60, plat_s / 60,
+	       high_s > 0 ? 60 * falls / high_s : 0.0);
 	printf("stale: mean %.2f%%, worst game %.2f%%, longest %.0f s: %s\n", ss / n, sm, longest, longest_why);
 	printf("raiders: %d lives, mean %.0f s; came within 7 of the stair's weakest step in %d, 20 in %d, 60 in %d; shot %d, fell %d\n",
 	       lives, lives ? life_s / lives : 0.0, life_near[0], life_near[1], life_near[2], life_shot, life_fell);

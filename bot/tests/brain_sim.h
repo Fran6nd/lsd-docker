@@ -117,6 +117,7 @@ typedef struct bs_sim {
 	int log2_n, log1_n;
 	void (*on_command)(struct bs_sim *s, int pid, const char *text);
 	void (*on_set)(struct bs_sim *s, int pid, const char *text);      /* each setting sent, whole */
+	void (*on_take)(struct bs_sim *s, int by, int x, int y, int z, int action);     /* each removal, before the map has it */
 	void (*on_build)(struct bs_sim *s, int pid, int x, int y, int z, uint32_t color);    /* each block a bot puts */
 
 	/* think cost; think_hist: thinks by tenths of a millisecond (the last
@@ -274,6 +275,7 @@ static inline void bs_block(bs_sim *s, int by, int x, int y, int z, int action)
 	bl_ev_block e;
 	bl_vec3 at;
 
+	if (action != BL_B_BUILD && s->on_take) s->on_take(s, by, x, y, z, action);
 	bc_map_apply(s->truth, s->cull, action, x, y, z, NULL);
 	memset(&e, 0, sizeof e);
 	e.x = (int16_t)x; e.y = (int16_t)y; e.z = (int16_t)z;
