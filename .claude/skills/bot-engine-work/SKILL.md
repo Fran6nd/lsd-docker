@@ -55,6 +55,13 @@ dev/test.sh                            # the catalog side
 dev/smoke.sh                           # the image, when Dockerfile/entrypoint/lsdctl changed
 ```
 
+The engine's cost has its own gate, `build/tests/perf_test` (from `bot/`,
+also in `make test`): the round's mean, p99 and worst, what the worst
+round was made of (the planner's part and its expansions), and what an
+expansion costs where it costs most. Run it on both trees in turn, on a
+quiet machine: its worst round is CPU time, and a loaded machine makes
+even that up to twice as long (slower cores).
+
 Then live (the `demo-server` skill), building from a clean worktree of
 the commit if other agents still have the tree half-changed.
 

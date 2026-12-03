@@ -621,16 +621,14 @@ float bc_nav_dig_up_secs(const bc_nav_policy *p)
 	return 3.0f * p->dig_secs + DIG_STRIDE_SECS;
 }
 
-int nav_edits(const bc_nav_moves *t, const bc_map *m, const bc_nav_policy *pol,
-              bc_nav_node from, bc_nav_node to,
-              bc_nav_node vox[8], uint8_t op[8], int *digs, int *builds, int *edge)
+/* Can a player do all n edits of the step, in their order, from where he
+ * stands for them (WHAT A PLAYER COULD DO FROM THERE)? `edge` is set when
+ * that is the edge of the floor. */
+static int edits_seen(const bc_map *m, bc_nav_node from, bc_nav_node to,
+                      const bc_nav_node *vox, const uint8_t *op, int n, int *edge)
 {
-	int n = edits_raw(t, m, pol, from, to, vox, op, digs, builds), k, tries;
+	int k, tries;
 
-	if (edge)
-		*edge = 0;
-	if (n <= 0)
-		return n;
 	for (tries = 0; tries < 2; tries++) {
 		float e[3];
 		int dx = to.x - from.x, dy = to.y - from.y;
@@ -648,12 +646,24 @@ int nav_edits(const bc_nav_moves *t, const bc_map *m, const bc_nav_policy *pol,
 			    !sees_edit(m, from, vox, op, k, e))
 				break;          /* (a dig where the body stands is done by then: an earlier step's) */
 		if (k == n) {
-			if (edge)
-				*edge = tries;
-			return n;
+			*edge = tries;
+			return 1;
 		}
 	}
-	return -1;
+	return 0;
+}
+
+int nav_edits(const bc_nav_moves *t, const bc_map *m, const bc_nav_policy *pol,
+              bc_nav_node from, bc_nav_node to,
+              bc_nav_node vox[8], uint8_t op[8], int *digs, int *builds, int *edge)
+{
+	int n = edits_raw(t, m, pol, from, to, vox, op, digs, builds), at_edge = 0;
+
+	if (n > 0 && !edits_seen(m, from, to, vox, op, n, &at_edge))
+		n = -1;
+	if (edge)
+		*edge = at_edge;
+	return n;
 }
 
 int bc_nav_step_edits(const bc_nav_route *r, int i, const bc_nav_moves *t, const bc_map *m,
@@ -858,28 +868,28 @@ static uint32_t heap_pop(bc_nav_search *s)
 
 /* --- nodes --- */
 
-/* The pool index of a node, made if new. NOWHERE when the pool is full. */
-static uint32_t node_get(bc_nav_search *s, uint32_t key, int *is_new)
+/* The pool index of a node; NOWHERE when there is none, and `slot` is
+ * where in the hash it goes. */
+static uint32_t node_find(const bc_nav_search *s, uint32_t key, uint32_t *slot)
 {
-	uint32_t h = (key * 2654435761u) & s->hash_mask;
+	uint32_t h = (key * 2654435761u) & s->hash_mask, v;
 
-	for (;;) {
-		uint32_t v = s->hash[h];
-
-		if (v == 0)
+	for (; (v = s->hash[h]) != 0; h = (h + 1) & s->hash_mask)
+		if (s->recs[v - 1].key == key)
 			break;
-		if (s->recs[v - 1].key == key) {
-			*is_new = 0;
-			return v - 1;
-		}
-		h = (h + 1) & s->hash_mask;
-	}
+	*slot = h;
+	return v ? v - 1 : NOWHERE;
+}
+
+/* A node node_find did not find, made in its slot. NOWHERE when the pool
+ * is full. */
+static uint32_t node_add(bc_nav_search *s, uint32_t key, uint32_t slot)
+{
 	if (s->n_nodes >= s->max_nodes)
 		return NOWHERE;
-	s->hash[h] = s->n_nodes + 1;
+	s->hash[slot] = s->n_nodes + 1;
 	s->recs[s->n_nodes].key = key;
 	s->recs[s->n_nodes].hpos = NOWHERE;
-	*is_new = 1;
 	return s->n_nodes++;
 }
 
@@ -927,44 +937,66 @@ static float policy_cost(const bc_nav_search *s, bc_nav_node from, const edge *e
 	return c;
 }
 
-static void relax(bc_nav_search *s, uint32_t ci, bc_nav_node from, const edge *e)
+/* An edge weighed: what the way to its end costs by it, and where its end
+ * is in the sets. */
+typedef struct way {
+	float g;
+	unsigned used;              /* blocks spent on the way there */
+	uint32_t ni, slot;          /* node_find's */
+} way;
+
+/* Is the edge allowed, and the cheapest way yet to its end? */
+static int cheaper(const bc_nav_search *s, uint32_t ci, bc_nav_node from, const edge *e, way *w)
 {
 	float extra = policy_cost(s, from, e);
-	float g;
-	uint32_t ni;
-	rec *r;
-	int is_new = 0;
-	unsigned used = s->recs[ci].used + e->builds;
 
-	if (extra < 0.0f || used > s->pol->blocks)
-		return;
+	w->used = s->recs[ci].used + e->builds;
+	if (extra < 0.0f || w->used > s->pol->blocks)
+		return 0;
 	if (s->pol->scope > 0 &&
 	    (abs(e->to.x - s->start.x) > s->pol->scope || abs(e->to.y - s->start.y) > s->pol->scope))
-		return;                 /* a local search: not out of its scope */
-	g = s->recs[ci].g + e->secs + extra;
-	ni = node_get(s, nav_pack(e->to), &is_new);
+		return 0;               /* a local search: not out of its scope */
+	w->g = s->recs[ci].g + e->secs + extra;
+	w->ni = node_find(s, nav_pack(e->to), &w->slot);
+	return w->ni == NOWHERE || s->recs[w->ni].g > w->g;
+}
+
+/* The way becomes the way to the edge's end. */
+static void take(bc_nav_search *s, uint32_t ci, const edge *e, const way *w)
+{
+	uint32_t ni = w->ni;
+	rec *r;
+
+	if (ni == NOWHERE)
+		ni = node_add(s, nav_pack(e->to), w->slot);
 	if (ni == NOWHERE) {
 		s->status = BC_NAV_FAILED;      /* out of nodes: seen by the caller */
 		return;
 	}
 	r = &s->recs[ni];
-	if (!is_new && r->g <= g)
-		return;
 	/* (a closed node found a cheaper way to is simply opened again: the
 	 * policy's prices need not be consistent with the heuristic) */
-	r->g = g;
-	r->f = g + heur(s, e->to);
+	r->g = w->g;
+	r->f = w->g + heur(s, e->to);
 	r->parent = ci;
 	r->move = e->move;
 	r->kind = e->kind; r->dir = e->dir; r->runup = e->runup;
 	r->digs = e->digs; r->builds = e->builds; r->flags = e->flags;
-	r->used = (uint8_t)used;
+	r->used = (uint8_t)w->used;
 	if (r->hpos == NOWHERE) {
 		s->heap[s->heap_n] = ni;
 		r->hpos = s->heap_n;
 		s->heap_n++;
 	}
 	heap_up(s, r->hpos);
+}
+
+static void relax(bc_nav_search *s, uint32_t ci, bc_nav_node from, const edge *e)
+{
+	way w;
+
+	if (cheaper(s, ci, from, e, &w))
+		take(s, ci, e, &w);
 }
 
 /* What a stride on land takes, coming after whatever brought the body to
@@ -1049,8 +1081,9 @@ static void try_edit(bc_nav_search *s, uint32_t ci, bc_nav_node a, bc_nav_node t
 	bc_nav_node vox[8];
 	uint8_t op[8];
 	edge e;
-	int digs = 0, builds = 0, n;
+	int digs = 0, builds = 0, n, at_edge;
 	float move_secs;
+	way w;
 
 	/* From a floor the search itself built (a bridge: the map does not have
 	 * it), the building goes on STRAIGHT: a
@@ -1092,7 +1125,7 @@ static void try_edit(bc_nav_search *s, uint32_t ci, bc_nav_node a, bc_nav_node t
 		if (built >= most)
 			return;
 	}
-	n = nav_edits(s->t, s->m, pol, a, to, vox, op, &digs, &builds, NULL);
+	n = edits_raw(s->t, s->m, pol, a, to, vox, op, &digs, &builds);
 	if (n <= 0)
 		return;
 	if ((digs && !pol->may_dig) || (builds && !pol->may_build))
@@ -1119,7 +1152,13 @@ static void try_edit(bc_nav_search *s, uint32_t ci, bc_nav_node a, bc_nav_node t
 		move_secs = s->t->mv[mvi].secs + 0.3f;  /* stopping to work */
 	}
 	e.secs = (float)digs * pol->dig_secs + (float)builds * pol->build_secs + move_secs;
-	relax(s, ci, a, &e);
+	/* whether the edits can be seen is the dearest thing there is to ask of
+	 * an edge (rays, a voxel at a time), so it is asked last: only of one
+	 * the search would take. Asked first, of every edit, it was over half
+	 * of a search through land, where nearly every edge leads to a place
+	 * already reached for less. */
+	if (cheaper(s, ci, a, &e, &w) && edits_seen(s->m, a, to, vox, op, n, &at_edge))
+		take(s, ci, &e, &w);
 }
 
 /* THE WAYS OUT OF THE SEA from water node `a` in direction `dir`, whose
@@ -1459,8 +1498,7 @@ int bc_nav_plan_begin(bc_nav_search *s, const bc_nav_moves *t, const bc_map *m,
                       const bc_nav_policy *pol, bc_nav_node start, bc_nav_node goal,
                       int goal_radius)
 {
-	int is_new = 0;
-	uint32_t si;
+	uint32_t si, slot;
 
 	s->t = t; s->m = m; s->pol = pol;
 	s->start = start; s->goal = goal;
@@ -1479,7 +1517,8 @@ int bc_nav_plan_begin(bc_nav_search *s, const bc_nav_moves *t, const bc_map *m,
 	 * (nav.h, WATER). A goal at 62 may be met by a water node beside it. */
 	if (start.z >= BC_MAP_WATER_Z && goal.z < BC_MAP_WATER_Z - 1 && !sea_has_exit(s, start))
 		return 1;
-	si = node_get(s, nav_pack(start), &is_new);
+	node_find(s, nav_pack(start), &slot);
+	si = node_add(s, nav_pack(start), slot);
 	if (si == NOWHERE)
 		return 0;
 	memset(&s->recs[si], 0, sizeof(rec));

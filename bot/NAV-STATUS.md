@@ -17,6 +17,29 @@ Real maps are not in the repo. Tests that want them read a directory of
 used below were copied out of the `lsd-demo` container
 (`docker cp lsd-demo:/data/maps/<name>.vxl <dir>/`).
 
+## An expansion in land that may be dug (2026-12-03, WORK.md item 44)
+
+A think's budget is a count of expansions (3000, or 75 a bot), so a
+round's time is what the dearest of them cost. Six games of babel
+(babelgames, seeds 11 to 16), every think taken apart in CPU time: the
+hundred worst rounds were 98% the planner's jobs, the whole budget spent
+in one round, at up to 4.5 us an expansion where the middle
+one was 1.6. Over half of it was one question, whether a player could see
+the edits (`sees_edit`, rays a voxel at a time), asked of every edit edge
+before the search asked whether it had any use for the edge -- and in land
+nearly every one leads to a place already reached for less. It is asked
+last now (`try_edit`): the same routes, expansion for expansion. The
+planner's time -43%; the worst round of those games 15.1 -> 8.4 ms, and
+that one is now 5.1 ms of `order_build` (a stair ordered within one
+decision) beside 3.2 of the planner's. perf_test holds an
+expansion through land to 7.5 times one over the ground (4.5; it was 10)
+and says what its worst round was made of.
+
+The searches behind the worst rounds are long ones (five caps, 40 000
+expansions) to an exact floor one to three voxels away that cannot be
+reached, for a man about to `brace` or `build_part`: they take the land
+all round apart to learn it. Not changed.
+
 ## The review of 25-26 Nov (2026-11-26)
 
 - THE MAP'S TOP BAND (WORK.md item 27): try_edit no longer refuses an

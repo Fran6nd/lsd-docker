@@ -14,8 +14,12 @@
  *     think's own CPU time: a pause the machine makes (another process,
  *     a VM's neighbour: 24 ms seen under Docker) is no cost of the
  *     engine's, and a gate on it would fail at random.
+ *   - THE DEAREST SEARCH: what an expansion costs where it costs most
+ *     (land that may be dug), against one over the ground in the same run:
+ *     a think's budget counts expansions, so its time is no more even than
+ *     their cost is.
  *
- * A machine is as fast as it is: every bound is in units of a
+ * A machine is as fast as it is: every other bound is in units of a
  * CALIBRATION measured in the same run (a fixed walk over a few MB of
  * memory, as a search walks its tables), so a slow CI runner moves the
  * unit and not the verdict; the round's bound is 16.7 ms on a machine of
@@ -71,20 +75,23 @@ static double calibrate(void)
 }
 
 /* the planner's jobs, timed */
-static double plan_us;
+static double plan_us, plan_cpu_us;
 static void timed_run(void *ctx, int kind, bc_job job, void *arg, int n)
 {
-	double t0 = now_us();
+	double t0 = now_us(), c0 = bs_cpu_us();
 	int i;
 
 	(void)ctx;
 	for (i = 0; i < n; i++)
 		job(arg, i);
-	if (kind == BC_WORK_PLAN)
+	if (kind == BC_WORK_PLAN) {
 		plan_us += now_us() - t0;
+		plan_cpu_us += bs_cpu_us() - c0;
+	}
 }
 
-typedef struct { double exp_ns, mean_ms, p99_ms, worst_ms, worst_cpu_ms, order_ms; uint32_t expansions; int thinks; } cost;
+typedef struct { double exp_ns, mean_ms, p99_ms, worst_ms, worst_cpu_ms, order_ms; uint32_t expansions; int thinks;
+               double worst_plan_ms; uint32_t worst_expansions; /* what the worst round was made of */ } cost;
 
 static cost run(bs_sim *s, const char *what)
 {
@@ -124,7 +131,15 @@ static cost run(bs_sim *s, const char *what)
 	for (i = 0; i < 60 * 60; i++) {
 		for (k = 0; k < 2 * TEAM; k++) s->p[k].blocks = 50;
 		if (i % 60 == 0) bw_tell(s, &st);
-		bs_step(s);
+		{
+			double worst = s->think_max_cpu_us, plan = plan_cpu_us;
+
+			bs_step(s);
+			if (s->think_max_cpu_us > worst) {
+				c.worst_plan_ms = (plan_cpu_us - plan) / 1000.0;
+				c.worst_expansions = bc_engine_plan_spent(s->e);
+			}
+		}
 		ex += bc_engine_plan_spent(s->e);
 	}
 	c.thinks = s->thinks;
@@ -142,6 +157,52 @@ static cost run(bs_sim *s, const char *what)
 	return c;
 }
 
+/* THE DEAREST SEARCH: a think's budget is a count of expansions, so what a
+ * round may take is what the dearest of them cost. Those are in land that
+ * may be dug, where every one weighs twenty digs: a long search (five caps)
+ * from the ground to a floor under it that may not be dug to, which is all
+ * the land round it -- what a builder next to a place he cannot get into
+ * has the planner do (2026-12-03: 3.6 us an expansion where the mean was
+ * 1.4, every one of the 3000 of the worst round). `dig` 0: the same search
+ * over the ground, the least an expansion costs. ns an expansion, the best
+ * of three. */
+static double long_search_ns(const bs_sim *s, int dig)
+{
+	enum { NODES = 1 << 17, LONG = 40000 };
+	void *mem = malloc(bc_nav_search_size(NODES));
+	bc_nav_search *q = bc_nav_search_init(mem, NODES);
+	bc_nav_protect *keep = calloc(1, sizeof *keep);
+	bc_nav_policy pol;
+	bc_nav_node from, to;
+	double best = 1e30;
+	int k;
+
+	CHECK(bc_nav_snap_dry(s->truth, 172, 255, 40, 3, &from));
+	to = from;
+	to.z = (int16_t)(from.z + 4);
+	for (k = 0; k < 4; k++) bc_nav_protect_add(keep, to.x, to.y, to.z - k);
+	bc_nav_policy_default(&pol);
+	pol.may_dig = (uint8_t)dig;
+	pol.h_weight = 1.5f;
+	pol.goal_exact_z = 1;
+	pol.team = 1;
+	pol.zones = s->e->zones;
+	pol.nzones = s->e->nzones;
+	pol.protect = keep;
+	for (k = 0; k < 3; k++) {
+		double t0;
+
+		CHECK(bc_nav_plan_begin(q, s->e->moves, s->truth, &pol, from, to, 0));
+		t0 = bs_cpu_us();
+		CHECK(bc_nav_plan_step(q, LONG) == BC_NAV_MORE);      /* (it does not get there) */
+		t0 = (bs_cpu_us() - t0) * 1000.0 / bc_nav_plan_expansions(q);
+		if (t0 < best) best = t0;
+	}
+	free(keep);
+	free(mem);
+	return best;
+}
+
 /* REFERENCE MACHINE: the unit as measured on the machine the bounds were
  * set on (an M-series Mac, 2026-12-01: 10 ns a step), and the bounds
  * there, with room -- measured: an expansion 80 units (0.8 us), a round
@@ -150,6 +211,7 @@ static cost run(bs_sim *s, const char *what)
  * an expansion 60 times dearer. */
 static const double REF_UNIT_NS = 10.0;
 static const double EXP_UNITS_MAX = 600.0;     /* the dearest world (babel_arena: 200) three times over */
+static const double DEAR_MAX = 7.5;            /* 4.5 to 4.9, at -O1 to -O3; 10.1 to 10.5 before 2026-12-03 */
 static const double MEAN_MS_MAX = 2.0, P99_MS_MAX = 16.7, ORDER_MS_MAX = 8.0;   /* an order: half a round */
 static const double WORST_MS_MAX = 16.7;       /* no round over a round's time */
 
@@ -161,6 +223,7 @@ static void gate(const cost *c, double unit)
 	       "%.1f worst in CPU time (bound %.1f; %.1f in wall time): a machine %.1fx the reference's time\n",
 	       c->exp_ns / unit, EXP_UNITS_MAX, c->mean_ms, MEAN_MS_MAX * slow, c->p99_ms, P99_MS_MAX * slow,
 	       c->worst_cpu_ms, WORST_MS_MAX * slow, c->worst_ms, slow);
+	printf("  the worst round: %.1f ms of it the planner's, %u expansions\n", c->worst_plan_ms, c->worst_expansions);
 	CHECK(c->expansions > 10000);                   /* the planner did work: the measure means something */
 	CHECK(c->exp_ns / unit <= EXP_UNITS_MAX);
 	CHECK(c->mean_ms <= MEAN_MS_MAX * slow);
@@ -171,7 +234,7 @@ static void gate(const cost *c, double unit)
 
 int main(void)
 {
-	double unit = calibrate();
+	double unit = calibrate(), plain, dear;
 	const char *dir = getenv("BC_TEST_MAPS");
 	bs_sim *s;
 	cost c;
@@ -182,6 +245,11 @@ int main(void)
 	bw_hills(s);
 	c = run(s, "babel on generated hills");
 	gate(&c, unit);
+	plain = long_search_ns(s, 0);
+	dear = long_search_ns(s, 1);
+	printf("  a long search through land that may be dug: %.0f ns an expansion, %.1f times one over the ground (%.0f; bound %.1f)\n",
+	       dear, dear / plain, plain, DEAR_MAX);
+	CHECK(dear <= DEAR_MAX * plain);
 	bs_free(s);
 	if (dir) {
 		char path[1024];
