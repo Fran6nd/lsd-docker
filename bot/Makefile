@@ -5,6 +5,8 @@
 #   make test       build and run every tests/*_test.c
 #   make tools      build/bin/<name> for every tools/<name>.c (bttree: look
 #                   at a behaviour tree, check it, tune it: TREES.md)
+#   make fixture    write tests/babel_world.fixture, what the sim's babel tells
+#                   the bots (test fails when it is stale)
 #   make doc        write VOCAB.md, the vocabulary as a page, from the words
 #                   as the core has them now (test fails when it is stale)
 #
@@ -89,6 +91,11 @@ $(B)/tests/%: tests/%.c $(B)/libbotcore.a $(patsubst link/%.c,$(B)/link/%.o,$(LI
 doc: $(B)/bin/bttree
 	$(B)/bin/bttree --words --md > VOCAB.md
 
+# what the sim's babel says, written down for tests/babel_world_test.lua to
+# hold the real scripts to (babel_parity_test.c)
+fixture: $(B)/tests/babel_parity_test
+	BW_WRITE=1 $<
+
 # the trees that ship must compile, with the vocabulary as it is now, and
 # come back whole from the editor's JSON; the trees TREES.md and the
 # tutorial (trees/README.md) show must compile too; and VOCAB.md must be
@@ -104,4 +111,4 @@ test: $(TESTS) $(B)/bin/bttree
 clean:
 	rm -rf $(B)
 
-.PHONY: all test tools doc clean
+.PHONY: all test tools doc fixture clean

@@ -197,6 +197,15 @@ Every live bug becomes a scenario that fails first: navigation in
 live in `bot/NAV-STATUS.md` and `bot/BRAIN-STATUS.md`: read them before
 assuming a bug is new.
 
+BABEL IN THE SIM IS HELD TO THE REAL MODE. `bot/tests/babel_world.h`
+rewrites in C what `babel_plus`, `lib_stairs` and upstream's `babel` and
+`babel_protect` tell the bots and refuse. Change any of those and
+`tests/babel_world_test.lua` (dev/test.sh) says which key or refusal
+differs; follow it in `babel_world.h`, then `make -C bot fixture` (without
+it `babel_parity_test` fails). What babel does is a measurement over many
+games, never one: `BG_SEEDS=16 bot/build/tests/babel_game_test`, from
+`bot/`.
+
 Things that surprised us, so check them early:
 - LSd's `raycast(a, b, last)`: `last = true` is the AIR voxel before the
   hit, `false` the solid one (the apidoc says the opposite); a ray that

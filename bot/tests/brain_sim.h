@@ -116,6 +116,7 @@ typedef struct bs_sim {
 	char log2[400];             /* the last level-2 line */
 	int log2_n, log1_n;
 	void (*on_command)(struct bs_sim *s, int pid, const char *text);
+	void (*on_set)(struct bs_sim *s, int pid, const char *text);      /* each setting sent, whole */
 	void (*on_build)(struct bs_sim *s, int pid, int x, int y, int z, uint32_t color);    /* each block a bot puts */
 
 	/* think cost; think_hist: thinks by tenths of a millisecond (the last
@@ -225,6 +226,7 @@ static inline void bs_set(bs_sim *s, int pid, const char *text)
 	size_t len = strlen(text), kn, vn, at;
 	char piece[1000];
 
+	if (s->on_set) s->on_set(s, pid, text);
 	if (len + 1 + sizeof(bl_record) <= BL_RECORD_MAX || !eq || eq == text || (size_t)(eq - text) > 64) {
 		bs_push(s, BL_EV_SET, pid, text, len + 1);
 		return;
