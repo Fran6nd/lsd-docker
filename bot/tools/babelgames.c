@@ -1,12 +1,14 @@
 /* babelgames.c -- many games of babel on the simulated server, as a table
  *
  *   babelgames [-n games] [-s first seed] [-t seconds] [-b bots a team]
- *              [-u] [-m map.vxl] [-v] [-w word]
+ *              [-g guns] [-u] [-m map.vxl] [-v] [-w word]
  *
  *     -n 16    games, each with its own bots (seed, seed + 1, ...)
  *     -s 11    the first game's seed
  *     -t 300   simulated seconds a game
  *     -b 20    bots a team, level 10
+ *     -g rifle the guns they carry: rifle, smg, shotgun, or mix (of each five
+ *              of a team, two rifles, two SMGs and a shotgun)
  *     -u       each team's first stair is UP when the game starts; without
  *              it they build from nothing
  *     -m FILE  a real map (.vxl); without it the tests' generated hills
@@ -166,6 +168,23 @@ static const taken *took_near(double now, double secs, float x, float y)
 	return best;
 }
 
+/* the guns a team carries, over and over */
+static const uint8_t *guns;
+static int nguns;
+
+static int pick_guns(const char *name)
+{
+	static const uint8_t of[5] = { BL_GUN_RIFLE, BL_GUN_SMG, BL_GUN_SHOTGUN, BL_GUN_RIFLE, BL_GUN_SMG };
+	static const char *const names[3] = { "rifle", "smg", "shotgun" };
+	int i;
+
+	guns = of; nguns = 5;
+	if (!strcmp(name, "mix")) return 1;
+	for (nguns = 1, i = 0; i < 3; i++)
+		if (!strcmp(name, names[i])) { guns = of + i; return 1; }
+	return 0;
+}
+
 static int play(uint32_t seed, int secs, int team_size, int up, const char *map, int game, int verbose)
 {
 	bs_sim *s = bs_new(BW_G, 2 * team_size);
@@ -201,7 +220,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 	for (i = 0; i < 2 * team_size; i++) {
 		int team = i < team_size ? 1 : 2, j = i % team_size;
 
-		bs_add(s, i, 1, team, 10, BL_GUN_RIFLE, seed * 1000u + (uint32_t)i, team == 1 ? 150.5f + (float)(j % 5) * 3.0f : 361.5f - (float)(j % 5) * 3.0f,
+		bs_add(s, i, 1, team, 10, guns[j % nguns], seed * 1000u + (uint32_t)i, team == 1 ? 150.5f + (float)(j % 5) * 3.0f : 361.5f - (float)(j % 5) * 3.0f,
 		       240.5f + (float)(j / 5 % 4) * 8.0f, team == 1 ? 1.0f : -1.0f, 0.0f);
 	}
 	for (k = 0; k < 60 * secs; k++) {
@@ -353,23 +372,28 @@ int main(int argc, char **argv)
 {
 	int c, i, n = 16, secs = 300, size = 20, up = 0, verbose = 0;
 	uint32_t seed = 11;
-	const char *map = NULL;
+	const char *map = NULL, *gun = "rifle";
 	double cs = 0, cs2 = 0, ss = 0, sm = 0;
 
-	while ((c = getopt(argc, argv, "n:s:t:b:um:vw:")) != -1)
+	while ((c = getopt(argc, argv, "n:s:t:b:g:um:vw:")) != -1)
 		switch (c) {
 		case 'n': n = atoi(optarg); break;
 		case 's': seed = (uint32_t)strtoul(optarg, NULL, 10); break;
 		case 't': secs = atoi(optarg); break;
 		case 'b': size = atoi(optarg); break;
+		case 'g': gun = optarg; break;
 		case 'u': up = 1; break;
 		case 'm': map = optarg; break;
 		case 'v': verbose = 1; break;
 		case 'w': bf_tell = optarg; break;
 		default:
-			fprintf(stderr, "usage: babelgames [-n games] [-s seed] [-t seconds] [-b bots a team] [-u] [-m map.vxl] [-v] [-w word]\n");
+			fprintf(stderr, "usage: babelgames [-n games] [-s seed] [-t seconds] [-b bots a team] [-g rifle|smg|shotgun|mix] [-u] [-m map.vxl] [-v] [-w word]\n");
 			return 2;
 		}
+	if (!pick_guns(gun)) {
+		fprintf(stderr, "babelgames: -g rifle, smg, shotgun or mix\n");
+		return 2;
+	}
 	if (n < 1 || n > GAMES || secs < 10 || size < 1 || size > 32) {
 		fprintf(stderr, "babelgames: 1 to %d games, 10 s or more, 1 to 32 bots a team\n", GAMES);
 		return 2;
@@ -379,7 +403,7 @@ int main(int argc, char **argv)
 	for (i = 0; i < n; i++) { cs += cap_g[i]; cs2 += cap_g[i] * cap_g[i]; ss += stale_s[i]; if (stale_s[i] > sm) sm = stale_s[i]; }
 	qsort(whole_s, (size_t)whole_n, sizeof whole_s[0], by_time);
 	qsort(what, (size_t)whats, sizeof what[0], by_count);
-	printf("babel, %d games of %d s, %d bots a team, %s, stairs %s\n", n, secs, size, map ? map : "generated hills", up ? "up at the start" : "from nothing");
+	printf("babel, %d games of %d s, %d bots a team (guns: %s), %s, stairs %s\n", n, secs, size, gun, map ? map : "generated hills", up ? "up at the start" : "from nothing");
 	printf("stairs: %d of %d teams had a whole one, the median of those at %.0f s; the best stair at the end %.0f%% of its steps\n",
 	       whole_n, team_n, whole_n ? whole_s[whole_n / 2] : -1.0, 100 * share / team_n);
 	printf("play: captures %d (%.1f a game, sd %.1f), intel picked up in %d games, kills %d (%d and %d by team); on the platform %d of %d teams, the mean of those at %.0f s\n",

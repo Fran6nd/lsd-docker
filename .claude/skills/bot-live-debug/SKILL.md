@@ -229,6 +229,7 @@ is read in his story (`-w`).
     build/bin/babelgames -n 32                        # from nothing, 300 s each, some 12 minutes
     BC_TREES=/tmp/trees build/bin/babelgames -n 32    # the same games with other trees
     build/bin/babelgames -n 16 -t 180 -u              # each first stair up at the start
+    build/bin/babelgames -n 32 -g mix                 # guns: rifle (the default), smg, shotgun, or two rifles, two SMGs and a shotgun of five
     build/bin/babelgames -n 8 -m some.vxl -v          # a real map, a line a game
     build/bin/babelgames -n 1 -w "do fight" | grep ^back:   # each turn back with a fight in it: what he ran, from where to where
 
