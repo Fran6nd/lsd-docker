@@ -95,6 +95,12 @@ map_sources = [{name: 'example', view: 'https://example.org/map/%(id)',
                 txt: 'https://example.org/get/%(id).txt'}]
 ```
 
+Run again on a server already set up, the quick setup first asks whether
+to start over. Yes forgets every setting and installed script, as on a
+new server, before its questions; it keeps the port, the maps, the
+accounts and the bans, and leaves the settings there were in
+`/data/settings.before`. No (Enter) changes only what it asks.
+
 On a terminal every setup asks its questions; otherwise, or with
 `--yes`, the defaults (or the `--preset` given) are taken, so all of it
 scripts.

@@ -71,8 +71,10 @@ local function exists(path)
 	return run("test -e " .. sh_quote(path));
 end
 
+-- LSDCTL_ASK: ask without a terminal too, the answers a line each on the
+-- standard input.
 local function interactive()
-	return os.getenv("LSDCTL_YES") == nil and run("test -t 0");
+	return os.getenv("LSDCTL_YES") == nil and (os.getenv("LSDCTL_ASK") ~= nil or run("test -t 0"));
 end
 
 local function version()
@@ -2821,8 +2823,31 @@ command("init", "init", "write default settings if there are none, and bring old
 -- The quick setup: the four questions somebody new to all this can
 -- answer, everything else as a new server has it -- every extension,
 -- none required, the game's own settings at their defaults. Run again,
--- it keeps the scripts that are installed.
+-- it keeps the settings and the scripts there are -- or starts over from
+-- a new server's, when told to.
+
+-- What starting over does not forget: how the server is reached and
+-- where its accounts and bans are (an lsd-cluster's are shared), and
+-- whether it is listed, which is asked next with that as its default.
+local KEPT = {"port", "auth_db", "irc_console_db", "bans_db", "masterlist_enabled"};
+
+local function start_over(doc)
+	local new = fresh_doc();
+	for _, key in ipairs(KEPT) do
+		local v = doc:get(key);
+		if (v ~= nil) then new:set(key, v); end
+	end
+	return new;
+end
+
 local function quick_setup(doc, ui, existing, flags)
+	local before;
+	if (existing and ui:ask({key = "start_over", type = "boolean",
+		ask = "This server is set up already. Start over, forgetting every setting and script (maps, accounts and bans stay)"}, false)) then
+		before = doc.text;
+		doc, existing = start_over(doc), false;
+	end
+
 	doc:set("masterlist_name", ui:ask({key = "masterlist_name", type = "string",
 		ask = "Server name"}, doc:get("masterlist_name")));
 	doc:set("masterlist_enabled", ui:ask({key = "masterlist_enabled", type = "boolean",
@@ -2843,6 +2868,10 @@ local function quick_setup(doc, ui, existing, flags)
 	set_rewards(doc, rewards);
 
 	ensure_maps();
+	if (before ~= nil) then
+		write_file(SETTINGS .. ".before", before);
+		say("the settings it had are in %s.before", SETTINGS);
+	end
 	doc:save();
 	say("");
 	say("saved %s -- every other setting: lsdctl setup, then full", SETTINGS);
