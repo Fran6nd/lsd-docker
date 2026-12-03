@@ -201,8 +201,10 @@ local function keep(set, want, team, name, tree)
 	end
 end
 
+-- Not asked whether the engine is there (botlink_alive): the link to it
+-- is made for the first bot, so the first one is simply added -- and
+-- botlink_add answers nil where no bot can be had.
 local function keep_bots()
-	if (botlink_alive == nil or not botlink_alive()) then return; end
 	forget_gone(zombies);
 	forget_gone(allies);
 	keep(zombies, math.max(0, math.floor(tonumber(zombie_zombies) or 0)), ZOMBIES, "Zombie", ZOMBIE_TREE);

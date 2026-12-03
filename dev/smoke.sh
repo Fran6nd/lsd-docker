@@ -264,6 +264,17 @@ wait_up "after gamemode"
 docker logs "$NAME" 2>&1 | grep -q 'gamemode hostage' || fail "hostage not running"
 echo "ok: gamemode switch"
 
+# the zombies: the mode makes its own bots, the first of the server
+docker exec "$NAME" lsdctl gamemode zombie --yes --now >/dev/null || fail "gamemode zombie"
+wait_up "after gamemode zombie"
+i=0
+until [ "$(docker exec "$NAME" lsdctl bots list 2>/dev/null | grep -c ' Zombie ')" -eq 20 ]; do
+	i=$((i + 1))
+	[ $i -lt 60 ] || fail "zombie: no horde of 20 (lsdctl bots list)"
+	sleep 1
+done
+echo "ok: the zombie mode has its horde"
+
 docker exec "$NAME" lsdctl set masterlist_name "'smoke test'" || fail "set"
 docker exec "$NAME" lsdctl remove night --yes --now || fail "remove"
 sleep 3

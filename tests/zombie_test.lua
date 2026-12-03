@@ -29,7 +29,8 @@ local core = {};      -- what reached the C core: {name, pid, team, gun}
 local now = 1000;
 local names = {"Blue", "Green"};
 local made, removed, settings, spawned = {}, {}, {}, {};
-local link = true;
+local engine = true;     -- can a bot be added
+local link = false;      -- the link file: made for the first bot, as lib_botlink makes it
 local captured;
 local tools = {};
 
@@ -67,8 +68,10 @@ function get_arg_pid_opt(name, pid, cmd, arg) return arg ~= nil and tonumber(arg
 -- lib_bot's and lib_botlink's
 function bot_is_bot(pid) return bots[pid] ~= nil; end
 function bot_get(pid) return bots[pid]; end
-function botlink_alive() return link; end
+function botlink_alive() return engine and link; end
 function botlink_add(opts)
+	if (not engine) then return nil; end
+	link = true;
 	local pid = 10;
 	while (players[pid] ~= nil) do pid = pid + 1; end
 	if (pid > 40) then return nil; end
@@ -248,12 +251,12 @@ check(on_team(1) == 2 and made[#made].tree == "tdm", "survivor bots by the setti
 zombie_survivor_bots = 0;
 step();
 check(on_team(1) == 0, "and none again");
-link = false;
+engine = false;
 local before = #made;
 zombie_zombies = 12;
 step();
 check(#made == before, "no engine, no zombies made (and no error)");
-link = true;
+engine = true;
 step();
 check(on_team(2) == 12, "the engine back: made");
 
