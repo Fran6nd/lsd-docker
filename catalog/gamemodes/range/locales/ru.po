@@ -76,8 +76,8 @@ msgid "The IPSC course is in use: you are number %(n) in the queue."
 msgstr "Трасса IPSC занята: ты №%(n) в очереди."
 
 #: catalog/gamemodes/range/range.lua
-msgid "Your turn on the IPSC course: the wall in front of you comes down when the course is ready, and the clock starts then. Every target down, then to the blue end box; each hit on a no-shoot (your own team) costs %(penalty) s. %(limit) s at most."
-msgstr "Твоя очередь на трассе IPSC: стена перед тобой рухнет, когда трасса будет готова, и тогда пойдёт отсчёт. Сбей все мишени, затем в синий финиш; каждое попадание в no-shoot (свою команду) стоит %(penalty) с. Лимит: %(limit) с."
+msgid "Your turn on the IPSC course: the wall in front of you comes down when the course is ready, and the clock starts then. Every target down, then to the blue end box; each hit on a no-shoot (your own colour) costs %(penalty) s. %(limit) s at most."
+msgstr "Твоя очередь на трассе IPSC: стена перед тобой рухнет, когда трасса будет готова, и тогда пойдёт отсчёт. Сбей все мишени, затем в синий финиш; каждое попадание в no-shoot (твоего цвета) стоит %(penalty) с. Лимит: %(limit) с."
 
 #: catalog/gamemodes/range/range.lua
 msgid "Every target hit: to the blue end box!"

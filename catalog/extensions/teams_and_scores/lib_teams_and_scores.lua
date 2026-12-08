@@ -374,7 +374,7 @@ local function latch()
 
 	local teams = {};
 	for n, t in pairs(want.teams) do
-		teams[n] = {color = t.color, name = t.name, shown = t.shown};
+		teams[n] = {color = t.color, name = t.name, shown = t.shown, like = t.like};
 	end
 	map = {listed = listed, teams = teams, total = total};
 	kept.map = map;
@@ -434,6 +434,9 @@ local function entry(n)
 	if (n <= BASE) then
 		color = color or get_team_color(n);
 		name = name or get_team_name(n);
+	elseif (t.like ~= nil) then
+		-- a base team's colour, as that team's own entry has it
+		color = (map.teams[t.like] or {}).color or get_team_color(t.like);
 	end
 	return {color = color, name = name};
 end
@@ -1002,9 +1005,15 @@ define = function(team, color, name, only_shown)
 		error(string.format("teams_define: team %d before team %d -- teams"
 			.. " are defined in order", team, team - 1), 3);
 	end
+	-- a team past the base two may take the colour of one of them: its
+	-- number in place of a colour, read when the Teams packet is made
+	local like = nil;
+	if (team > BASE and (color == 1 or color == BASE)) then
+		like, color = color, nil;
+	end
 	if (color ~= nil and (type(color) ~= "table" or tonumber(color.r) == nil
 	    or tonumber(color.g) == nil or tonumber(color.b) == nil)) then
-		error("teams_define: color must be {r=, g=, b=}", 3);
+		error("teams_define: color must be {r=, g=, b=}, or 1 or 2 for that team's", 3);
 	end
 	if (name ~= nil and type(name) ~= "string") then
 		error("teams_define: name must be a string", 3);
@@ -1021,6 +1030,7 @@ define = function(team, color, name, only_shown)
 			or (team > BASE and {r = 0, g = 0, b = 0} or nil),
 		name = name or (team > BASE and "" or nil),
 		shown = only_shown or nil,
+		like = like,
 	};
 end
 

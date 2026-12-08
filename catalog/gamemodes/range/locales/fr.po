@@ -76,8 +76,8 @@ msgid "The IPSC course is in use: you are number %(n) in the queue."
 msgstr "Le parcours IPSC est occupé : tu es numéro %(n) dans la file."
 
 #: catalog/gamemodes/range/range.lua
-msgid "Your turn on the IPSC course: the wall in front of you comes down when the course is ready, and the clock starts then. Every target down, then to the blue end box; each hit on a no-shoot (your own team) costs %(penalty) s. %(limit) s at most."
-msgstr "C'est ton tour sur le parcours IPSC : le mur devant toi tombe quand le parcours est prêt, et le chrono démarre à ce moment-là. Abats toutes les cibles, puis va à la case d'arrivée bleue ; chaque tir sur un no-shoot (ton équipe) coûte %(penalty) s. %(limit) s maximum."
+msgid "Your turn on the IPSC course: the wall in front of you comes down when the course is ready, and the clock starts then. Every target down, then to the blue end box; each hit on a no-shoot (your own colour) costs %(penalty) s. %(limit) s at most."
+msgstr "C'est ton tour sur le parcours IPSC : le mur devant toi tombe quand le parcours est prêt, et le chrono démarre à ce moment-là. Abats toutes les cibles, puis va à la case d'arrivée bleue ; chaque tir sur un no-shoot (ta couleur) coûte %(penalty) s. %(limit) s maximum."
 
 #: catalog/gamemodes/range/range.lua
 msgid "Every target hit: to the blue end box!"

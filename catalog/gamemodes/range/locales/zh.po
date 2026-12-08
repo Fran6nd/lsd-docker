@@ -76,8 +76,8 @@ msgid "The IPSC course is in use: you are number %(n) in the queue."
 msgstr "IPSC 课程正在使用中：你是队列中的第 %(n) 位。"
 
 #: catalog/gamemodes/range/range.lua
-msgid "Your turn on the IPSC course: the wall in front of you comes down when the course is ready, and the clock starts then. Every target down, then to the blue end box; each hit on a no-shoot (your own team) costs %(penalty) s. %(limit) s at most."
-msgstr "轮到你进行 IPSC 课程：课程准备就绪时，你面前的墙会倒下，同时开始计时。击倒全部靶子后前往蓝色终点框；每命中一次禁射靶（你自己的队友）加 %(penalty) 秒。最多 %(limit) 秒。"
+msgid "Your turn on the IPSC course: the wall in front of you comes down when the course is ready, and the clock starts then. Every target down, then to the blue end box; each hit on a no-shoot (your own colour) costs %(penalty) s. %(limit) s at most."
+msgstr "轮到你进行 IPSC 课程：课程准备就绪时，你面前的墙会倒下，同时开始计时。击倒全部靶子后前往蓝色终点框；每命中一次禁射靶（与你同色）加 %(penalty) 秒。最多 %(limit) 秒。"
 
 #: catalog/gamemodes/range/range.lua
 msgid "Every target hit: to the blue end box!"

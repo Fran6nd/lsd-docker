@@ -339,25 +339,26 @@ local function to(pid, list)
 end
 do
 	local l, u, total = teams_of_map();
-	check(l == 1 and u == 2 and total == 3, "the scoreboard lists one team, the shooters'; the targets' and a third are unlisted");
+	check(l == 1 and u == 3 and total == 4, "the scoreboard lists one team, the shooters'; the targets', the grey one and the no-shoots' are unlisted");
 	check(scores_target() == 0, "and no score to reach");
 	check(REG[0x37].floor() == nil, "the third team is only shown: nothing is required of a client without the extension");
 	check(teams_may_join(1) and not teams_may_join(2), "a person joins the shooters, never the targets");
 	wire = {};
 	tas.before.send_connected_players(0);
 	tas.before.send_connected_players(1);
-	check(#wire == 1 and wire[1].pid == 0 and wire[1].data == string.char(0x77, 0, 1, 2,
+	check(#wire == 1 and wire[1].pid == 0 and wire[1].data == string.char(0x77, 0, 1, 3,
 			255, 0, 0) .. "Blue\0" .. string.char(0, 255, 0) .. "Green\0"
-			.. string.char(128, 128, 128) .. "Shot\0",
-		"the Teams packet, to the client that speaks it only: 1 listed, 2 unlisted, Blue, Green, and a grey Shot");
+			.. string.char(128, 128, 128) .. "Shot\0" .. string.char(255, 0, 0) .. "No-shoot\0",
+		"the Teams packet, to the client that speaks it only: 1 listed, 3 unlisted, Blue, Green, a grey Shot and a No-shoot of the shooters' blue");
 	local grey, plain, own = true, true, true;
 	for _, sp in ipairs(stood) do
 		if (teams_shown(sp) ~= 3) then grey = false; end
 	end
 	for _, pid in ipairs(made) do
-		if (teams_shown(pid) ~= nil) then own = false; end
+		local ns = r.targets[bots[pid].data.range_target].kind == "noshoot";
+		if (teams_shown(pid) ~= (ns and 4 or nil)) then own = false; end
 	end
-	check(grey and own, "every stand-in is shown on the grey team, every target on its own");
+	check(grey and own, "every stand-in is shown on the grey team, every no-shoot on the blue one that is not the shooters', every other target on its own");
 	-- the Create Player each was spawned with, as each client got it
 	wire = {};
 	local sp = stood[1];
@@ -565,7 +566,7 @@ local I = r.ipsc;
 local s = mid(I.start);
 check(players[0].pos.x == s.x + 0.5 and players[0].pos.y == s.y + 0.5 and s.y > W.y0,
 	"the first in the queue is put in the start box, behind the wall");
-check(last(0) == "Your turn on the IPSC course: the wall in front of you comes down when the course is ready, and the clock starts then. Every target down, then to the blue end box; each hit on a no-shoot (your own team) costs 10 s. 120 s at most.",
+check(last(0) == "Your turn on the IPSC course: the wall in front of you comes down when the course is ready, and the clock starts then. Every target down, then to the blue end box; each hit on a no-shoot (your own colour) costs 10 s. 120 s at most.",
 	"and told how it goes");
 commands.ipsc.func(1);
 check(last(1) == "You are number 1 in the IPSC queue.", "the second waits, first in the queue");
@@ -772,8 +773,32 @@ check(about(fs) == 0 and about(fp) == 0,
 AGREED[2] = true;
 wire = {};
 REG[0x37].ready(2);
-check(#wire == 1 and wire[1].pid == 2 and wire[1].data:byte(1) == 0x77 and wire[1].data:byte(4) == 2,
+check(#wire == 1 and wire[1].pid == 2 and wire[1].data:byte(1) == 0x77 and wire[1].data:byte(4) == 3,
 	"a client that agrees in the middle of the map is sent the Teams packet, and no player again");
+-- he joins: a no-shoot never moves, so each is teleported where it stands
+do
+	local n0, want, got, others = #moved, 0, 0, 0;
+	for _, t in ipairs(r.targets) do if (t.kind == "noshoot") then want = want + 1; end end
+	wire = {};
+	mod.after.on_join(2);
+	local still = true;
+	for i = n0 + 1, #moved do
+		local m = moved[i];
+		if (m.pos.x ~= players[m.pid].pos.x or m.pos.z ~= players[m.pid].pos.z) then still = false; end
+		after_teleport(m.pid, m.pos);
+	end
+	for _, e in ipairs(wire) do
+		if (e.create ~= nil) then
+			if (e.pid == 2 and e.team == 4) then got = got + 1; else others = others + 1; end
+		end
+	end
+	check(want > 0 and #moved - n0 == want and still and got == want and others == 0,
+		"when he joins, every no-shoot is teleported to where it stands and is his on the No-shoot team; nobody else is sent one");
+	wire = {};
+	local n1 = #moved;
+	mod.after.on_join(3);
+	check(#moved == n1, "a client without the extension joining moves nothing");
+end
 now = 7005.5;
 wire = {};
 mod.damage_player_directional(fp, 49, {}, 0, 3);    -- shot by #3, who lacks it

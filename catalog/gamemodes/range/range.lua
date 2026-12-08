@@ -69,7 +69,9 @@
 -- client that speaks Teams and Scores (lib_teams_and_scores, which
 -- comes with the mode) is shown every stand-in on a third team, "Shot",
 -- which is grey: a target that was hit turns grey, and has its own
--- colour again when it flips back. That team is the scoreboard's only
+-- colour again when it flips back. A no-shoot is shown on a fourth,
+-- "No-shoot", of the shooters' colour: such a client has the people
+-- alone on its own team and no bot on it. Either team is the scoreboard's only
 -- (teams_define_shown): nobody is ever on it for the server, no client
 -- without the extension hears of it, and none is kept from playing for
 -- it. A stand-in is presented on it from its making (teams_show), so
@@ -89,7 +91,9 @@
 --            without counting again
 --   popper   (the course) the hit that counts flips it, until its set
 --            is made ready for the next run: it reads as down
---   noshoot  (the course) one of the shooter's own team, standing among
+--   noshoot  (the course) one of the shooter's own team (to a client
+--            with Teams and Scores, of a team of the same colour that
+--            the scoreboard does not list), standing among
 --            the targets: a hit adds range_noshoot_penalty seconds to
 --            the run's time, told at once; it never flips
 --
@@ -156,6 +160,9 @@ local SILENT = {roster = true, presence = true, killfeed = true, stats = true};
 local SHOT_TEAM = 3;
 local SHOT_COLOR = {r = 128, g = 128, b = 128};
 local SHOT_NAME = "Shot";
+-- and the one a no-shoot is shown on: the shooters' colour, not their team
+local NOSHOOT_TEAM = 4;
+local NOSHOOT_NAME = "No-shoot";
 
 local welcome_msg = {
 	en = "Shooting range: step into a lane's firing position and hit every target of the lane as fast as you can; /ipsc queues you for the IPSC course, one shooter at a time. /best lists the best times.",
@@ -177,7 +184,7 @@ local unqueued_msg = {en = "You left the IPSC queue."};
 local on_course_msg = {en = "You are on the IPSC course."};
 local busy_msg = {en = "The IPSC course is in use: you are number %(n) in the queue."};
 local turn_msg = {
-	en = "Your turn on the IPSC course: the wall in front of you comes down when the course is ready, and the clock starts then. Every target down, then to the blue end box; each hit on a no-shoot (your own team) costs %(penalty) s. %(limit) s at most.",
+	en = "Your turn on the IPSC course: the wall in front of you comes down when the course is ready, and the clock starts then. Every target down, then to the blue end box; each hit on a no-shoot (your own colour) costs %(penalty) s. %(limit) s at most.",
 };
 local all_down_msg = {en = "Every target hit: to the blue end box!"};
 local noshoot_msg = {en = "No-shoot hit: +%(penalty) s"};
@@ -461,9 +468,15 @@ local function seat(r, k, t, is_standin)
 		silent = SILENT,
 		data = is_standin and {range_standin = k} or {range_target = k},
 	};
-	-- grey, to the clients that can be shown a third team
-	if (is_standin and pid ~= nil and teams_show ~= nil) then
-		teams_show(pid, SHOT_TEAM);
+	-- to the clients that can be shown more than two teams, no bot is on
+	-- the shooters' team: a stand-in is grey, a no-shoot on a team of the
+	-- shooters' colour that is not theirs
+	if (pid ~= nil and teams_show ~= nil) then
+		if (is_standin) then
+			teams_show(pid, SHOT_TEAM);
+		elseif (t.kind == "noshoot") then
+			teams_show(pid, NOSHOOT_TEAM);
+		end
 	end
 	return pid;
 end
@@ -1061,8 +1074,21 @@ function mod.get_spawn_position(pid)
 end
 
 function mod.after.on_join(pid)
-	if (not is_bot(pid)) then
-		tell(pid, welcome_msg);
+	if (is_bot(pid)) then
+		return;
+	end
+	tell(pid, welcome_msg);
+	-- A client is given a player on the team he is shown on with that
+	-- player's next teleport, and a no-shoot never moves: one that agreed
+	-- to Teams and Scores after it was told of them -- every client's
+	-- first map -- has them on its own team until each is teleported to
+	-- where it stands.
+	if (teams_supported ~= nil and teams_supported(pid)) then
+		for _, bot in pairs(held) do
+			if (teams_shown(bot) == NOSHOOT_TEAM and is_joined(bot) and is_alive(bot)) then
+				set_position(bot, get_position(bot));
+			end
+		end
 	end
 end
 
@@ -1251,6 +1277,7 @@ function mod.on_load()
 	if (teams_scoreboard ~= nil) then
 		teams_scoreboard(1);
 		teams_define_shown(SHOT_TEAM, SHOT_COLOR, SHOT_NAME);
+		teams_define_shown(NOSHOOT_TEAM, 1, NOSHOOT_NAME);
 		scores_set_target(0);
 	end
 	sweep();

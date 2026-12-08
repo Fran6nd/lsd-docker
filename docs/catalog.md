@@ -124,7 +124,7 @@ scores_set_target(0)     -- and the score that wins (0: none); nil gives it back
 teams_of_map()           -- listed, unlisted, total: the map in play
 teams_may_join(2)        -- may a person ask for this team (see below)
 teams_place(pid, 2)      -- a script putting somebody on a team, whatever the scoreboard lists
-teams_define_shown(3, {r = 128, g = 128, b = 128}, "Shot")   -- a team only clients with the extension are shown
+teams_define_shown(3, {r = 128, g = 128, b = 128}, "Shot")   -- a team only clients with the extension are shown (colour 1 or 2: that team's)
 teams_show(pid, 3)       -- present a player on it to them (nil: his own team again); teams_shown(pid)
 ```
 
@@ -240,7 +240,7 @@ range`; `lsdctl map course [seed]` generates another.
 - **The IPSC course**, one shooter at a time: a hall and three rooms
   behind walls 5 high, each wall with a door and a port (a window at eye
   height), yellow shooting positions, ten targets (one on a rail) and
-  four no-shoots: men of your own team standing among the targets,
+  four no-shoots: men of your own colour standing among the targets,
   behind one or beside one, by the doors. `/ipsc` joins the queue (and
   leaves it), as does stepping onto the orange waiting area by the door;
   the first in the queue is put in the green start box, behind the start
@@ -285,7 +285,9 @@ swap the other way. On a client with
 [Teams and Scores](#teams-and-scores) the colour is **grey**: every
 stand-in is presented there on a third team, "Shot", that only such a
 client is told of (`teams_define_shown`, `teams_show`), so a shot target
-turns grey and has its own colour again when it flips back; and the
+turns grey and has its own colour again when it flips back; a no-shoot
+is presented on a fourth, "No-shoot", of the shooters' colour and off
+the scoreboard, so that such a client has no bot on its own team; and the
 scoreboard lists the shooters only (`teams_scoreboard(1)`), the targets'
 team and the grey one unlisted, with no score to reach. A client without
 it sees the stand-in in the shooters' colour and both teams on its
