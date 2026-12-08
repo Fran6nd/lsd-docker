@@ -767,17 +767,27 @@ ts.send_packet(4, existing);
 SPEAKS[4] = A;
 sent, spawns, moves = {}, {}, {};
 local there = {x = 100.5, y = 200.5, z = 30};
-P[20].pos = there;
-function get_position(pid) return P[pid].pos; end
+local again, deaths = {}, {};
+function send_existing_player(viewer, team_, gun_, tool_, score_, color_, name, from)
+	again[#again+1] = {to = viewer, team = team_, gun = gun_, tool = tool_, name = name, from = from};
+end
+function get_block_color() return {r = 1, g = 2, b = 3}; end
+function send_kill(viewer, delta, type, killer, from) deaths[#deaths+1] = {to = viewer, type = type, from = from}; end
+P[21] = {team = 1, bot = true, joined = true, alive = false, tool = 0, gun = 0};
+teams_show(21, 3);
 reg.ready(4);
--- ...is given him at once, where he stands: he would be its team-mate,
--- on its scoreboard, until he next moved
-eq(#spawns, 1, "a client that agrees later is sent, for him, a Create Player at once");
-check(spawns[1].to == 4 and spawns[1].from == 20 and spawns[1].team == 3 and spawns[1].pos == there
-		and spawns[1].name == "P20",
-	"at the place he stands, on the shown team (send_spawn_player counts teams from 1)");
-eqb(to(4, 7)[1], ch(7, 20, 0), "then the tool he holds (a client creates him holding the gun)");
-check(#moves == 1 and moves[1].to == 4 and moves[1].keys == 32 and moves[1].from == 20, "and the keys he presses (a crouch)");
+-- ...is sent his Existing Player again, with the team he is shown on
+eq(#spawns, 0, "a client that agrees later: nobody is respawned for it");
+check(#again == 2 and again[1].to == 4 and again[2].to == 4, "it is sent again the Existing Player of each presented player, and nobody else is");
+local a20 = again[1].from == 20 and again[1] or again[2];
+local a21 = again[1].from == 21 and again[1] or again[2];
+check(a20.from == 20 and a20.team == 2 and a20.tool == 0 and a20.name == "P20",
+	"with the team he is shown on (team 2 on the wire) and the tool he holds");
+check(#moves == 1 and moves[1].to == 4 and moves[1].keys == 32 and moves[1].from == 20, "then the keys he presses (a crouch)");
+check(a21.from == 21 and a21.team == 2 and #deaths == 1 and deaths[1].to == 4 and deaths[1].from == 21,
+	"a dead one too, and his death behind it");
+teams_show(21, nil);
+P[21] = nil;
 eq(#to(0, 7), 0, "the client that had him on the shown team already is sent nothing: to it, a teleport as ever");
 eq(#to(1, 7), 0, "nor is the client without the extension");
 spawns = {};

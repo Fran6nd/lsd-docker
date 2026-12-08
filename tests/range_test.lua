@@ -191,6 +191,11 @@ end
 function send_spawn_player(viewer, pos, gun, team, name, from)
 	wire[#wire + 1] = {pid = viewer, create = from, team = team, pos = pos, name = name};
 end
+function send_existing_player(viewer, team, gun, tool, score, color, name, from)
+	wire[#wire + 1] = {pid = viewer, existing = from, team = team + 1, tool = tool, name = name};
+end
+function get_block_color() return {r = 0, g = 0, b = 0}; end
+function send_kill() end
 function send_move_input(viewer, keys, from) wire[#wire + 1] = {pid = viewer, keys = keys, of = from}; end
 function get_tool(pid) return bots[pid] ~= nil and 0 or 2; end       -- a target holds a spade
 function get_inputs(pid) return crouched[pid] and 32 or 0; end
@@ -774,26 +779,22 @@ AGREED[2] = true;
 wire = {};
 REG[0x37].ready(2);
 do
-	-- and is given at once every bot it had on the shooters' team, where
-	-- each stands: they would be on its scoreboard, as its team-mates
-	local shot, ns, want_shot, want_ns, other, spade = 0, 0, #stood, 0, 0, 0;
+	-- and is sent again the Existing Player of every bot it had on the
+	-- shooters' team: they would be on its scoreboard, as its team-mates
+	local shot, ns, want_shot, want_ns, other, spade = 0, 0, #stood, 0, 0, true;
 	for _, t in ipairs(r.targets) do if (t.kind == "noshoot") then want_ns = want_ns + 1; end end
-	local where = true;
 	for _, e in ipairs(wire) do
-		if (e.pid ~= 2) then
+		if (e.pid ~= 2 or e.create ~= nil) then
 			other = other + 1;
-		elseif (e.create ~= nil) then
+		elseif (e.existing ~= nil) then
 			if (e.team == 3) then shot = shot + 1; elseif (e.team == 4) then ns = ns + 1; else other = other + 1; end
-			if (e.pos.x ~= players[e.create].pos.x or e.pos.z ~= players[e.create].pos.z) then where = false; end
-		elseif (e.data ~= nil and e.data:byte(1) == 7) then
-			spade = spade + 1;
+			if (e.tool ~= 0) then spade = false; end
 		end
 	end
 	check(wire[1].pid == 2 and wire[1].data:byte(1) == 0x77 and wire[1].data:byte(4) == 3,
 		"a client that agrees in the middle of the map is sent the Teams packet");
-	check(want_ns > 0 and shot == want_shot and ns == want_ns and other == 0 and where,
-		"and at once every stand-in on the grey team and every no-shoot on the No-shoot team, where each stands: none is left on its own team; nobody else is sent one");
-	check(spade == shot + ns, "each holding its spade: a client makes a player with a gun");
+	check(want_ns > 0 and shot == want_shot and ns == want_ns and other == 0 and spade,
+		"then again the Existing Player of every stand-in, on the grey team, and of every no-shoot, on the No-shoot team, each holding its spade: none is left on its own team; nobody is respawned and nobody else is sent one");
 end
 now = 7005.5;
 wire = {};

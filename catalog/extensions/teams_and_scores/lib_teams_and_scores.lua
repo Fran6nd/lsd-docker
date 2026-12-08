@@ -197,7 +197,8 @@
 --                            that speak the extension, whatever team he
 --                            is really on; nil, on his own again. From
 --                            his next spawn or teleport (see above); a
---                            client that agrees later has him at once. It
+--                            client that agrees later is sent his
+--                            Existing Player again. It
 --                            holds while the map in play has that team
 --                            and he is on one of the base two
 --   teams_shown(pid)         -> the team he is presented on, or nil
@@ -623,10 +624,12 @@ function mod.after.set_position(pid, pos)
 end
 
 -- A client that agreed after it was told of everybody (owe_everyone) is
--- given at once every presented player who stands somewhere, where he
--- stands: it would otherwise have him on his real team -- on its
--- scoreboard, as its team-mate -- until he next moved, and one who
--- never does for good. The dead are given at their spawn.
+-- sent again, right after its Teams packet, the Existing Player of every
+-- presented player, with the team he is shown on -- the spec's rule: it
+-- would otherwise have him on his real team, on its scoreboard and as
+-- its team-mate. What the core sends behind an Existing Player follows
+-- (send_connected_players, funcs_send.c): his keys, and his death.
+local KILL_FALL = 4;
 local function give_owed(viewer)
 	local o = owes[viewer];
 	if (o == nil) then
@@ -635,12 +638,17 @@ local function give_owed(viewer)
 	local now = {};
 	for pid in pairs(o) do now[#now + 1] = pid; end
 	for _, pid in ipairs(now) do
-		if (is_joined(pid) and is_alive(pid) and get_team(pid) ~= SPECTATOR) then
-			local team = team_shown(pid);
-			if (team ~= nil) then
-				give(viewer, pid, get_position(pid), team);
-			else
-				settled(viewer, pid);
+		local team = team_shown(pid);
+		settled(viewer, pid);
+		if (team ~= nil and is_joined(pid) and get_team(pid) ~= SPECTATOR) then
+			send_existing_player(viewer, team - 1, get_gun(pid), get_tool(pid),
+				get_score(pid), get_block_color(pid), get_name(pid), pid);
+			local keys = get_inputs(pid);
+			if (keys ~= 0) then
+				send_move_input(viewer, keys, pid);
+			end
+			if (not is_alive(pid)) then
+				send_kill(viewer, 0, KILL_FALL, 0, pid);
 			end
 		end
 	end
