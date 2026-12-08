@@ -196,7 +196,8 @@
 --   teams_show(pid, team)    present a player on `team` to the clients
 --                            that speak the extension, whatever team he
 --                            is really on; nil, on his own again. From
---                            his next spawn or teleport (see above). It
+--                            his next spawn or teleport (see above); a
+--                            client that agrees later has him at once. It
 --                            holds while the map in play has that team
 --                            and he is on one of the base two
 --   teams_shown(pid)         -> the team he is presented on, or nil
@@ -587,6 +588,22 @@ end
 -- is teleported to. A client creates a player holding his gun and
 -- pressing nothing, so his tool and his keys follow, as
 -- send_connected_players sends them behind an Existing Player.
+-- One player, to the one client owed him: the Create Player the base
+-- protocol changes a team with, where he stands.
+local function give(viewer, pid, pos, team)
+	settled(viewer, pid);
+	send_spawn_player(viewer, pos, get_gun(pid), team, get_name(pid), pid);
+
+	local tool = get_tool(pid);
+	if (tool ~= TOOL_GUN) then
+		send_packet(viewer, string.char(PKT_SET_TOOL, pid, tool));
+	end
+	local keys = get_inputs(pid);
+	if (keys ~= 0) then
+		send_move_input(viewer, keys, pid);
+	end
+end
+
 function mod.after.set_position(pid, pos)
 	if (next(owes) == nil or not is_alive(pid)) then
 		return;
@@ -600,16 +617,30 @@ function mod.after.set_position(pid, pos)
 
 	for viewer, o in pairs(owes) do
 		if (o[pid] and negotiated(viewer)) then
-			settled(viewer, pid);
-			send_spawn_player(viewer, pos, get_gun(pid), team, get_name(pid), pid);
+			give(viewer, pid, pos, team);
+		end
+	end
+end
 
-			local tool = get_tool(pid);
-			if (tool ~= TOOL_GUN) then
-				send_packet(viewer, string.char(PKT_SET_TOOL, pid, tool));
-			end
-			local keys = get_inputs(pid);
-			if (keys ~= 0) then
-				send_move_input(viewer, keys, pid);
+-- A client that agreed after it was told of everybody (owe_everyone) is
+-- given at once every presented player who stands somewhere, where he
+-- stands: it would otherwise have him on his real team -- on its
+-- scoreboard, as its team-mate -- until he next moved, and one who
+-- never does for good. The dead are given at their spawn.
+local function give_owed(viewer)
+	local o = owes[viewer];
+	if (o == nil) then
+		return;
+	end
+	local now = {};
+	for pid in pairs(o) do now[#now + 1] = pid; end
+	for _, pid in ipairs(now) do
+		if (is_joined(pid) and is_alive(pid) and get_team(pid) ~= SPECTATOR) then
+			local team = team_shown(pid);
+			if (team ~= nil) then
+				give(viewer, pid, get_position(pid), team);
+			else
+				settled(viewer, pid);
 			end
 		end
 	end
@@ -808,6 +839,7 @@ function mod.after.tick()
 	for _, i in ipairs(late or {}) do
 		send_teams(i);
 		owe_everyone(i);
+		give_owed(i);
 		sync(i);
 	end
 end
@@ -842,6 +874,7 @@ end
 local function on_ready(pid)
 	send_teams(pid);
 	owe_everyone(pid);
+	give_owed(pid);
 	sync(pid);
 end
 

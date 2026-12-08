@@ -766,23 +766,23 @@ P[4] = {team = 1};
 ts.send_packet(4, existing);
 SPEAKS[4] = A;
 sent, spawns, moves = {}, {}, {};
-reg.ready(4);
-eq(#spawns, 0, "a client that agrees later: nothing is respawned for it");
-eq(#to(4, 7), 0, "(no packet about him at all)");
--- ...until he is teleported, as the range's swap teleports a stand-in
 local there = {x = 100.5, y = 200.5, z = 30};
-ts.after.set_position(20, there);
-eq(#spawns, 1, "his next teleport is, for that client, a Create Player");
+P[20].pos = there;
+function get_position(pid) return P[pid].pos; end
+reg.ready(4);
+-- ...is given him at once, where he stands: he would be its team-mate,
+-- on its scoreboard, until he next moved
+eq(#spawns, 1, "a client that agrees later is sent, for him, a Create Player at once");
 check(spawns[1].to == 4 and spawns[1].from == 20 and spawns[1].team == 3 and spawns[1].pos == there
 		and spawns[1].name == "P20",
-	"at the place he is teleported to, on the shown team (send_spawn_player counts teams from 1)");
+	"at the place he stands, on the shown team (send_spawn_player counts teams from 1)");
 eqb(to(4, 7)[1], ch(7, 20, 0), "then the tool he holds (a client creates him holding the gun)");
 check(#moves == 1 and moves[1].to == 4 and moves[1].keys == 32 and moves[1].from == 20, "and the keys he presses (a crouch)");
 eq(#to(0, 7), 0, "the client that had him on the shown team already is sent nothing: to it, a teleport as ever");
 eq(#to(1, 7), 0, "nor is the client without the extension");
 spawns = {};
 ts.after.set_position(20, there);
-eq(#spawns, 0, "and the teleport after that is a teleport for everybody");
+eq(#spawns, 0, "and his next teleport is a teleport for everybody");
 
 -- taken off it while he stands: the same way back
 teams_show(20, nil);

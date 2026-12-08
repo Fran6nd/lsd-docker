@@ -773,43 +773,33 @@ check(about(fs) == 0 and about(fp) == 0,
 AGREED[2] = true;
 wire = {};
 REG[0x37].ready(2);
-check(#wire == 1 and wire[1].pid == 2 and wire[1].data:byte(1) == 0x77 and wire[1].data:byte(4) == 3,
-	"a client that agrees in the middle of the map is sent the Teams packet, and no player again");
--- he joins: a no-shoot never moves, so each is teleported where it stands
 do
-	local n0, want, got, others = #moved, 0, 0, 0;
-	for _, t in ipairs(r.targets) do if (t.kind == "noshoot") then want = want + 1; end end
-	wire = {};
-	mod.after.on_join(2);
-	local still = true;
-	for i = n0 + 1, #moved do
-		local m = moved[i];
-		if (m.pos.x ~= players[m.pid].pos.x or m.pos.z ~= players[m.pid].pos.z) then still = false; end
-		after_teleport(m.pid, m.pos);
-	end
+	-- and is given at once every bot it had on the shooters' team, where
+	-- each stands: they would be on its scoreboard, as its team-mates
+	local shot, ns, want_shot, want_ns, other, spade = 0, 0, #stood, 0, 0, 0;
+	for _, t in ipairs(r.targets) do if (t.kind == "noshoot") then want_ns = want_ns + 1; end end
+	local where = true;
 	for _, e in ipairs(wire) do
-		if (e.create ~= nil) then
-			if (e.pid == 2 and e.team == 4) then got = got + 1; else others = others + 1; end
+		if (e.pid ~= 2) then
+			other = other + 1;
+		elseif (e.create ~= nil) then
+			if (e.team == 3) then shot = shot + 1; elseif (e.team == 4) then ns = ns + 1; else other = other + 1; end
+			if (e.pos.x ~= players[e.create].pos.x or e.pos.z ~= players[e.create].pos.z) then where = false; end
+		elseif (e.data ~= nil and e.data:byte(1) == 7) then
+			spade = spade + 1;
 		end
 	end
-	check(want > 0 and #moved - n0 == want and still and got == want and others == 0,
-		"when he joins, every no-shoot is teleported to where it stands and is his on the No-shoot team; nobody else is sent one");
-	wire = {};
-	local n1 = #moved;
-	mod.after.on_join(3);
-	check(#moved == n1, "a client without the extension joining moves nothing");
+	check(wire[1].pid == 2 and wire[1].data:byte(1) == 0x77 and wire[1].data:byte(4) == 3,
+		"a client that agrees in the middle of the map is sent the Teams packet");
+	check(want_ns > 0 and shot == want_shot and ns == want_ns and other == 0 and where,
+		"and at once every stand-in on the grey team and every no-shoot on the No-shoot team, where each stands: none is left on its own team; nobody else is sent one");
+	check(spade == shot + ns, "each holding its spade: a client makes a player with a gun");
 end
 now = 7005.5;
 wire = {};
 mod.damage_player_directional(fp, 49, {}, 0, 3);    -- shot by #3, who lacks it
-local mine = to(2);
-check(mine[1] ~= nil and mine[1].create == fs and mine[1].team == 3 and mine[1].name == bots[fs].name
-		and mine[1].pos == players[fs].pos and at_place(fs, ft),
-	"the next shot: with the teleport that puts it in the plate's place, the stand-in is made grey for him, there");
-check(#mine == 3 and mine[2].data == string.char(7, fs, 0) and mine[3].keys == 32 and mine[3].of == fs,
-	"holding its spade and crouched, as it was: a client makes a player with a gun, standing");
-check(#to(0) == 0 and #to(1) == 0 and #to(3) == 0 and #wire == 3,
-	"nobody else is sent anything: #0 had it grey, #1 and #3 have it on the shooters' team as before");
+check(at_place(fs, ft) and #wire == 0,
+	"the next shot: he has the stand-in grey already, the swap is all there is");
 wire = {};
 tick(7010.5);
 check(at_place(fp, ft) and in_cell(fs) and #wire == 0,

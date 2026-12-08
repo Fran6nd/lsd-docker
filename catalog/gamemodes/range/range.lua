@@ -77,9 +77,8 @@
 -- it. A stand-in is presented on it from its making (teams_show), so
 -- the Existing Player or Create Player a client is told of it with
 -- already says so; a client that agreed to the extension after it was
--- told of the stand-ins -- every client's first map -- is given each
--- one on the grey team as part of that stand-in's next teleport, the
--- swap itself, and sees nothing else of it.
+-- told of them -- every client's first map -- is given each one again
+-- at once, on the team it is shown on, where it stands.
 --
 -- THE SCOREBOARD, for the same clients, lists one team, the shooters'
 -- (teams_scoreboard(1)): the targets' team is there and unlisted, the
@@ -1074,21 +1073,8 @@ function mod.get_spawn_position(pid)
 end
 
 function mod.after.on_join(pid)
-	if (is_bot(pid)) then
-		return;
-	end
-	tell(pid, welcome_msg);
-	-- A client is given a player on the team he is shown on with that
-	-- player's next teleport, and a no-shoot never moves: one that agreed
-	-- to Teams and Scores after it was told of them -- every client's
-	-- first map -- has them on its own team until each is teleported to
-	-- where it stands.
-	if (teams_supported ~= nil and teams_supported(pid)) then
-		for _, bot in pairs(held) do
-			if (teams_shown(bot) == NOSHOOT_TEAM and is_joined(bot) and is_alive(bot)) then
-				set_position(bot, get_position(bot));
-			end
-		end
+	if (not is_bot(pid)) then
+		tell(pid, welcome_msg);
 	end
 end
 
