@@ -5,7 +5,9 @@ return Gamemode {
 	summary = "People against a horde of bots on a team of their own, armed with spades only: the survivors shoot them down, the horde runs at them; the best score when the time is up wins.",
 	base = "ctf",
 	rider = "zombie",
-	requires = {"bot", "botlink", "team_lock", "night"},
+	-- teams_and_scores: the scoreboard lists the survivors only, the horde
+	-- is an unlisted team (zombie.lua)
+	requires = {"bot", "botlink", "team_lock", "night", "teams_and_scores"},
 	questions = {
 		{key = "zombie_zombies", type = "number", default = 20, min = 1, max = 200,
 			ask = "Zombies (bots, spade only)"},

@@ -42,16 +42,19 @@
 -- THE OUTDATED CLIENT. Being held out by a required extension is the
 -- one path for a client too old for this server, whatever extension it
 -- lacks: spectator, the notice in chat (and the alert, for a client that
--- can show one), repeated until it leaves. Player Limit adds to it what
--- only it needs -- above 32 seats such a client is sent nothing that
--- names another player (lib_player_limit) -- and does so on this
--- module's clock, ext_policy_decided, so both halves agree on the
--- moment a client becomes outdated.
+-- can show one), repeated until it leaves. lib_player_limit adds to it
+-- what a client that cannot be shown the game needs -- one lacking an
+-- extension whose floor (below) is "required" is sent nothing that
+-- names another player -- and does so on this module's clock,
+-- ext_policy_decided, so both halves agree on the moment a client
+-- becomes outdated.
 --
 -- An extension may also say it is required right now whatever the
 -- policy says: the `floor` it gave ext_register. Player Limit's is
 -- "required" while the server seats more than 32, so no settings file
--- can let a client that cannot hold 33 players onto a team. A floor
+-- can let a client that cannot hold 33 players onto a team; Teams and
+-- Scores' is "required" while the map has more than two teams, of which
+-- a client without it knows two. A floor
 -- never overrides "disabled": an extension that is not offered is not
 -- in the conversation at all (and Player Limit, withheld, seats 32).
 --

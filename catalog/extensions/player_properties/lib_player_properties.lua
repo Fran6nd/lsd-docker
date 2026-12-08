@@ -35,7 +35,14 @@
 --                  one by one -- and that is the best the server knows.
 --   Reserve Ammo   get_reserve_ammo(pid)
 --   Score          get_score(pid), a uint32_t in C (state.h:211), so
---                  the field's own width
+--                  the field's own width -- or scores_player(pid) when
+--                  lib_teams_and_scores is loaded: Teams and Scores
+--                  makes this field "the same player score, its 32 bits
+--                  read as signed", and a client keeps whichever of the
+--                  two packets came last, so both are given one answer
+--                  (a script's own score included). A negative one is
+--                  sent as those 32 bits to the clients that speak
+--                  Teams and Scores, and as 0 to the others, as ever
 --   Blocks         NO GETTER. struct Player has `blocks` (state.h:199)
 --   Grenades       and `grenades` (:200), but lua.c exports neither. So
 --                  this module keeps its own count, by the rules the
@@ -105,6 +112,14 @@ local function negotiated(pid)
 	return ext_supported ~= nil and ext_supported(pid, EXT_ID) ~= nil;
 end
 
+-- Teams and Scores, whose clients read the score signed.
+local EXT_TEAMS_AND_SCORES = 0x37;
+
+local function reads_signed(pid)
+	return ext_supported ~= nil
+		and ext_supported(pid, EXT_TEAMS_AND_SCORES) ~= nil;
+end
+
 -- Our count of each player's blocks and grenades; see the header for why
 -- there is one. Reset to a full stock when the slot is vacated, which is
 -- harmless: spawning is the only way into the set that gets described,
@@ -114,7 +129,8 @@ local grenades = pid_connected_table(FULL_GRENADES);
 
 -- pid -> the last packet every negotiated client was sent about them, or
 -- nil when they have not been described since joining or since leaving
--- a team.
+-- a team. The signed one where there is one: it is the one that moves
+-- when a score below 0 does.
 local last = pid_connected_table();
 
 --============================== BYTES ===============================--
@@ -161,16 +177,28 @@ local function valid_pid(pid)
 		and pid % 1 == 0;
 end
 
+-- The same packet with a negative score in its 32 bits, two's
+-- complement, where player_properties_encode clamps it to 0.
+local function signed(pkt, score)
+	return string.sub(pkt, 1, 8) .. le_u32(score + 4294967296);
+end
+
 -- The packet `pid` should be described by right now, or nil if they are
--- not someone this extension describes.
+-- not someone this extension describes. And, when their score is below
+-- 0, the one for the clients that read it signed.
 local function snapshot(pid)
 	if (not is_joined(pid) or get_team(pid) == SPECTATOR) then
 		return nil;
 	end
 
-	return player_properties_encode(pid, get_hp(pid), blocks[pid],
-		grenades[pid], get_mag_ammo(pid), get_reserve_ammo(pid),
-		get_score(pid));
+	local score = (scores_player or get_score)(pid);
+	local pkt = player_properties_encode(pid, get_hp(pid), blocks[pid],
+		grenades[pid], get_mag_ammo(pid), get_reserve_ammo(pid), score);
+
+	if (type(score) == "number" and score < 0 and score >= -2147483648) then
+		return pkt, signed(pkt, math.ceil(score));
+	end
+	return pkt;
 end
 
 --=============================== API ================================--
@@ -184,12 +212,12 @@ function player_properties_send(viewer, subject)
 		return false;
 	end
 
-	local pkt = snapshot(subject);
+	local pkt, neg = snapshot(subject);
 	if (pkt == nil) then
 		return false;
 	end
 
-	send_packet(viewer, pkt);
+	send_packet(viewer, (neg ~= nil and reads_signed(viewer)) and neg or pkt);
 	return true;
 end
 
@@ -288,14 +316,14 @@ function mod.after.tick()
 	end
 
 	for pid in piditer(PID_BROADCAST) do
-		local pkt = snapshot(pid);
+		local pkt, neg = snapshot(pid);
 
-		if (pkt ~= last[pid]) then
-			last[pid] = pkt;
+		if ((neg or pkt) ~= last[pid]) then
+			last[pid] = neg or pkt;
 
 			if (pkt ~= nil) then
 				for _, v in ipairs(to) do
-					send_packet(v, pkt);
+					send_packet(v, (neg ~= nil and reads_signed(v)) and neg or pkt);
 				end
 			end
 		end

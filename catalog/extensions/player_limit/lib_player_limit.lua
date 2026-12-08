@@ -103,6 +103,17 @@
 -- At 32 seats or fewer none of this runs: the hooks hand the packet
 -- straight on, with no work per recipient at all.
 --
+-- THE SAME PATH FOR ANY EXTENSION A CLIENT CANNOT BE SHOWN THE GAME
+-- WITHOUT. That is what a `floor` of "required" says (lib_ext), and
+-- Player Limit's is not the only one: Teams and Scores has it while the
+-- map has more than two teams, where its spec asks for exactly this --
+-- spectator, no World Update, nothing about another player. So the
+-- filter does not ask "above 32 seats, and does it speak 192" but "is
+-- some extension's floor required right now, and does it speak every
+-- such one": the classes above are the same, and there is one filter.
+-- A client that speaks 192 and is outdated for another reason keeps its
+-- own id whatever it is; only one that cannot hold it is told 1.
+--
 -- The classification is a set of small pure functions, exposed as
 -- mod.filter for the test (a sub-table: every function stored directly
 -- in mod becomes a hook chain).
@@ -197,6 +208,64 @@ local function big()
 	return seats() > LOW;
 end
 
+-- THE OTHER FLOORS. Every other registered extension that has one, as
+-- {id, floor}: asked on each packet, so the list is kept and not walked
+-- for (the sweep below refreshes it; an extension registers once, at
+-- its load). Without lib_ext's registry there is none.
+local others = {};
+
+local function refresh_others()
+	local list, same = {}, true;
+
+	if (ext_each ~= nil) then
+		ext_each(function(id, reg)
+			if (id ~= EXT_ID and reg.floor ~= nil) then
+				list[#list+1] = {id = id, floor = reg.floor};
+			end
+		end);
+	end
+	table.sort(list, function(a, b) return a.id < b.id; end);
+
+	if (#list ~= #others) then
+		same = false;
+	end
+	for i, o in ipairs(list) do
+		if (others[i] == nil or others[i].id ~= o.id
+		    or others[i].floor ~= o.floor) then
+			same = false;
+		end
+	end
+
+	others = list;
+	return not same;
+end
+
+-- Is this one required right now, whatever the policy? Other people's
+-- code: a floor that throws asks for nothing. A withheld extension asks
+-- for nothing either (lib_ext_policy: a floor never overrides
+-- "disabled").
+local function asks(o)
+	if (ext_is_disabled ~= nil and ext_is_disabled(o.id)) then
+		return false;
+	end
+	local ok, v = pcall(o.floor);
+	return ok and (v == "required" or (v ~= nil and v == EXT_REQUIRED));
+end
+
+-- Is any client outdated for lacking something: above 32 seats, or
+-- while another extension says so.
+local function strict()
+	if (big()) then
+		return true;
+	end
+	for _, o in ipairs(others) do
+		if (asks(o)) then
+			return true;
+		end
+	end
+	return false;
+end
+
 --============================== FILTER ==============================--
 
 -- The id an outdated client with a high id is told it has.
@@ -220,6 +289,7 @@ local PKT_PIE = 0x71;
 local PKT_FLASHLIGHT = 0x72;  -- sub 0 Light and 2 Config: pid at 2; 1 bitmap
 local PKT_DAYTIME = 0x73;
 local PKT_EDIT = 0x76;        -- sub 0 and 1: pid at 2
+local PKT_TEAMS = 0x77;       -- sub 0 Teams names nobody; 1 Scores: entries
 
 -- Where the player id is, as 1-based positions in the string (so byte
 -- index 1 of the packet is position 2), for every packet that has one
@@ -286,6 +356,23 @@ local function ids_in(data)
 	elseif (id == PKT_EDIT) then
 		local sub = string.byte(data, 2);
 		at = (sub == 0 or sub == 1) and {3} or nil;
+	elseif (id == PKT_TEAMS) then
+		-- Scores: [target x 4][team entries][player entries] at 3 to 8,
+		-- then five bytes an entry, the teams' first. Only the player
+		-- entries name a player
+		local sub = string.byte(data, 2);
+		if (sub == 0) then
+			at = {};
+		elseif (sub == 1 and #data >= 8) then
+			local nt, np = string.byte(data, 7), string.byte(data, 8);
+			if (#data ~= 8 + 5 * (nt + np)) then return nil; end
+			at = {};
+			for k = 0, np - 1 do
+				at[#at+1] = 9 + 5 * (nt + k);
+			end
+		else
+			at = nil;
+		end
 	elseif (id == PKT_PIE or id == PKT_DAYTIME) then
 		at = {};
 	elseif (id ~= nil and id >= 64 and at == nil) then
@@ -371,10 +458,12 @@ local function hide_holders(data, map)
 end
 
 -- What an outdated client whose own id is `real` may be sent, or nil:
--- nothing about anybody else, and itself under an id below 32.
-local function filter_outdated(data, real)
+-- nothing about anybody else, and itself under an id below 32 -- unless
+-- it can hold its own (`keeps`: it speaks Player Limit, and is outdated
+-- for another extension).
+local function filter_outdated(data, real, keeps)
 	local id = string.byte(data, 1);
-	local me = (real < LOW) and real or ALIAS;
+	local me = (keeps or real < LOW) and real or ALIAS;
 
 	local function own_map(v)
 		if (v == real) then return me; end
@@ -449,8 +538,37 @@ local function person(pid)
 	return not (ok and addr == 0);
 end
 
+local function has(pid, id)
+	return ext_supported ~= nil and ext_supported(pid, id) ~= nil;
+end
+
+-- Does this client speak every extension that is required right now
+-- (Player Limit above 32 seats, and whatever else has such a floor)?
 local function speaks(pid)
-	return ext_supported ~= nil and ext_supported(pid, EXT_ID) ~= nil;
+	if (big() and not has(pid, EXT_ID)) then
+		return false;
+	end
+	for _, o in ipairs(others) do
+		if (asks(o) and not has(pid, o.id)) then
+			return false;
+		end
+	end
+	return true;
+end
+
+-- Could it ever be outdated: does it lack an extension that has a floor,
+-- required at the moment or not? A map of three teams makes outdated a
+-- client that played the last one.
+local function may_lack(pid)
+	if (not has(pid, EXT_ID)) then
+		return true;
+	end
+	for _, o in ipairs(others) do
+		if (not has(pid, o.id)) then
+			return true;
+		end
+	end
+	return false;
 end
 
 -- what is held for the clients that have not yet answered; cleared when
@@ -529,14 +647,14 @@ local function flush(pid)
 		queue[pid] = q;
 		return;
 	end
-	if (not big()) then
+	if (not strict()) then
 		class = "all";
 	end
 
 	for _, data in ipairs(q) do
 		local out = data;
 		if (class == "outdated") then
-			out = filter_outdated(data, pid);
+			out = filter_outdated(data, pid, has(pid, EXT_ID));
 		end
 		if (out ~= nil) then
 			raw_send(pid, out, true);
@@ -573,7 +691,7 @@ local function deliver(pid, data, reliable)
 		return 0;
 	end
 
-	local out = filter_outdated(data, pid);
+	local out = filter_outdated(data, pid, has(pid, EXT_ID));
 	if (out == nil) then
 		return 0;
 	end
@@ -582,23 +700,25 @@ end
 
 -- THE CLIENTS OWED SOMETHING: those a broadcast may have to be held or
 -- cut for. A person is owed from his connect until he is "all" with
--- nothing held -- he spoke 192 and his queue went out -- and from then
--- on never again (whether a client speaks 192 is settled once a
--- connection); one that does not speak it stays owed until he leaves.
+-- nothing held and speaks every extension that has a floor -- 192, and
+-- his queue went out -- and from then on never again (what a client
+-- speaks is settled once a connection); one that lacks any of them
+-- stays owed until he leaves, since the next map may ask for it.
 -- Kept from the events and the sweep below, never walked for: with
 -- nobody owed, a broadcast goes on whole, as at 32 seats.
 local owed = pid_connected_table();
 
 local function settle(pid)
-	if (owed[pid] and queue[pid] == nil and classify(pid) == "all") then
+	if (owed[pid] and queue[pid] == nil and classify(pid) == "all"
+	    and not (person(pid) and may_lack(pid))) then
 		owed[pid] = nil;
 	end
 end
 
--- Every packet LSd sends passes here. With 32 seats or fewer it is the
--- one comparison and nothing else.
+-- Every packet LSd sends passes here. With 32 seats or fewer, and no
+-- other extension asking, it is the one question and nothing else.
 local function route(pid, data, reliable)
-	if (not big()) then
+	if (not strict()) then
 		return raw_send(pid, data, reliable);
 	end
 
@@ -643,6 +763,16 @@ function mod.after.tick()
 	end
 	last_sweep = now;
 
+	-- an extension with a floor has come or gone (a module loaded on a
+	-- running server): everybody is owed again until settled
+	if (refresh_others()) then
+		for i in (people_in or piditer)(PID_BROADCAST) do
+			if (person(i)) then
+				owed[i] = true;
+			end
+		end
+	end
+
 	for i in pairs(owed) do
 		if (queue[i] ~= nil and decided(i)) then
 			flush(i);
@@ -671,6 +801,7 @@ function mod.on_load()
 	end
 
 	ext_register("lib_player_limit", EXT_ID, EXT_VERSION, nil, "Player Limit", floor);
+	refresh_others();
 
 	-- (re)loaded with clients connected: each is owed until settled
 	for i in (people_in or piditer)(PID_BROADCAST) do

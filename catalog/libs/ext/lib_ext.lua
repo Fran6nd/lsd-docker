@@ -28,7 +28,10 @@
 --        policy the extension needs right now ("required", say), or nil;
 --        lib_ext_policy never applies less. Player Limit's: required
 --        while the server seats more than 32, since a client without it
---        cannot be shown the game at all
+--        cannot be shown the game at all; Teams and Scores': required
+--        while the map has more than two teams. A floor of "required"
+--        is also what lib_player_limit's filter asks, to send such a
+--        client nothing that names another player
 --   ext_unregister(id)         stop announcing it (on module unload)
 --   ext_supported(pid, id)     -> version, or nil. True only when both
 --                                 ends named the extension at the same

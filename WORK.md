@@ -78,6 +78,7 @@ DONE (commit), BLOCKED (on what).
 | 43 | Babel (owner, live, 3 Dec): "bots spend a lot of time mid stairs going back and forth (like going down to fight? then change mind?). When something in mind, fight in place if no close cover. Same issues with ppl on the ground." Suspect, not traced: `fight` closes in on a man to its hold range, so down the stair, and the role takes it up again when he is out of sight Traced: the chase is the largest cause (20% of it on the stair), then a `pick` that falls to its last resort for a second. On the way, done: asking what a cut drops left holes in the engine's map (men on them had no route, up to 154 s); a round that struck something on its way counted as a near miss and kept men in cover (stale 0.20% to 0.11%, worst game 0.54%) ; a man crouched at an exact goal was told he was a floor off it (a builder 97 s at his stand; worst stale game 0.54% to 0.24%) | DOING: the `pick` fix, then `fight here` (walking back on the stair 9.7% to 5.9%, one game still 1.33% stale, kills a fifth down: to explain); then ctf, tdm, default; 42 waits for it |
 | 44 | The route planner's worst round: perf_test's worst round on master is 15.6 to 17.2 ms of CPU (Alpine, six runs) against a limit of 16.7 scaled by the machine, so the check goes red now and then on any commit (CI of 2adb1e4: 30.3 ms against 29.6 on a machine 1.8 times slower, all else inside its limits). Bring the round down, do not raise the limit | DONE 3 Dec: half of a dear round was `sees_edit` asked of edges the search had no use for; asked last, the same routes byte for byte, worst round 15.1 to 8.4 ms over 6 games, perf_test's 9.6 to 4.7 (CI and Alpine to confirm). LEFT, each its own: searches of 40 000 expansions for a floor one to three voxels off that cannot be reached (brace, build_part); `order_build`, up to 5 ms in one decision; perf_test's unit, a walk over memory, swings with the machine's load (a fixed open-ground search would not) |
 | 45 | A man with a block of his own team's stair in his body stands "planning" without end (seed 16, rifles, #25: 74 s in five stretches): `dig_out` may not dig in his team's nodig zone, he is on no floor, the planner skips him, and PLANNING has no time limit. A way out with no digging (a jump, a step aside), and a plan with no start that ends as FAILED | DOING (the planner agent). Done: bots put no block into another man (64 games: 123 to 0). Left: one puts a block into himself (25 in his own column, one held him 20.7 s); the way out with no digging; the plan with no start |
+| 46 | Teams and Scores, the server side (aosprotocol extensions/teams-and-scores.md: extension 0x37, packet 0x77, version 1): how many teams the scoreboard lists, their colours and names, every score as the server holds it, the score that wins; a Lua API for gamemodes; zombie lists the survivors only, the horde an unlisted team | REVIEW (catalog/extensions/teams_and_scores; tests/teams_and_scores_test.lua, teams_and_scores_migrate_test.lua, zombie_test 14; dev/test.sh green; no live run, no client speaks it yet here). The outdated-client path is still one: lib_player_limit's filter asks every extension's floor. LSd's core has two teams: a third can be told to clients, nobody can be put on it |
 
 ## Log
 
@@ -1386,3 +1387,36 @@ DONE (commit), BLOCKED (on what).
   runs of dig_weakest on master, none within 7 voxels of its cut; 222 of
   277 raiders' lives end shot, after some 33 s. Three variants of babel.bt's
   "enemy far off" line change none of that. The owner chose: item 41.
+- 2026-12-08 (extension agent, item 46): Teams and Scores, extension 0x37.
+  catalog/extensions/teams_and_scores (lib_teams_and_scores): sub-packet
+  0 Teams before the first Existing Player (send_connected_players), the
+  full sub-packet 1 Scores after State Data (send_state), both at once
+  to a client that negotiates later (every client's first map: the
+  version request rides its StateData); after that one Scores packet a
+  tick with what changed, found by comparing the server's scores
+  (get_score, get_team_score, get_max_score, or a script's own:
+  scores_set_player / _team / _target) with what clients hold -- no hook
+  on a kill or a capture. Teams are a map's: teams_scoreboard(n),
+  teams_solo(), teams_define(team, color, name) are latched at
+  finish_map_load (the late chain). Decided: (1) the API counts teams as
+  LSd's Lua does, 1 and 2 the base two; the wire id is one less. (2)
+  LSd's core has two teams (state.h teamname[2], teamscore[2];
+  check_teamid takes 1, 2, SPECTATOR): a team past the second is told to
+  clients and nobody, person or bot, can be put on it. (3) More than two
+  teams makes the extension's floor "required", and that is all this
+  module does about clients without it: lib_ext_policy holds them, and
+  lib_player_limit's filter -- now asking every registered extension's
+  floor, not only its own seats -- sends them nothing naming another
+  player (a client that speaks 192 keeps its own id there). One path,
+  one filter. (4) lib_player_properties takes its score from
+  scores_player when the module is loaded, and sends a negative one as
+  its 32 bits to the clients that speak 0x37 (0 to the others, as
+  before). (5) zombie: teams_scoreboard(1) from its on_load, its points
+  as the two teams' scores, no target; teams_and_scores in its requires,
+  policy applied. lsdctl init installs what the running gamemode has come
+  to require (the plan loaded it already; now the settings name it and
+  ext_policy has its entry), so a zombie server from before has it after
+  an update with no setup run again. Not done: no run against a client
+  (none speaks 0x37 here yet), no docker build or smoke run from this
+  worktree; ffa, range and tdm do not use it (SOLO needs everybody on
+  team 1; tdm's kills could be its team scores and tdm_kills its target).

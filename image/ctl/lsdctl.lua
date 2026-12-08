@@ -2721,6 +2721,26 @@ local function migrate(doc)
 		changed = true;
 	end
 
+	-- What the gamemode needs is installed with it, as `gamemode` does:
+	-- a mode that has gained a requirement since this file was written
+	-- (zombie: teams_and_scores, for its scoreboard) would load it all the
+	-- same -- the plan pulls in what a mode requires -- but as a script
+	-- the settings do not name, with no ext_policy entry of its own. Each
+	-- at its defaults, as a new server choosing the mode has it.
+	local mode_e = cat():find(doc:get("gamemode") or "ctf");
+	if (mode_e ~= nil) then
+		local missing = {};
+		for _, e in ipairs((cat():closure(mode_e:dependencies()))) do
+			if (not doc:is_installed(e.id) and not e:is_a(catalog.Gamemode)) then
+				missing[#missing+1] = e.id;
+			end
+		end
+		if (#missing > 0) then
+			install_ids(doc, missing, make_ui(true), {});
+			changed = true;
+		end
+	end
+
 	local moved = {};
 	for old, new in pairs(RENAMED) do
 		local v = doc:get(old);

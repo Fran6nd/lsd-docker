@@ -51,6 +51,18 @@
 -- through capture_intel's winning case: the client's own victory, then
 -- the next map, as in tdm. (It is the only way to a team score from Lua,
 -- and a capture's jingle once a game, at the win, is right.)
+--
+-- THE SCOREBOARD, for a client with Teams and Scores
+-- (lib_teams_and_scores, which comes with the mode): it lists ONE team,
+-- the survivors -- teams_scoreboard(1). The zombies are the map's second
+-- team and an unlisted one: sent with their colour and name, drawn and
+-- in the kill feed, but off the scoreboard, and their coming and going
+-- makes no join or leave message. Two teams in all, so a client without
+-- the extension plays as ever, on the two-team scoreboard it has always
+-- had. Both teams' points are sent as their scores (scores_set_team),
+-- with no score that wins: the clock ends the round. Teams are a map's,
+-- so on a server the mode is loaded onto while it runs, the scoreboard
+-- changes at the next map.
 local mod = init_mod();
 
 getcfg("zombie_zombies", 20, "Zombies (bots, spade only) kept alive.");
@@ -339,6 +351,16 @@ end
 --============================== THE ROUND =============================--
 
 local points = {[SURVIVORS] = 0, [ZOMBIES] = 0};
+
+-- the points as the teams' scores, where there is a scoreboard to hold
+-- them (lib_teams_and_scores; it forgets them at a map load, and reset
+-- gives them back)
+local function show_points()
+	if (scores_set_team ~= nil) then
+		scores_set_team(SURVIVORS, points[SURVIVORS]);
+		scores_set_team(ZOMBIES, points[ZOMBIES]);
+	end
+end
 local over = false;
 local ends_at = nil;
 local next_tell = nil;
@@ -396,6 +418,7 @@ local function reset()
 	ends_at = now + 60 * zombie_minutes;
 	next_tell = now + TELL_EVERY;
 	name_teams();
+	show_points();
 end
 
 function mod.after.kill(pid, ktype, killer)
@@ -414,6 +437,7 @@ function mod.after.kill(pid, ktype, killer)
 		return;
 	end
 	points[kteam] = points[kteam] + (kteam == SURVIVORS and zombie_zombie_points or zombie_survivor_points);
+	show_points();
 end
 
 -- the core's own respawn is off for a survivor (the clk it wants is not
@@ -476,6 +500,13 @@ function mod.on_load()
 	-- and the horde is the mode's own: engine_bots, where it is installed,
 	-- would put armed bots on both teams
 	gamemode_bots = false;
+	-- the scoreboard lists the survivors only; the horde is the unlisted
+	-- team (see the header). No score wins: ctf's capture limit is not
+	-- this game's
+	if (teams_scoreboard ~= nil) then
+		teams_scoreboard(1);
+		scores_set_target(0);
+	end
 	sky_before = daytime_is_night();
 	set_sky();
 	reset();
@@ -484,6 +515,12 @@ end
 
 function mod.on_unload()
 	gamemode_bots = nil;
+	if (teams_scoreboard ~= nil) then
+		teams_scoreboard(nil);
+		scores_set_target(nil);
+		scores_set_team(SURVIVORS, nil);
+		scores_set_team(ZOMBIES, nil);
+	end
 	if (daytime_set_night ~= nil) then
 		daytime_set_night(sky_before);
 	end

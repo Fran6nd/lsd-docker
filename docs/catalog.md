@@ -3,7 +3,7 @@
 | category | class | what | examples |
 |---|---|---|---|
 | gamemodes | `Gamemode` | exactly one runs; every one runs the map's layout (map_layout) | tdm, parkour, range, ctf, bots, bots_rewards, onectf, arena, babel, ffa, hostage, zombie, editor |
-| extensions | `Extension` | protocol extensions; the setup also asks what a client lacking one costs | every extension in the [AoS protocol registry](https://github.com/zerospades/aosprotocol): player_properties, damage_markers, teamplay, pie_menu, night (daytime and flashlight), edit_mode, player_limit, message_types, kick_reason (UTF-8 chat is built into LSd); plus silent_player |
+| extensions | `Extension` | protocol extensions; the setup also asks what a client lacking one costs | every extension in the [AoS protocol registry](https://github.com/zerospades/aosprotocol): player_properties, damage_markers, teamplay, pie_menu, night (daytime and flashlight), edit_mode, teams_and_scores, player_limit, message_types, kick_reason (UTF-8 chat is built into LSd); plus silent_player |
 | effects/player | `PlayerEffect` | change what a player's own actions do, or what happens around them when triggered; meant to be required by gamemodes, or forced on in setup | railgun, grenade_shotgun, pinning_smg, area_heal, area_hurt, medkit, nightvision, rocket, missile, grenade_launcher, airstrike, ammo_box |
 | effects/world | `WorldEffect` | change the map or the match for everybody; same | the_fall |
 | bots | `Bot` | server-side players | guards, battle_bots |
@@ -61,13 +61,15 @@ told; **recommended** -- a client without it is told what it misses;
 **required** -- a client without it is outdated: it watches from
 spectator and is told, in chat every 15 seconds, that its client is
 outdated, what it lacks and to install ZeroSpades. A new server turns
-nobody away but a client that cannot hold more than 32 players:
+nobody away but a client that cannot hold more than 32 players (or,
+on a map a script gave more than two teams, one that knows two):
 
 | extension | without it | default |
 |---|---|---|
 | player_properties, damage_markers, pie_menu, night's Flashlight, kick_reason, message_types, silent_player, edit_mode, teamplay | something cosmetic, or a plain fallback | applied |
 | night's Daytime and Weather | at night, a black fog instead of real darkness | applied by day, recommended at night |
 | player_limit | see below | required above 32 seats (the default is 255), applied at 32 or fewer |
+| teams_and_scores | the base protocol's two-team scoreboard, with the scores its own packets carry; see [below](#teams-and-scores) | applied; required, whatever the setting, while the map has more than two teams |
 
 **255 players** (`player_limit_max`, 255 by default: ids 0 to 254,
 people and bots together). Bots never keep a person out: a person who
@@ -91,6 +93,56 @@ Player Limit's policy back to applied as well (`lsdctl setup`, or
 "disabled") also seats 32. Servers set up when 32 (or 254) was the
 default move to 255 by themselves, with Player Limit required; a number
 you chose is kept.
+
+That path is one, for every extension a client cannot be shown the game
+without: an extension says so with a *floor* of "required"
+(`ext_register`'s last argument), `lib_ext_policy` holds such a client
+in spectator and tells it, and `lib_player_limit` sends it nothing that
+names another player. Player Limit has such a floor above 32 seats,
+Teams and Scores on a map of more than two teams.
+
+## Teams and Scores
+
+`teams_and_scores` (extension 0x37, `lib_teams_and_scores`) tells a
+client that speaks it how many teams the scoreboard lists, the teams'
+colours and names, every player's and team's score as the server holds
+it, and the score that wins. Out of the box it changes nothing about
+the game: the base two teams, both listed, the server's own scores
+(`get_score`, `get_team_score`, `get_max_score`), read once a tick and
+sent when they change. A gamemode says the rest. Teams count as in
+LSd's Lua: 1 and 2 are the base two.
+
+```lua
+teams_scoreboard(1)      -- the scoreboard lists team 1 only; team 2 is unlisted:
+                         -- drawn, in the kill feed, off the scoreboard, no join or leave message
+teams_solo()             -- no teams: one list, everybody for themselves (put everybody on team 1)
+teams_scoreboard(nil)    -- the default again
+teams_define(1, nil, "The Survivors of the North")   -- a name past State Data's 9 bytes, or a colour
+teams_define(3, {r = 255, g = 0, b = 0}, "Red")      -- a team past the base two (see below)
+scores_set_team(1, 12)   -- a script's own score for a team, a player (scores_set_player(pid, n)),
+scores_set_target(0)     -- and the score that wins (0: none); nil gives it back to the server
+teams_of_map()           -- listed, unlisted, total: the map in play
+```
+
+**Teams are fixed for a map.** What `teams_scoreboard` and
+`teams_define` ask for is the next map's: a gamemode asks from its
+`on_load` (before the first map) or its `finish_map_load` hook, and the
+map in play keeps the teams it started with. A script's scores are
+dropped at a map load, as the client drops them; the target stays.
+Player Properties carries the same player score, so the two never
+disagree.
+
+**More than two teams.** LSd's core has two teams and seats nobody on
+another: `teams_define(3, ...)` puts a third team in what clients are
+told, with a colour, a name and a score a script sets, but no player or
+bot can be put on it. It also makes the map one of more than two teams,
+on which a client without the extension is outdated, whatever
+`ext_policy` says: spectator, told to update, sent nothing about
+another player -- the same one path as above. With two teams or fewer
+(a single listed team and an unlisted one, or SOLO, included) every
+client plays, and the extension stays at its policy, applied.
+
+The zombie gamemode uses it: see [Zombie](#zombie).
 
 ## Babel
 
@@ -249,6 +301,17 @@ why (`lib_team_lock`, the same one rule as the range's targets' team:
 `team_lock(team, message)`). Those bots are engine bots of the tree
 `bot/trees/zombie.bt`, kept at `zombie_zombies` (20) at the level
 `zombie_level` (10); they need the engine (no bot engine, no zombies).
+
+The scoreboard lists the survivors only, on a client with
+[Teams and Scores](#teams-and-scores) (ZeroSpades): the horde is an
+unlisted team -- drawn, in the kill feed, off the scoreboard, its
+zombies coming and going with no join or leave message -- and each
+team's points are its score, with no score that wins (the clock ends
+the round). There is no setting for it: the mode asks
+(`teams_scoreboard(1)`), and `teams_and_scores` is installed with it --
+on a server set up before, by the next start after an update
+(`lsdctl init`). It stays applied, never required: a client without it
+plays as ever, both teams on its scoreboard.
 
 A zombie holds the spade and nothing else: the server gives it no round
 at every spawn, forces the spade whatever tool is asked for, stops its

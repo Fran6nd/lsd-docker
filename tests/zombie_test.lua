@@ -10,7 +10,9 @@
 -- answered by a stub. Every rule is a check: the zombies' team (no person
 -- on it, by any way), what a zombie can hold and do, the score, the round,
 -- the survivors' respawn, the settings; and zombie.bt, the zombies' tree,
--- is the tree the mode gives them.
+-- is the tree the mode gives them. lib_teams_and_scores is loaded too,
+-- the real one: the scoreboard the mode asks of it is read off the bytes
+-- a client is sent.
 local passed, failed = 0, 0;
 local function check(ok, what)
 	if (ok) then passed = passed + 1; print("  PASS " .. what);
@@ -121,6 +123,23 @@ function server.tick() end
 function server.on_disconnect(pid) end
 function server.finish_map_load() end
 function server.pickup_intel(pid) core[#core + 1] = {"pickup", pid}; end
+function server.send_connected_players(pid) core[#core + 1] = {"existing", pid}; end
+function server.send_state(pid) core[#core + 1] = {"state", pid}; end
+function server.on_any_packet(pid, data) return 1; end
+
+-- lib_ext's, and what lib_teams_and_scores reads of the core
+local ext = {};           -- what it registered: ready, floor
+local speaks = {};        -- pid -> it negotiated Teams and Scores
+local wire = {};          -- {to, data}: the extension's packets
+function ext_register(name, id, version, ready, title, floor)
+	ext = {id = id, version = version, ready = ready, floor = floor};
+end
+function ext_supported(pid, id) return speaks[pid] and id == 0x37 and 1 or nil; end
+function send_packet(pid, data) wire[#wire + 1] = {pid, data}; end
+function pid_connected_table() return {}; end
+function get_team_score(team) return 0; end
+function get_max_score() return 10; end
+function get_team_color(team) return team == 1 and {r = 1, g = 2, b = 3} or {r = 4, g = 5, b = 6}; end
 
 dofile("tests/support/core_env.lua").load();
 SPECTATOR = 256;   -- lua.c's
@@ -135,6 +154,7 @@ end
 load_mod("lsd/scripts/team_balance.lua");
 load_mod("lsd/scripts/command_switch.lua");
 load_mod("catalog/libs/team_lock/lib_team_lock.lua");
+load_mod("catalog/extensions/teams_and_scores/lib_teams_and_scores.lua");
 local mod = load_mod("catalog/gamemodes/zombie/zombie.lua");
 
 --============================= HELPERS ==============================--
@@ -556,7 +576,56 @@ check(zombie_zombies ~= nil and zombie_minutes ~= nil and zombie_respawn ~= nil 
 local needs = {};
 for _, r in ipairs(g and g.requires or {}) do needs[r] = true; end
 check(needs.botlink and needs.team_lock and needs.night, "it needs the engine link, the team lock and the night");
+check(needs.teams_and_scores, "and Teams and Scores, for its scoreboard");
 check(defaults.zombie_night == false, "its setup asks whether it is night");
+
+print("\n14. the scoreboard: the survivors listed, the horde an unlisted team");
+local function hex(str)
+	return (string.gsub(str, ".", function(c) return string.format("%02x ", string.byte(c)); end));
+end
+local function sent_to(pid, sub)
+	for i = #wire, 1, -1 do
+		local to, data = wire[i][1], wire[i][2];
+		if (to == pid and string.byte(data, 1) == 0x77 and string.byte(data, 2) == sub) then
+			return data;
+		end
+	end
+end
+check(ext.id == 0x37 and ext.version == 1, "Teams and Scores is registered, 0x37 version 1");
+-- teams are a map's: what the mode asked at its load is the next map's
+finish_map_load();
+local listed, unlisted, total = teams_of_map();
+check(listed == 1 and unlisted == 1 and total == 2, "the map has one listed team and one unlisted: two in all");
+check(ext.floor() == nil, "two teams: no client is held out for lacking the extension");
+check(scores_target() == 0, "no score wins (the clock does), whatever ctf's capture limit is");
+speaks[0] = true;
+wire = {};
+send_connected_players(0);
+check(hex(sent_to(0, 0) or "") == hex(string.char(0x77, 0, 1, 1, 3, 2, 1) .. "Survivors\0"
+		.. string.char(6, 5, 4) .. "Zombie\0"),
+	"the Teams packet: Teams 1, Unlisted Teams 1, the survivors then the zombies, each B G R and its name");
+check(wire[1] ~= nil and wire[1][2] == sent_to(0, 0) and core[#core][1] == "existing",
+	"sent before the Existing Players");
+wire = {};
+send_connected_players(1);
+check(#wire == 0, "a client without the extension is sent no Teams packet, and plays");
+wire = {};
+send_state(0);
+check(sent_to(0, 1) == nil, "no score yet and no target: no Scores packet");
+players[survivor].alive, players[zombie].alive = true, true;
+kill(zombie, 0, survivor);
+check(scores_team(1) == zombie_zombie_points and scores_team(2) == 0, "a zombie killed: the survivors' team score is their points");
+kill(survivor, 0, zombie);
+check(scores_team(2) == zombie_survivor_points, "a survivor killed: the zombies' are theirs");
+tick();
+local sc = sent_to(0, 1);
+check(sc ~= nil and hex(string.sub(sc, 1, 8)) == hex(string.char(0x77, 1, 0, 0, 0, 0, 2, 0))
+		and hex(string.sub(sc, 9)) == hex(string.char(0, zombie_zombie_points, 0, 0, 0, 1, zombie_survivor_points, 0, 0, 0)),
+	"the change goes out as one Scores packet: no target, both teams' points");
+finish_map_load();
+check(scores_team(1) == 0 and scores_team(2) == 0, "a new map: the points are back at 0");
+listed, unlisted = teams_of_map();
+check(listed == 1 and unlisted == 1, "and the scoreboard is the same on it");
 
 L.clean(check);
 print(string.format("\n%d passed, %d failed", passed, failed));
