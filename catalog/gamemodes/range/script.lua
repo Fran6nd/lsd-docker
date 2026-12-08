@@ -8,5 +8,8 @@ return Gamemode {
 	summary = "One team against targets: a static range from 5 to 50 m, and an IPSC course one shooter at a time behind a start wall, its targets dropping when hit and no-shoots costing time; every target down as fast as you can.",
 	base = "ctf",
 	rider = "range",
-	requires = {"bot", "damage_markers", "team_lock"},
+	-- teams_and_scores: the scoreboard lists the shooters only, and a
+	-- target that was shot is grey (not required of a client: one
+	-- without it plays as before)
+	requires = {"bot", "damage_markers", "team_lock", "teams_and_scores"},
 }

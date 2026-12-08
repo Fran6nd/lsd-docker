@@ -8,9 +8,12 @@
 -- State Data, changes only after the full packet, a client that
 -- negotiates late, teams fixed for a map. Then with the real
 -- lib_ext_policy and lib_player_limit beside it: the floor (required
--- only on a map of more than two teams) and what an outdated client is
--- sent, which is nothing that names another player. And the score
--- Player Properties carries, which is the same one.
+-- only on a map of more than two teams, or SOLO) and what an outdated
+-- client is sent, which is nothing that names another player. The score
+-- Player Properties carries, which is the same one. Who may join which
+-- team. A client met again in the middle of a map, a player and a
+-- viewer whose id is taken by the next. And a team only the clients
+-- with the extension are shown, with a player presented on it.
 
 package.path = "catalog/extensions/teams_and_scores/?.lua;"
 	.. "catalog/extensions/player_limit/?.lua;"
@@ -48,7 +51,13 @@ function init_mod()
 	return m;
 end
 function getcfg(k, d) if (_G[k] == nil) then _G[k] = d; end end
-function pid_connected_table(d) return {}; end
+-- as pid_tables.lua: every such table forgets a pid when it disconnects
+local TABLES = {};
+function pid_connected_table(d)
+	local t = {};
+	TABLES[#TABLES+1] = {t, d};
+	return t;
+end
 function log() end
 
 -- pid -> {team =, score =, joined =, bot =, utf8 =, hp =}
@@ -129,11 +138,21 @@ end
 
 local T, S, A = 0x37, 0x77, {[0x37] = true};
 
+local ts;
+-- a disconnect, as the core and pid_tables.lua make it: the tables
+-- forget him, the modules' hooks run, and lib_ext forgets what he agreed
+local function leave(pid)
+	P[pid] = nil;
+	for _, e in ipairs(TABLES) do e[1][pid] = e[2]; end
+	SPEAKS[pid], REPLIED[pid] = nil, nil;
+	ts.after.on_disconnect(pid);
+end
+
 --=============================== BYTES ==============================--
 
 print("\n1. the bytes");
 
-local ts = require "lib_teams_and_scores";
+ts = require "lib_teams_and_scores";
 ts.on_load();
 ts.next.on_any_packet = function() return 1; end
 local reg = ext_registry[T];
@@ -274,7 +293,7 @@ check(scores_team(2) == 4 and scores_target() == 20, "the team's and the target 
 ts.after.tick();
 
 sent = {};
-P[1] = nil;                      -- he left: Player Left cleared his score on the client
+leave(1);                        -- he left: Player Left cleared his score on the client
 ts.after.tick();
 eq(#sent, 0, "a player who leaves: nothing sent");
 P[1] = {team = 2, joined = false, score = 4};   -- the next one on that id, not joined yet
@@ -312,7 +331,7 @@ teams_solo();
 ts.late.before.finish_map_load();
 listed, unlisted, total = teams_of_map();
 check(listed == 0 and unlisted == 1 and total == 2, "SOLO: no team listed; the second team is an unlisted one");
-eq(reg.floor(), nil, "SOLO is not more than two teams: no floor");
+eq(reg.floor(), "required", "SOLO: required -- a client without the extension would see every player as a teammate");
 sent = {};
 ts.before.send_connected_players(0);
 eqb(sent[1] and sent[1].data, ch(S, 0, 0, 1) .. ch(255, 0, 0) .. "Blue\0" .. ch(0, 255, 0) .. "Green\0",
@@ -349,6 +368,7 @@ eqb(sent[1] and sent[1].data,
 	"the Teams packet has its entry, after the listed ones");
 scores_set_team(3, 9);
 ts.after.send_state(0);
+ts.after.send_state(3);
 sent = {};
 ts.after.tick();
 eq(#sent, 0, "its score went with the full packet");
@@ -363,7 +383,7 @@ eq(scores_team(3), 0, "and a map load drops a script's scores, as Map Start does
 
 --=============================== FLOOR ==============================--
 
-print("\n7. the floor: required only on a map of more than two teams");
+print("\n7. the floor: required only on a map of more than two teams, or SOLO");
 
 eq(reg.floor(), "required", "three teams: required, whatever the policy");
 function l10n_msg(t, i)
@@ -399,6 +419,11 @@ teams_reset();
 teams_scoreboard(1);
 ts.late.before.finish_map_load();
 eq(reg.floor(), nil, "the next map has a single listed team and an unlisted one: no floor");
+teams_reset();
+ts.late.before.finish_map_load();
+eq(reg.floor(), nil, "nor has a map of the base two");
+teams_scoreboard(1);
+ts.late.before.finish_map_load();
 eq(ext_policy_of(T), EXT_APPLIED, "the policy is back to what the settings say");
 eq(ext_policy_ok(1), true, "and the client without the extension may play");
 pol.on_join(1, 2, 0, "P1");
@@ -527,12 +552,322 @@ eqb(to(0, S)[1] and string.sub(to(0, S)[1], -5), ch(2, 0xfe, 0xff, 0xff, 0xff),
 	"the Scores packet says the same: the two do not fight");
 scores_set_player(2, nil);
 
+--============================== JOINING =============================--
+
+print("\n10. joining a team: no request for an unlisted team is granted");
+
+local core_got;
+ts.impl.next.on_join = function(pid, team, gun, name) core_got = {pid, team, gun}; end
+ts.impl.next.on_switch = function(pid, team, gun) core_got = {pid, team, gun}; end
+function get_gun(pid) return P[pid].gun or 0; end
+function get_next_gun(pid) return P[pid].gun or 0; end
+function get_name(pid) return "P" .. pid; end
+local function asked(pid, team, gun)
+	core_got = nil;
+	ts.impl.on_join(pid, team, gun or 0, "P" .. pid);
+	return core_got and core_got[2], core_got and core_got[3];
+end
+P[9] = {team = 2, bot = true};
+
+eq(asked(1, 2), 2, "two listed teams: team 2 is granted, as ever");
+check(teams_may_join(1) and teams_may_join(2) and teams_may_join(SPECTATOR), "teams_may_join says so");
+
+teams_scoreboard(1);
+ts.late.before.finish_map_load();
+check(teams_may_join(1) and not teams_may_join(2) and teams_may_join(SPECTATOR),
+	"a single listed team: team 2, unlisted, is not for asking");
+local team, gun = asked(0, 2, 1);
+check(team == 1 and gun == 1, "a client with the extension asking for it is put on team 1, the listed one, with its gun");
+eq(asked(1, 2), 1, "and so is a client without the extension");
+eq(asked(1, 1), 1, "the listed team is granted");
+eq(asked(1, SPECTATOR), SPECTATOR, "and the spectators");
+eq(asked(9, 2), 2, "a bot keeps the team it was made on: the unlisted team is the server's to fill");
+P[1].team, P[1].gun = 1, 0;
+core_got = nil;
+ts.impl.on_switch(1, 2, 0);
+eq(core_got, nil, "a team change to it by one already on team 1, same gun: nothing happens");
+ts.impl.on_switch(1, 2, 1);
+check(core_got ~= nil and core_got[2] == 1 and core_got[3] == 1, "with another gun: the gun change, on team 1");
+P[1].team = SPECTATOR;
+ts.impl.on_switch(1, 2, 0);
+check(core_got ~= nil and core_got[2] == 1, "from the spectators: team 1");
+P[1].team = 1;
+-- a script that means it: the chain's top is where a script calls
+function on_switch(pid, t, g) return ts.impl.on_switch(pid, t, g); end
+function on_join(pid, t, g, name) return ts.impl.on_join(pid, t, g, name); end
+teams_place(1, 2);
+check(core_got ~= nil and core_got[1] == 1 and core_got[2] == 2, "teams_place puts a person on the unlisted team: the server filling it");
+eq(asked(1, 2), 1, "and only that once: his own request after it is refused again");
+OFF[T] = true;
+eq(asked(1, 2), 2, "withheld: there is no scoreboard to be off, team 2 is granted");
+OFF[T] = nil;
+
+teams_solo();
+ts.late.before.finish_map_load();
+check(teams_may_join(1) and not teams_may_join(2), "SOLO: team 1 alone, where everybody plays");
+eq(asked(0, 2), 1, "a request for team 2 is put on team 1");
+eq(reg.floor(), "required", "SOLO: the floor is required");
+eq(ext_policy_of(T), EXT_REQUIRED, "lib_ext_policy applies it");
+eq(ext_policy_ok(1), false, "a client without the extension is held on the spectators, the one outdated path");
+eq(ext_policy_ok(0), true, "one with it plays");
+teams_reset();
+ts.late.before.finish_map_load();
+eq(asked(1, 2), 2, "back on the base two: team 2 is granted again");
+P[9] = nil;
+
+--=============================== STALE ==============================--
+
+print("\n11. a client met again in the middle of a map is told the zeros too");
+
+-- every score there is (zeros: true) or every one not at 0, as a packet
+local function all_scores(zeros)
+	local teams, players, ids = {}, {}, {};
+	local _, _, n = teams_of_map();
+	for t = 1, n do
+		if (zeros or scores_team(t) ~= 0) then teams[#teams+1] = {t - 1, scores_team(t)}; end
+	end
+	for pid in pairs(P) do ids[#ids+1] = pid; end
+	table.sort(ids);
+	for _, pid in ipairs(ids) do
+		if (zeros or scores_player(pid) ~= 0) then players[#players+1] = {pid, scores_player(pid)}; end
+	end
+	return ts.codec.scores(scores_target(), teams, players);
+end
+
+P[2].score = 5;
+ts.after.send_state(0);
+ts.after.tick();
+sent = {};
+OFF[T] = true;                    -- ext_policy 0x37 = "disabled", live
+ts.after.tick();
+P[2].score = 0;                   -- what the client holds for #2 is now wrong
+ts.after.tick();
+eq(#sent, 0, "withheld: nothing is sent to anybody");
+OFF[T] = nil;                     -- offered again
+ts.after.tick();
+got = to(0, S);
+eq(#got, 1, "offered again: one Scores packet (the base two teams: no Teams packet)");
+eqb(got[1], all_scores(true), "with every team's and every player's score, the zeros too");
+check(got[1] ~= all_scores(false), "(which the packet of the scores not at 0 would have left stale)");
+sent = {};
+ts.after.tick();
+eq(#sent, 0, "once");
+
+-- withheld over a map load: Map Start cleared the client, the plain packet is right
+OFF[T] = true;
+ts.after.tick();
+ts.late.before.finish_map_load();
+ts.after.send_state(0);
+ts.after.tick();
+eq(#sent, 0, "withheld over a map load: nothing, at State Data either");
+OFF[T] = nil;
+ts.after.tick();
+eqb(to(0, S)[1], all_scores(false), "offered again on that map: the full packet it was not sent, the scores not at 0");
+sent = {};
+
+--============================ DISCONNECTS ===========================--
+
+print("\n12. who leaves is forgotten: a player's id and a viewer's, taken by the next");
+
+scores_set_player(2, 77);
+ts.after.tick();
+leave(2);
+sent = {};
+ts.after.tick();
+eq(#sent, 0, "a player with a script's score leaves: nothing is sent, Player Left cleared it on the client");
+P[2] = {team = 1, score = 0};
+eq(scores_player(2), 0, "the score left with him: the next on that id has none");
+ts.after.tick();
+eq(#sent, 0, "and nothing to send for him");
+
+leave(0);                         -- the viewer
+P[0] = {team = 1, score = 2};     -- somebody else on his id, who has agreed to nothing
+sent = {};
+P[3].score = 8;
+ts.after.tick();
+eq(#to(0), 0, "the next holder of a viewer's id is sent nothing: it has not agreed");
+SPEAKS[0] = A;
+ts.after.tick();
+got = to(0, S);
+eqb(got[1], all_scores(false), "and once it has, the full packet: not counted as given what the last one was");
+sent = {};
+ts.after.tick();
+eq(#sent, 0, "once");
+
+--=============================== SHOWN ==============================--
+
+print("\n13. a team only the clients with the extension are shown");
+
+local grey2 = {r = 128, g = 128, b = 128};
+check(not pcall(teams_define_shown, 2, grey2, "Shot"), "such a team is past the base two");
+teams_scoreboard(1);
+teams_define_shown(3, grey2, "Shot");
+ts.late.before.finish_map_load();
+listed, unlisted, total = teams_of_map();
+check(listed == 1 and unlisted == 2 and total == 3, "one listed team, two unlisted: three entries");
+eq(reg.floor(), nil, "and no floor: a client without the extension is shown the map as its two teams");
+eq(ext_policy_of(T), EXT_APPLIED, "the policy stays applied");
+eq(ext_policy_ok(1), true, "it plays");
+eq(teams_may_join(3), false, "nobody joins the shown team");
+sent = {};
+ts.before.send_connected_players(0);
+eqb(sent[1] and sent[1].data, ch(S, 0, 1, 2) .. ch(255, 0, 0) .. "Blue\0" .. ch(0, 255, 0) .. "Green\0"
+		.. ch(128, 128, 128) .. "Shot\0",
+	"the Teams packet has its entry like any other: Teams 1, Unlisted Teams 2");
+ts.before.send_connected_players(1);
+eq(#to(1), 0, "which a client without the extension is not sent");
+ts.after.send_state(0);
+
+-- a player presented on it: #20, a bot on team 1, not spawned yet
+local out = {};
+ts.next.send_packet = function(pid, data) out[#out+1] = {to = pid, data = data}; return 1; end
+local function outs(pid)
+	local t = {};
+	for _, e in ipairs(out) do if (e.to == pid) then t[#t+1] = e.data; end end
+	return t;
+end
+local spawns, moves = {}, {};
+function send_spawn_player(viewer, pos, gun_, team_, name, from)
+	spawns[#spawns+1] = {to = viewer, pos = pos, gun = gun_, team = team_, name = name, from = from};
+end
+function send_move_input(viewer, keys, from) moves[#moves+1] = {to = viewer, keys = keys, from = from}; end
+function is_alive(pid) return P[pid] ~= nil and P[pid].alive == true; end
+function get_tool(pid) return P[pid].tool or 2; end
+function get_inputs(pid) return P[pid].keys or 0; end
+
+P[20] = {team = 1, bot = true, joined = false, tool = 0, keys = 32, gun = 0};
+teams_show(20, 3);
+eq(teams_shown(20), 3, "teams_show: #20 is presented on team 3");
+P[20].joined, P[20].alive = true, true;
+local create = ch(12, 20, 0, 0) .. "xyzxyzxyzxyzBot";
+ts.send_packet(PID_BROADCAST, create);
+eqb(outs(0)[1], ch(12, 20, 0, 2) .. "xyzxyzxyzxyzBot", "his Create Player, to a client with the extension: team 2 on the wire, the shown one");
+eqb(outs(1)[1], create, "to a client without it: his real team, untouched");
+eqb(outs(3)[1], create, "(nor to one that speaks another extension only)");
+eq(#outs(20), 0, "and a bot is sent nothing");
+out = {};
+local existing = ch(9, 20, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3) .. "Bot";
+ts.send_packet(0, existing);
+ts.send_packet(1, existing);
+eqb(outs(0)[1], ch(9, 20, 2, 0, 0, 0, 0, 0, 0, 1, 2, 3) .. "Bot", "his Existing Player the same: team 2 to the one");
+eqb(outs(1)[1], existing, "team 0 to the other");
+out = {};
+ts.send_packet(PID_BROADCAST, ch(12, 2, 0, 0) .. "xyzxyzxyzxyzP2");
+check(#out == 1 and out[1].to == PID_BROADCAST, "a packet about anybody else goes on whole, to the set");
+out = {};
+ts.send_packet(0, ch(12, 20, 0, 255) .. "xyzxyzxyzxyzBot");
+eqb(outs(0)[1], ch(12, 20, 0, 255) .. "xyzxyzxyzxyzBot", "on the spectators he is on the spectators");
+out = {};
+ts.send_packet(0, ch(16, 20, 0, 0, 5));
+eqb(outs(0)[1], ch(16, 20, 0, 0, 5), "and no other packet is touched");
+
+-- a client that agrees after it was told of him on his real team
+P[4] = {team = 1};
+ts.send_packet(4, existing);
+SPEAKS[4] = A;
+sent, spawns, moves = {}, {}, {};
+reg.ready(4);
+eq(#spawns, 0, "a client that agrees later: nothing is respawned for it");
+eq(#to(4, 7), 0, "(no packet about him at all)");
+-- ...until he is teleported, as the range's swap teleports a stand-in
+local there = {x = 100.5, y = 200.5, z = 30};
+ts.after.set_position(20, there);
+eq(#spawns, 1, "his next teleport is, for that client, a Create Player");
+check(spawns[1].to == 4 and spawns[1].from == 20 and spawns[1].team == 3 and spawns[1].pos == there
+		and spawns[1].name == "P20",
+	"at the place he is teleported to, on the shown team (send_spawn_player counts teams from 1)");
+eqb(to(4, 7)[1], ch(7, 20, 0), "then the tool he holds (a client creates him holding the gun)");
+check(#moves == 1 and moves[1].to == 4 and moves[1].keys == 32 and moves[1].from == 20, "and the keys he presses (a crouch)");
+eq(#to(0, 7), 0, "the client that had him on the shown team already is sent nothing: to it, a teleport as ever");
+eq(#to(1, 7), 0, "nor is the client without the extension");
+spawns = {};
+ts.after.set_position(20, there);
+eq(#spawns, 0, "and the teleport after that is a teleport for everybody");
+
+-- taken off it while he stands: the same way back
+teams_show(20, nil);
+eq(teams_shown(20), nil, "teams_show(pid, nil): on his own team again");
+eq(#spawns, 0, "nothing is sent for it as it is said");
+out = {};
+ts.send_packet(0, existing);
+eqb(outs(0)[1], existing, "whoever is told of him from now on is told his real team");
+ts.after.set_position(20, there);
+check(#spawns == 1 and spawns[1].to == 4 and spawns[1].team == 1,
+	"and a client that still had him on the shown team is given him at his next teleport, on team 1");
+spawns = {};
+teams_show(20, 3);
+out = {};
+ts.send_packet(PID_BROADCAST, create);          -- the core's own spawn of him
+ts.after.set_position(20, there);
+eq(#spawns, 0, "a spawn of the core's own settles it too: the teleport after it sends nothing");
+eqb(outs(4)[1], ch(12, 20, 0, 2) .. "xyzxyzxyzxyzBot", "(its Create Player carried the team)");
+
+-- the scores, the outdated filter and a leave are as they were
+scores_set_team(3, 4);
+sent = {};
+ts.after.tick();
+check(#to(0, S) == 1 and string.sub(to(0, S)[1], -5) == ch(2, 4, 0, 0, 0), "the shown team has a score like any, team 2 on the wire");
+eq(#to(1, S), 0, "which the client without the extension is not sent");
+NOW = NOW + 1;
+pl.after.tick();
+wire = {};
+pl.late.send_packet(PID_BROADCAST, ch(9, 2, 0) .. "x");
+check(#wire == 1 and wire[1].to == PID_BROADCAST, "the outdated filter does not run: nobody is outdated on such a map");
+leave(20);
+P[20] = {team = 1, joined = true, alive = true};
+eq(teams_shown(20), nil, "who leaves is presented nowhere: the next on his id is on his own team");
+spawns = {};
+ts.after.set_position(20, there);
+eq(#spawns, 0, "and owed to nobody");
+P[20], P[4], SPEAKS[4] = nil, nil, nil;
+
+-- a map the team is not on: nobody is presented on it
+teams_show(2, 3);
+teams_reset();
+ts.late.before.finish_map_load();
+eq(teams_shown(2), nil, "on a map without the team, a player presented on it is on his own");
+out = {};
+ts.send_packet(0, ch(12, 2, 0, 0) .. "xyzxyzxyzxyzP2");
+eqb(outs(0)[1], ch(12, 2, 0, 0) .. "xyzxyzxyzxyzP2", "and his packets say so");
+teams_show(2, nil);
+
 --============================== UNLOAD ==============================--
 
-print("\n10. intake and unload");
+print("\n14. intake, a reload, and unload");
 
 eq(ts.on_any_packet(0, ch(S, 1, 0)), 0, "a packet 0x77 from a client is swallowed: there is no client form");
 eq(ts.on_any_packet(0, ch(3, 0)), 1, "any other goes on");
+
+-- reloaded in the middle of a map (lsdctl load): what the gamemode asked
+-- for and the map's teams are still there, and a client that agreed long
+-- ago is told every score, the zeros too
+teams_scoreboard(1);
+ts.late.before.finish_map_load();
+ts.after.send_state(0);
+ts.on_unload();
+eq(teams_scoreboard, nil, "(unloaded)");
+package.loaded.lib_teams_and_scores = nil;
+ts = require "lib_teams_and_scores";
+ts.on_load();
+reg = ext_registry[T];
+listed, unlisted, total = teams_of_map();
+check(listed == 1 and unlisted == 1 and total == 2, "reloaded: the map in play still has the teams it started with");
+sent = {};
+ts.before.send_connected_players(0);
+eqb(sent[1] and sent[1].data, ch(S, 0, 1, 1) .. ch(255, 0, 0) .. "Blue\0" .. ch(0, 255, 0) .. "Green\0",
+	"its Teams packet is the same one");
+ts.late.before.finish_map_load();
+listed = teams_of_map();
+eq(listed, 1, "and what the gamemode asked for is still asked for on the next map");
+package.loaded.lib_teams_and_scores = nil;
+ts = require "lib_teams_and_scores";
+ts.on_load();
+reg = ext_registry[T];
+sent = {};
+reg.ready(0);                     -- lib_ext hands a reloaded module every client that agreed
+got = to(0, S);
+eqb(got[#got], all_scores(true), "a client that agreed before the reload is sent every score, the zeros too");
+ts.next.on_any_packet = function() return 1; end
 ts.on_unload();
 eq(ext_registry[T], nil, "unloading stops announcing it");
 check(teams_scoreboard == nil and scores_set_team == nil and teams_of_map == nil,

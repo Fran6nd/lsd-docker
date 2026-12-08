@@ -64,6 +64,25 @@
 -- motion. The shooter sees the target change colour, and nothing more.
 -- Flipping back is the same swap the other way.
 --
+-- THE COLOUR IT CHANGES TO is the shooters' own for a client of the
+-- base protocol, which has two teams and no other colour to give. A
+-- client that speaks Teams and Scores (lib_teams_and_scores, which
+-- comes with the mode) is shown every stand-in on a third team, "Shot",
+-- which is grey: a target that was hit turns grey, and has its own
+-- colour again when it flips back. That team is the scoreboard's only
+-- (teams_define_shown): nobody is ever on it for the server, no client
+-- without the extension hears of it, and none is kept from playing for
+-- it. A stand-in is presented on it from its making (teams_show), so
+-- the Existing Player or Create Player a client is told of it with
+-- already says so; a client that agreed to the extension after it was
+-- told of the stand-ins -- every client's first map -- is given each
+-- one on the grey team as part of that stand-in's next teleport, the
+-- swap itself, and sees nothing else of it.
+--
+-- THE SCOREBOARD, for the same clients, lists one team, the shooters'
+-- (teams_scoreboard(1)): the targets' team is there and unlisted, the
+-- grey one too, and there is no score to reach.
+--
 --   plate    (the lanes) every bullet flips it, for range_flip_secs
 --            seconds (5): the hit counts, once a run, and a plate shot
 --            again after it has flipped back flips again (the feedback)
@@ -131,6 +150,12 @@ local FLIP = {plate = "secs", popper = "run"};
 
 -- hidden everywhere a Silent Player client hides anything
 local SILENT = {roster = true, presence = true, killfeed = true, stats = true};
+
+-- the team a stand-in is shown on to a Teams and Scores client: past
+-- the core's two, on the wire only
+local SHOT_TEAM = 3;
+local SHOT_COLOR = {r = 128, g = 128, b = 128};
+local SHOT_NAME = "Shot";
 
 local welcome_msg = {
 	en = "Shooting range: step into a lane's firing position and hit every target of the lane as fast as you can; /ipsc queues you for the IPSC course, one shooter at a time. /best lists the best times.",
@@ -419,7 +444,7 @@ end
 
 -- a seat of a target of the map: its bot, made again if it is not there
 local function seat(r, k, t, is_standin)
-	return bot_create{
+	local pid = bot_create{
 		-- a no-shoot is one of the people's own, and so is a stand-in
 		team = (is_standin or t.kind == "noshoot") and 1 or 2,
 		-- the stand-in is the target's name: all that differs is the colour
@@ -436,6 +461,11 @@ local function seat(r, k, t, is_standin)
 		silent = SILENT,
 		data = is_standin and {range_standin = k} or {range_target = k},
 	};
+	-- grey, to the clients that can be shown a third team
+	if (is_standin and pid ~= nil and teams_show ~= nil) then
+		teams_show(pid, SHOT_TEAM);
+	end
+	return pid;
 end
 
 -- every seat the map's targets need, the targets first
@@ -1215,6 +1245,14 @@ function mod.on_load()
 	gamemode_rewards = false;
 	-- and the only bots are its targets: engine_bots adds none
 	gamemode_bots = false;
+	-- the scoreboard of a Teams and Scores client: the shooters only,
+	-- no score to reach, and a grey team for what has been shot (from
+	-- the next map on: a map's teams are fixed at its load)
+	if (teams_scoreboard ~= nil) then
+		teams_scoreboard(1);
+		teams_define_shown(SHOT_TEAM, SHOT_COLOR, SHOT_NAME);
+		scores_set_target(0);
+	end
 	sweep();
 	place();
 	-- loaded onto a range whose wall an earlier life of this left down
@@ -1230,6 +1268,10 @@ function mod.on_unload()
 		raise_wall(r.ipsc.wall);
 	end
 	drop_targets(1);
+	if (teams_reset ~= nil) then
+		teams_reset();
+		scores_set_target(nil);
+	end
 	gamemode_rewards = nil;
 	gamemode_bots = nil;
 end

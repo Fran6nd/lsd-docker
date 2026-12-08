@@ -135,7 +135,7 @@ function ext_register(name, id, version, ready, title, floor)
 	ext = {id = id, version = version, ready = ready, floor = floor};
 end
 function ext_supported(pid, id) return speaks[pid] and id == 0x37 and 1 or nil; end
-function send_packet(pid, data) wire[#wire + 1] = {pid, data}; end
+function server.send_packet(pid, data) wire[#wire + 1] = {pid, data}; end
 function pid_connected_table() return {}; end
 function get_team_score(team) return 0; end
 function get_max_score() return 10; end
@@ -622,6 +622,26 @@ local sc = sent_to(0, 1);
 check(sc ~= nil and hex(string.sub(sc, 1, 8)) == hex(string.char(0x77, 1, 0, 0, 0, 0, 2, 0))
 		and hex(string.sub(sc, 9)) == hex(string.char(0, zombie_zombie_points, 0, 0, 0, 1, zombie_survivor_points, 0, 0, 0)),
 	"the change goes out as one Scores packet: no target, both teams' points");
+-- the horde's team is unlisted: no request for it is granted, whoever
+-- asks -- and the mode's own reason is still the one told
+connect(5);
+reset();
+on_join(5, 2, 1, "P5");
+check(last_core()[1] == "on_join" and last_core()[3] == 1 and last_core()[4] == 1,
+	"a person asking for the unlisted team (a client without the extension) is put on the survivors, with his gun");
+check(told(5, "horde's team"), "and told why by the mode, as before");
+speaks[6] = true;
+connect(6);
+reset();
+on_join(6, 2, 0, "P6");
+check(last_core()[3] == 1, "a client with the extension the same");
+check(teams_may_join(1) and not teams_may_join(2), "teams_may_join: the survivors, not the horde");
+bots[41] = {team = 2, data = {botlink = true}};
+players[41] = {team = SPECTATOR, gun = 0, joined = false, alive = false, score = 0};
+reset();
+on_join(41, 2, 0, "Z");
+check(last_core()[3] == 2, "a zombie, a bot, joins the horde: the unlisted team is the server's to fill");
+bots[41], players[41] = nil, nil;
 finish_map_load();
 check(scores_team(1) == 0 and scores_team(2) == 0, "a new map: the points are back at 0");
 listed, unlisted = teams_of_map();

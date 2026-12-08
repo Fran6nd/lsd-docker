@@ -4,7 +4,7 @@
 --   luajit tests/teams_and_scores_migrate_test.lua      (from the repository root)
 --
 -- A new server has the extension, applied: no client is turned away for
--- lacking it. A server set up on zombie before the mode needed it loads
+-- lacking it. A server set up on zombie (or the range) before the mode needed it loads
 -- it all the same (the plan pulls in what a mode requires), and `lsdctl
 -- init` -- which the entrypoint runs at every start, so after an update
 -- of the image -- installs it: named in the scripts, its ext_policy
@@ -132,6 +132,28 @@ check(not sh(ctl(dir) .. "get scripts"):find("teams_and_scores", 1, true),
 sh(ctl(dir) .. "gamemode zombie --yes --no-restart");
 check(sh(ctl(dir) .. "get scripts"):find('"teams_and_scores"', 1, true) and policy_of(dir) == "applied",
 	"choosing zombie on it does, applied", policy_of(dir));
+
+print("\n6. a range server from before: the same");
+write(dir, new);
+sh(ctl(dir) .. "gamemode range --yes --no-restart");
+check(sh(ctl(dir) .. "get gamemode"):find("range", 1, true), "(the server is a shooting range)");
+old, seeded = before(read(dir));
+check(seeded, "(the old file is seeded)");
+write(dir, old);
+installed = {};
+for id in sh(ctl(dir) .. "get scripts"):gmatch('"([%w_]+)"') do installed[#installed+1] = id; end
+plan = cat:plan(installed, "range");
+flat = {};
+for _, p in ipairs(C.PHASES) do
+	for _, m in ipairs(plan.phases[p]) do flat[#flat+1] = m; end
+end
+check(index_of("lib_teams_and_scores") ~= nil and index_of("range") ~= nil
+		and index_of("lib_teams_and_scores") < index_of("range"),
+	"the plan loads lib_teams_and_scores before the range", table.concat(flat, " "));
+out = sh(ctl(dir) .. "init");
+check(out:find("brought up to date", 1, true), "init brings the file up to date", out);
+check(sh(ctl(dir) .. "get scripts"):find('"teams_and_scores"', 1, true), "teams_and_scores is installed");
+check(policy_of(dir) == "applied", "applied: a client without it shoots as before", policy_of(dir));
 sh("rm -rf " .. dir);
 
 print(string.format("\n%d checks, %d failed", checks, failures));

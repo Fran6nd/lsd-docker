@@ -467,5 +467,71 @@ eq(mod.get_anon_pid(), 255, "none free at all: the core's answer stands");
 CORE_ANON = 32;
 eq(mod.get_anon_pid(), 32, "at 32 seats the core's own (32) stands");
 
+print("\n11. above 32 seats, another extension's floor: owed only while it asks");
+-- #5 speaks Player Limit and lacks Teams and Scores (0x37). On a map
+-- of two teams that floor asks nothing: he is owed nothing and a
+-- broadcast goes out whole, once, as if the other extension were not
+-- there. A third team makes the floor required: from that packet on he
+-- is outdated and each broadcast is cut for him.
+reset();
+player_limit_max = 255;
+local FLOOR, FLOOR_ASKED = nil, 0;
+function ext_each(fn)
+	fn(192, {floor = function() return "required"; end});
+	fn(0x37, {floor = function() FLOOR_ASKED = FLOOR_ASKED + 1; return FLOOR; end});
+end
+CONNECTED[5], CONNECTED[40] = true, true;
+SPEAKS[5], SPEAKS[40], REPLIED[5], REPLIED[40] = true, true, true, true;
+local HAS37 = {[40] = true};
+function ext_supported(pid, id)
+	if (id == 0x37) then return HAS37[pid] and 1 or nil; end
+	return SPEAKS[pid] and id == 192 and 1 or nil;
+end
+mod = load();
+mod.after.on_successful_connect(5);
+mod.after.on_successful_connect(40);
+NOW = 1;
+mod.after.tick();
+SENT = {};
+mod.late.send_packet(PID_BROADCAST, ch(3, 40, 7));
+eq(#SENT, 1, "two teams: a broadcast naming #40 is one send");
+eq(SENT[1] and SENT[1][1], PID_BROADCAST, "to the whole set, not split for the client lacking 0x37");
+eqb(SENT[1] and SENT[1][2], ch(3, 40, 7), "untouched");
+check(FLOOR_ASKED > 0, "the floor was asked, and asked nothing");
+SENT = {};
+mod.late.send_packet_unreliable(PID_BROADCAST, ch(2) .. string.rep("w", 41 * 24));
+eq(#SENT, 1, "the world update whole too");
+eq(SENT[1] and SENT[1][1], PID_BROADCAST, "to the whole set");
+
+FLOOR = "required";            -- a third team: no tick in between
+SENT = {};
+mod.late.send_packet(PID_BROADCAST, ch(3, 40, 7));
+g = got();
+check(g[PID_BROADCAST] == nil, "a third team: the broadcast is split, from this very packet");
+check(g[40] == 1, "the client with both gets it");
+check(g[5] == nil, "the one lacking 0x37 is outdated: nothing about #40");
+SENT = {};
+mod.late.send_packet(PID_BROADCAST, ch(3, 5, 7));
+local mine;
+for _, e in ipairs(SENT) do if (e[1] == 5) then mine = e[2]; end end
+eqb(mine, ch(3, 5, 7), "about himself he is told, under his own id: he speaks Player Limit");
+SENT = {};
+mod.late.send_packet_unreliable(PID_BROADCAST, ch(2) .. string.rep("w", 41 * 24));
+g = got();
+check(g[5] == nil and g[40] == 1, "and no world update for him");
+
+FLOOR = nil;                   -- the next map has two teams again
+SENT = {};
+mod.late.send_packet(PID_BROADCAST, ch(3, 40, 7));
+g = got();
+check(g[5] == 1 and g[40] == 1, "two teams again: he gets it at once, everybody owed until the sweep");
+NOW = 2;
+mod.after.tick();
+SENT = {};
+mod.late.send_packet(PID_BROADCAST, ch(3, 40, 7));
+eq(#SENT, 1, "and after the sweep the broadcast is whole again");
+eq(SENT[1] and SENT[1][1], PID_BROADCAST, "to the whole set");
+ext_each, ext_supported = nil, nil;
+
 print(string.format("\n%d checks, %d failed", checks, failures));
 os.exit(failures > 0 and 1 or 0);

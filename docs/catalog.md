@@ -69,7 +69,7 @@ on a map a script gave more than two teams, one that knows two):
 | player_properties, damage_markers, pie_menu, night's Flashlight, kick_reason, message_types, silent_player, edit_mode, teamplay | something cosmetic, or a plain fallback | applied |
 | night's Daytime and Weather | at night, a black fog instead of real darkness | applied by day, recommended at night |
 | player_limit | see below | required above 32 seats (the default is 255), applied at 32 or fewer |
-| teams_and_scores | the base protocol's two-team scoreboard, with the scores its own packets carry; see [below](#teams-and-scores) | applied; required, whatever the setting, while the map has more than two teams |
+| teams_and_scores | the base protocol's two-team scoreboard, with the scores its own packets carry; see [below](#teams-and-scores) | applied; required, whatever the setting, while the map has more than two teams or none (SOLO) |
 
 **255 players** (`player_limit_max`, 255 by default: ids 0 to 254,
 people and bots together). Bots never keep a person out: a person who
@@ -99,7 +99,7 @@ without: an extension says so with a *floor* of "required"
 (`ext_register`'s last argument), `lib_ext_policy` holds such a client
 in spectator and tells it, and `lib_player_limit` sends it nothing that
 names another player. Player Limit has such a floor above 32 seats,
-Teams and Scores on a map of more than two teams.
+Teams and Scores on a map of more than two teams, or of none (SOLO).
 
 ## Teams and Scores
 
@@ -122,6 +122,10 @@ teams_define(3, {r = 255, g = 0, b = 0}, "Red")      -- a team past the base two
 scores_set_team(1, 12)   -- a script's own score for a team, a player (scores_set_player(pid, n)),
 scores_set_target(0)     -- and the score that wins (0: none); nil gives it back to the server
 teams_of_map()           -- listed, unlisted, total: the map in play
+teams_may_join(2)        -- may a person ask for this team (see below)
+teams_place(pid, 2)      -- a script putting somebody on a team, whatever the scoreboard lists
+teams_define_shown(3, {r = 128, g = 128, b = 128}, "Shot")   -- a team only clients with the extension are shown
+teams_show(pid, 3)       -- present a player on it to them (nil: his own team again); teams_shown(pid)
 ```
 
 **Teams are fixed for a map.** What `teams_scoreboard` and
@@ -138,11 +142,46 @@ told, with a colour, a name and a score a script sets, but no player or
 bot can be put on it. It also makes the map one of more than two teams,
 on which a client without the extension is outdated, whatever
 `ext_policy` says: spectator, told to update, sent nothing about
-another player -- the same one path as above. With two teams or fewer
-(a single listed team and an unlisted one, or SOLO, included) every
-client plays, and the extension stays at its policy, applied.
+another player -- the same one path as above. SOLO (`teams_solo()`) is
+the same: a client without the extension would draw everybody as one
+team of friends. With one listed team and an unlisted one, or the base
+two, every client plays, and the extension stays at its policy,
+applied. Above 32 seats `lib_player_limit` splits a broadcast only for
+the clients some floor asks something of right now: on a map of two
+teams a client that lacks this extension costs nothing.
 
-The zombie gamemode uses it: see [Zombie](#zombie).
+**Who joins which team.** A person joins a listed team (in SOLO, team
+1), or the spectators: one who asks for another -- at the join or by a
+team change, with the extension or without -- is put on team 1 instead,
+with the gun asked for, and nothing is said (a mode that has a reason
+says it: `team_lock(2, message)`, as zombie and the range do). The
+unlisted team is the server's to fill: a bot joins the team it was made
+on, and a script that puts a person there says so with
+`teams_place(pid, team [, gun])`. With the extension withheld
+(`ext_policy` disabled) there is no such rule.
+
+**A team only shown.** `teams_define_shown(3, color, name)` is a third
+team that exists on the wire alone, for the clients with the extension:
+the others are shown the map as the two teams it is played with, so it
+asks nothing of them (no floor). `teams_show(pid, 3)` presents a player
+on it: the Existing Player and Create Player the core sends of him say
+team 3 to a client with the extension and his real team to the others.
+The server itself still has him on his own team (hits, team chat, the
+team's score). A client that already has him on another team -- it
+agreed to the extension after it was told of him, or `teams_show` was
+called while he stood there -- is given him on the new one as part of
+his next teleport (`set_position`, `bot_teleport`): a Create Player at
+the place he is teleported to, then his tool and keys, with no kill, no
+kill feed line and no message; until then it keeps what it had. There
+is no respawn of this module's making.
+
+**Reloaded, or offered again, in the middle of a map.** The map keeps
+its teams (they are fixed for it), and a client that agreed before is
+sent the Teams packet and every score there is, the zeros too: it may
+hold scores from before that this copy never sent.
+
+The zombie gamemode and the shooting range use it: see
+[Zombie](#zombie) and [Range](#range).
 
 ## Babel
 
@@ -242,7 +281,17 @@ map's **holding cell** and a **stand-in**, a bot of the shooter's own team
 (team 1), stands in its exact place, pose (standing or crouched) and
 facing, following its motion if it is on a rail or blinks. The shooter
 sees the target change colour, nothing more; flipping back is the same
-swap the other way. A lane's plate flips for `range_flip_secs` seconds
+swap the other way. On a client with
+[Teams and Scores](#teams-and-scores) the colour is **grey**: every
+stand-in is presented there on a third team, "Shot", that only such a
+client is told of (`teams_define_shown`, `teams_show`), so a shot target
+turns grey and has its own colour again when it flips back; and the
+scoreboard lists the shooters only (`teams_scoreboard(1)`), the targets'
+team and the grey one unlisted, with no score to reach. A client without
+it sees the stand-in in the shooters' colour and both teams on its
+scoreboard, as ever, and is kept from nothing: `teams_and_scores` comes
+with the mode (on a server set up before, by the next start after an
+update, `lsdctl init`) and stays applied, never required. A lane's plate flips for `range_flip_secs` seconds
 (5) on every bullet: the first counts for the run (once), and a plate
 shot again after it has flipped back flips again, as feedback, without
 counting again (a plate that is flipped has the stand-in in its place:

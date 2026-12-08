@@ -54,7 +54,7 @@
 -- "required" while the server seats more than 32, so no settings file
 -- can let a client that cannot hold 33 players onto a team; Teams and
 -- Scores' is "required" while the map has more than two teams, of which
--- a client without it knows two. A floor
+-- a client without it knows two, or none (SOLO). A floor
 -- never overrides "disabled": an extension that is not offered is not
 -- in the conversation at all (and Player Limit, withheld, seats 32).
 --

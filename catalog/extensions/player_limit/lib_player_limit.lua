@@ -106,8 +106,9 @@
 -- THE SAME PATH FOR ANY EXTENSION A CLIENT CANNOT BE SHOWN THE GAME
 -- WITHOUT. That is what a `floor` of "required" says (lib_ext), and
 -- Player Limit's is not the only one: Teams and Scores has it while the
--- map has more than two teams, where its spec asks for exactly this --
--- spectator, no World Update, nothing about another player. So the
+-- map has more than two teams or none (SOLO), where its spec asks for
+-- exactly this -- spectator, no World Update, nothing about another
+-- player. So the
 -- filter does not ask "above 32 seats, and does it speak 192" but "is
 -- some extension's floor required right now, and does it speak every
 -- such one": the classes above are the same, and there is one filter.
@@ -252,18 +253,73 @@ local function asks(o)
 	return ok and (v == "required" or (v ~= nil and v == EXT_REQUIRED));
 end
 
+-- Same tests, and the same reasons, as lib_edit_mode's person: a bot is
+-- nobody's client and sees nothing.
+local function person(pid)
+	if (bot_is_nonhuman ~= nil and bot_is_nonhuman(pid)) then
+		return false;
+	end
+	if (bot_is_bot ~= nil and bot_is_bot(pid)) then
+		return false;
+	end
+	local ok, addr = pcall(get_ipaddr, pid);
+	return not (ok and addr == 0);
+end
+
+-- THE CLIENTS OWED SOMETHING: those a broadcast may have to be held or
+-- cut for. A person is owed from his connect until he is "all" with
+-- nothing held -- he speaks every extension that is required right now,
+-- and his queue went out -- and then no more: a broadcast is not split
+-- for him. What is required can change under him, though (a map of
+-- three teams makes outdated a client that played the last one), so
+-- whenever it does everybody is owed again until settled (strict,
+-- below). Kept from the events and the sweep, never walked for: with
+-- nobody owed, a broadcast goes on whole, as at 32 seats.
+local owed = pid_connected_table();
+
+local function owe_all()
+	for i in (people_in or piditer)(PID_BROADCAST) do
+		if (person(i)) then
+			owed[i] = true;
+		end
+	end
+end
+
+-- WHAT IS REQUIRED RIGHT NOW: the extensions whose floor says so, as a
+-- list of ids, and the same as one number (bit 0 for Player Limit above
+-- 32 seats, bit i for the i-th other floor) so that a change is one
+-- comparison. Asked afresh on every packet -- a floor moves when it
+-- likes, Teams and Scores' at the map load, with the map's first packets
+-- right behind -- and on a change everybody is owed again, before that
+-- packet goes: the client that was "all" a packet ago may be outdated
+-- for this one.
+local required = {};
+local asked = nil;
+
 -- Is any client outdated for lacking something: above 32 seats, or
 -- while another extension says so.
 local function strict()
-	if (big()) then
-		return true;
-	end
-	for _, o in ipairs(others) do
+	local n = big() and 1 or 0;
+	for i, o in ipairs(others) do
 		if (asks(o)) then
-			return true;
+			n = n + 2 ^ i;
 		end
 	end
-	return false;
+
+	if (n ~= asked) then
+		asked = n;
+		required = {};
+		if (big()) then
+			required[1] = EXT_ID;
+		end
+		for _, o in ipairs(others) do
+			if (asks(o)) then
+				required[#required+1] = o.id;
+			end
+		end
+		owe_all();
+	end
+	return n ~= 0;
 end
 
 --============================== FILTER ==============================--
@@ -525,50 +581,20 @@ mod.filter = {outdated = filter_outdated, ids_in = ids_in,
 
 --=============================== WHO ================================--
 
--- Same tests, and the same reasons, as lib_edit_mode's person: a bot is
--- nobody's client and sees nothing.
-local function person(pid)
-	if (bot_is_nonhuman ~= nil and bot_is_nonhuman(pid)) then
-		return false;
-	end
-	if (bot_is_bot ~= nil and bot_is_bot(pid)) then
-		return false;
-	end
-	local ok, addr = pcall(get_ipaddr, pid);
-	return not (ok and addr == 0);
-end
-
 local function has(pid, id)
 	return ext_supported ~= nil and ext_supported(pid, id) ~= nil;
 end
 
 -- Does this client speak every extension that is required right now
 -- (Player Limit above 32 seats, and whatever else has such a floor)?
+-- Of `required` as strict last found it: every path here has just asked.
 local function speaks(pid)
-	if (big() and not has(pid, EXT_ID)) then
-		return false;
-	end
-	for _, o in ipairs(others) do
-		if (asks(o) and not has(pid, o.id)) then
+	for _, id in ipairs(required) do
+		if (not has(pid, id)) then
 			return false;
 		end
 	end
 	return true;
-end
-
--- Could it ever be outdated: does it lack an extension that has a floor,
--- required at the moment or not? A map of three teams makes outdated a
--- client that played the last one.
-local function may_lack(pid)
-	if (not has(pid, EXT_ID)) then
-		return true;
-	end
-	for _, o in ipairs(others) do
-		if (not has(pid, o.id)) then
-			return true;
-		end
-	end
-	return false;
 end
 
 -- what is held for the clients that have not yet answered; cleared when
@@ -698,19 +724,9 @@ local function deliver(pid, data, reliable)
 	return raw_send(pid, out, reliable);
 end
 
--- THE CLIENTS OWED SOMETHING: those a broadcast may have to be held or
--- cut for. A person is owed from his connect until he is "all" with
--- nothing held and speaks every extension that has a floor -- 192, and
--- his queue went out -- and from then on never again (what a client
--- speaks is settled once a connection); one that lacks any of them
--- stays owed until he leaves, since the next map may ask for it.
--- Kept from the events and the sweep below, never walked for: with
--- nobody owed, a broadcast goes on whole, as at 32 seats.
-local owed = pid_connected_table();
-
+-- Owed nothing more (see `owed`): "all", with nothing held.
 local function settle(pid)
-	if (owed[pid] and queue[pid] == nil and classify(pid) == "all"
-	    and not (person(pid) and may_lack(pid))) then
+	if (owed[pid] and queue[pid] == nil and classify(pid) == "all") then
 		owed[pid] = nil;
 	end
 end
@@ -764,14 +780,12 @@ function mod.after.tick()
 	last_sweep = now;
 
 	-- an extension with a floor has come or gone (a module loaded on a
-	-- running server): everybody is owed again until settled
+	-- running server): everybody is owed again until settled. And what
+	-- is required is asked here too, for a server that sends nothing
 	if (refresh_others()) then
-		for i in (people_in or piditer)(PID_BROADCAST) do
-			if (person(i)) then
-				owed[i] = true;
-			end
-		end
+		asked = nil;
 	end
+	strict();
 
 	for i in pairs(owed) do
 		if (queue[i] ~= nil and decided(i)) then
@@ -804,11 +818,8 @@ function mod.on_load()
 	refresh_others();
 
 	-- (re)loaded with clients connected: each is owed until settled
-	for i in (people_in or piditer)(PID_BROADCAST) do
-		if (person(i)) then
-			owed[i] = true;
-		end
-	end
+	asked = nil;
+	strict();
 end
 
 -- No EXPORTS sweep, because there are no globals to sweep: see the API

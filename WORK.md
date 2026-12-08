@@ -78,7 +78,7 @@ DONE (commit), BLOCKED (on what).
 | 43 | Babel (owner, live, 3 Dec): "bots spend a lot of time mid stairs going back and forth (like going down to fight? then change mind?). When something in mind, fight in place if no close cover. Same issues with ppl on the ground." Suspect, not traced: `fight` closes in on a man to its hold range, so down the stair, and the role takes it up again when he is out of sight Traced: the chase is the largest cause (20% of it on the stair), then a `pick` that falls to its last resort for a second. On the way, done: asking what a cut drops left holes in the engine's map (men on them had no route, up to 154 s); a round that struck something on its way counted as a near miss and kept men in cover (stale 0.20% to 0.11%, worst game 0.54%) ; a man crouched at an exact goal was told he was a floor off it (a builder 97 s at his stand; worst stale game 0.54% to 0.24%) | DOING: the `pick` fix, then `fight here` (walking back on the stair 9.7% to 5.9%, one game still 1.33% stale, kills a fifth down: to explain); then ctf, tdm, default; 42 waits for it |
 | 44 | The route planner's worst round: perf_test's worst round on master is 15.6 to 17.2 ms of CPU (Alpine, six runs) against a limit of 16.7 scaled by the machine, so the check goes red now and then on any commit (CI of 2adb1e4: 30.3 ms against 29.6 on a machine 1.8 times slower, all else inside its limits). Bring the round down, do not raise the limit | DONE 3 Dec: half of a dear round was `sees_edit` asked of edges the search had no use for; asked last, the same routes byte for byte, worst round 15.1 to 8.4 ms over 6 games, perf_test's 9.6 to 4.7 (CI and Alpine to confirm). LEFT, each its own: searches of 40 000 expansions for a floor one to three voxels off that cannot be reached (brace, build_part); `order_build`, up to 5 ms in one decision; perf_test's unit, a walk over memory, swings with the machine's load (a fixed open-ground search would not) |
 | 45 | A man with a block of his own team's stair in his body stands "planning" without end (seed 16, rifles, #25: 74 s in five stretches): `dig_out` may not dig in his team's nodig zone, he is on no floor, the planner skips him, and PLANNING has no time limit. A way out with no digging (a jump, a step aside), and a plan with no start that ends as FAILED | DOING (the planner agent). Done: bots put no block into another man (64 games: 123 to 0). Left: one puts a block into himself (25 in his own column, one held him 20.7 s); the way out with no digging; the plan with no start |
-| 46 | Teams and Scores, the server side (aosprotocol extensions/teams-and-scores.md: extension 0x37, packet 0x77, version 1): how many teams the scoreboard lists, their colours and names, every score as the server holds it, the score that wins; a Lua API for gamemodes; zombie lists the survivors only, the horde an unlisted team | REVIEW (catalog/extensions/teams_and_scores; tests/teams_and_scores_test.lua, teams_and_scores_migrate_test.lua, zombie_test 14; dev/test.sh green; no live run, no client speaks it yet here). The outdated-client path is still one: lib_player_limit's filter asks every extension's floor. LSd's core has two teams: a third can be told to clients, nobody can be put on it |
+| 46 | Teams and Scores, the server side (aosprotocol extensions/teams-and-scores.md: extension 0x37, packet 0x77, version 1): how many teams the scoreboard lists, their colours and names, every score as the server holds it, the score that wins; a Lua API for gamemodes; zombie lists the survivors only, the horde an unlisted team; the range lists the shooters only and shows a shot target grey (a team only clients with the extension are shown) | REVIEW (catalog/extensions/teams_and_scores; tests/teams_and_scores_test.lua, teams_and_scores_migrate_test.lua, zombie_test 14, range_test 2 and 7b, player_limit_test 11; dev/test.sh green; no live run, no client speaks it yet here). The outdated-client path is still one: lib_player_limit's filter asks every extension's floor. LSd's core has two teams: a third can be told to clients, nobody can be put on it |
 
 ## Log
 
@@ -1420,3 +1420,35 @@ DONE (commit), BLOCKED (on what).
   (none speaks 0x37 here yet), no docker build or smoke run from this
   worktree; ffa, range and tdm do not use it (SOLO needs everybody on
   team 1; tdm's kills could be its team scores and tdm_kills its target).
+- 2026-12-08 (extension agent, item 46): the review of it, and the range.
+  (1) lib_player_limit above 32 seats: a client is owed (a broadcast
+  split for it) only while some floor asks, right now, for an extension
+  it lacks; what is asked is one number, compared on every packet, and
+  when it changes everybody is owed again until the sweep settles them.
+  On a map of two teams a client lacking 0x37 costs nothing
+  (player_limit_test 11). (2) The spec's "Joining a team": a person who
+  asks for a team the scoreboard does not list (or, in SOLO, any but
+  team 1) is put on team 1 with the gun asked for -- in the impl chain,
+  under lib_team_lock, so a mode's own message is still the one told,
+  and nothing is said here; bots keep the team they were made on, a
+  script uses teams_place(pid, team); no rule while the extension is
+  withheld. (3) SOLO has the floor too: "required". (4) The header
+  quotes the spec as it now reads. (5) Reloaded or offered again in the
+  middle of a map: the map's teams survive the reload
+  (teams_and_scores_kept), and a client that agreed before is sent the
+  Teams packet and every score, the zeros too. (6) Tests: a disconnect
+  through a real pid_connected_table stub, an id taken by the next
+  player and by the next viewer. The range (owner): teams_and_scores in
+  its requires (applied; lsdctl init brings it, migrate test 6), the
+  scoreboard lists the shooters only, and a stand-in is presented on a
+  third team, "Shot", grey, that only clients with the extension are
+  told of -- teams_define_shown / teams_show, which ask nothing of the
+  others (no floor). The core's Existing Player and Create Player are
+  rewritten for those clients; a client that already has the player on
+  another team is given him as part of his next teleport (a hook after
+  set_position: Create Player at that place, then SetTool and the keys)
+  and by nothing else -- no respawn of the module's making. Known: a
+  stand-in already in a target's place when a client agrees keeps the
+  shooters' colour for that client until its next teleport; a no-shoot
+  is a team 1 bot and so on the listed team (hidden from the scoreboard
+  only where the client speaks Silent Player).

@@ -26,7 +26,7 @@ function init_mod()
 	return m;
 end
 function getcfg(k, d) if (_G[k] == nil) then _G[k] = d; end end
-MAX_PLAYERS = 64;
+MAX_PLAYERS = 255;   -- as LSd: the targets and their stand-ins alone are 104 seats
 PID_BROADCAST = 0x20000000;
 SPECTATOR = 256;
 local now = 1000;
@@ -67,7 +67,14 @@ function bot_destroy(pid)
 	seats = seats + 1;
 	mod.after.on_disconnect(pid);
 end
-function bot_teleport(pid, pos) players[pid].pos = pos; teleports[#teleports + 1] = {pid = pid, pos = pos, at = now}; end
+-- lib_bot's: the core's set_position, down the hook chain (after_teleport
+-- is what hooked it there: Teams and Scores, loaded below)
+local after_teleport;
+function bot_teleport(pid, pos)
+	players[pid].pos = pos;
+	teleports[#teleports + 1] = {pid = pid, pos = pos, at = now};
+	if (after_teleport ~= nil) then after_teleport(pid, pos); end
+end
 function bot_crouch(pid) crouched[pid] = true; end
 function bot_stop(pid) crouched[pid] = nil; end
 function bot_look_at(pid, pos) faced[pid] = pos; ori[pid] = {at = pos}; end
@@ -96,6 +103,8 @@ local spawns = {};
 function spawn_player(pid, pos)
 	players[pid].alive, players[pid].pos = true, pos;
 	spawns[#spawns + 1] = {pid = pid, pos = pos};
+	-- as the core: a Create Player to everybody ([12][pid][gun][team]...)
+	send_packet(PID_BROADCAST, string.char(12, pid, players[pid].gun, players[pid].team - 1) .. "...");
 	mod.after.spawn_player(pid);
 end
 local moved = {};
@@ -156,11 +165,48 @@ function register_command(cmd) commands[cmd.name] = cmd; end
 
 -- the real Damage Markers: pid 0 and 1 speak it
 local packets = {};
-function ext_supported(pid, id) return (pid == 0 or pid == 1) and id == 0x20 and 1 or nil; end
-function ext_register() end
-function send_packet(pid, data) packets[#packets + 1] = {pid = pid, data = data}; end
+-- and the real Teams and Scores: pid 0 speaks it from the start, pid 2
+-- from the moment the test says (AGREED), pid 1 and 3 never
+local AGREED = {[0] = true};
+function ext_supported(pid, id)
+	if (id == 0x37) then return AGREED[pid] and 1 or nil; end
+	return (pid == 0 or pid == 1) and id == 0x20 and 1 or nil;
+end
+local REG = {};
+function ext_register(name, id, version, ready, title, floor) REG[id] = {ready = ready, floor = floor}; end
+-- what tells a client of a player and his team goes to `wire` (Existing
+-- Player 9, Create Player 12, SetTool 7, the extension's own 0x77), the
+-- rest to `packets` as before; send_packet is the head of the chain
+local wire = {};
+local function bottom(pid, data)
+	local id = string.byte(data, 1);
+	local list = (id == 7 or id == 9 or id == 12 or id == 0x77) and wire or packets;
+	list[#list + 1] = {pid = pid, data = data};
+end
+local tas;
+function send_packet(pid, data)
+	if (tas ~= nil) then return tas.send_packet(pid, data); end
+	return bottom(pid, data);
+end
+function send_spawn_player(viewer, pos, gun, team, name, from)
+	wire[#wire + 1] = {pid = viewer, create = from, team = team, pos = pos, name = name};
+end
+function send_move_input(viewer, keys, from) wire[#wire + 1] = {pid = viewer, keys = keys, of = from}; end
+function get_tool(pid) return bots[pid] ~= nil and 0 or 2; end       -- a target holds a spade
+function get_inputs(pid) return crouched[pid] and 32 or 0; end
+function get_score() return 0; end
+function get_team_score() return 0; end
+function get_max_score() return 10; end
+function get_team_name(team) return ({"Blue", "Green"})[team]; end
+function get_team_color(team) return ({{r = 0, g = 0, b = 255}, {r = 0, g = 255, b = 0}})[team]; end
+function pid_connected_table() return {}; end
 local dm = dofile("catalog/extensions/damage_markers/lib_damage_markers.lua");
 dm.on_load();
+teams_and_scores_kept = nil;
+tas = dofile("catalog/extensions/teams_and_scores/lib_teams_and_scores.lua");
+tas.next.send_packet = bottom;
+after_teleport = tas.after.set_position;
+tas.on_load();
 
 -- upstream's scraper, for the metadata as the server reads it
 local scrape = dofile("lsd/scripts/lib_pyscrape.lua");
@@ -230,6 +276,7 @@ mod.after.pyscrape_ext(scrape, "\nextensions = {\n    'range_spawn' : (1, 2, 50)
 check(old.range == nil and string.find(logged[#logged] or "", "older version") ~= nil,
 	"a range of an older generator: none, and the log says to generate another");
 
+tas.late.before.finish_map_load();   -- the map's teams are fixed here, before the mode's own hook
 mod.after.finish_map_load();
 check(tent[1].x == range.spawn.x + 0.5 and intel[1].x == 0.5 and intel[2].x == 511.5, "the tent on the plaza, the intels in corners");
 
@@ -283,6 +330,52 @@ check(linked == 0 and opened == 0, "no engine: nothing asked of lib_botlink, no 
 check(bots[made[1]].name == "L1 5m" and bots[made[7]].name == "L1 rail" and bots[made[8]].name == "L1 blink"
 	and bots[made[#made - 4]].name == "IPSC 10" and bots[made[#made]].name == "No-shoot 4",
 	"named for what they are: " .. bots[made[1]].name .. ", " .. bots[made[7]].name .. ", " .. bots[made[#made]].name);
+
+-- Teams and Scores: one listed team, and a grey one for what was shot
+local function to(pid, list)
+	local out = {};
+	for _, e in ipairs(list or wire) do if (e.pid == pid or e.pid == PID_BROADCAST) then out[#out + 1] = e; end end
+	return out;
+end
+do
+	local l, u, total = teams_of_map();
+	check(l == 1 and u == 2 and total == 3, "the scoreboard lists one team, the shooters'; the targets' and a third are unlisted");
+	check(scores_target() == 0, "and no score to reach");
+	check(REG[0x37].floor() == nil, "the third team is only shown: nothing is required of a client without the extension");
+	check(teams_may_join(1) and not teams_may_join(2), "a person joins the shooters, never the targets");
+	wire = {};
+	tas.before.send_connected_players(0);
+	tas.before.send_connected_players(1);
+	check(#wire == 1 and wire[1].pid == 0 and wire[1].data == string.char(0x77, 0, 1, 2,
+			255, 0, 0) .. "Blue\0" .. string.char(0, 255, 0) .. "Green\0"
+			.. string.char(128, 128, 128) .. "Shot\0",
+		"the Teams packet, to the client that speaks it only: 1 listed, 2 unlisted, Blue, Green, and a grey Shot");
+	local grey, plain, own = true, true, true;
+	for _, sp in ipairs(stood) do
+		if (teams_shown(sp) ~= 3) then grey = false; end
+	end
+	for _, pid in ipairs(made) do
+		if (teams_shown(pid) ~= nil) then own = false; end
+	end
+	check(grey and own, "every stand-in is shown on the grey team, every target on its own");
+	-- the Create Player each was spawned with, as each client got it
+	wire = {};
+	local sp = stood[1];
+	players[sp].alive = false;
+	tick(1002);
+	local a, b = to(0), to(1);
+	check(#a == 1 and a[1].data == string.char(12, sp, 0, 2) .. "...",
+		"a stand-in's Create Player says team 3 (wire 2) to the client with the extension");
+	check(#b == 1 and b[1].data == string.char(12, sp, 0, 0) .. "...",
+		"and the shooters' team, as ever, to the one without");
+	wire = {};
+	players[made[1]].alive = false;
+	tick(1003);
+	a, b = to(0), to(1);
+	check(#a == 1 and #b == 1 and a[1].data == b[1].data and a[1].data:byte(4) == 1,
+		"a target's is the same to both: the targets' team");
+	wire = {};
+end
 
 local function pid_of(set, motion, n, kind)
 	local i = 0;
@@ -664,6 +757,44 @@ check(in_cell(fp) and at_place(fs, ft), "four and nine tenths seconds on: still 
 tick(7005);
 check(at_place(fp, ft) and in_cell(fs) and ori[fp] == was, "five seconds: swapped back, same place, pose and facing");
 check(crouched[fp] and crouched[fs], "poses unchanged");
+local function about(pid)
+	local n = 0;
+	for _, e in ipairs(wire) do
+		if (e.create == pid or e.of == pid or (e.data ~= nil and e.data:byte(2) == pid)) then n = n + 1; end
+	end
+	return n;
+end
+check(about(fs) == 0 and about(fp) == 0,
+	"nobody is sent a thing of either but the moves: the client with the extension had the stand-in grey already");
+
+-- a client that agrees to Teams and Scores now -- every client's first
+-- map: it was told of every stand-in on the shooters' team before
+AGREED[2] = true;
+wire = {};
+REG[0x37].ready(2);
+check(#wire == 1 and wire[1].pid == 2 and wire[1].data:byte(1) == 0x77 and wire[1].data:byte(4) == 2,
+	"a client that agrees in the middle of the map is sent the Teams packet, and no player again");
+now = 7005.5;
+wire = {};
+mod.damage_player_directional(fp, 49, {}, 0, 3);    -- shot by #3, who lacks it
+local mine = to(2);
+check(mine[1] ~= nil and mine[1].create == fs and mine[1].team == 3 and mine[1].name == bots[fs].name
+		and mine[1].pos == players[fs].pos and at_place(fs, ft),
+	"the next shot: with the teleport that puts it in the plate's place, the stand-in is made grey for him, there");
+check(#mine == 3 and mine[2].data == string.char(7, fs, 0) and mine[3].keys == 32 and mine[3].of == fs,
+	"holding its spade and crouched, as it was: a client makes a player with a gun, standing");
+check(#to(0) == 0 and #to(1) == 0 and #to(3) == 0 and #wire == 3,
+	"nobody else is sent anything: #0 had it grey, #1 and #3 have it on the shooters' team as before");
+wire = {};
+tick(7010.5);
+check(at_place(fp, ft) and in_cell(fs) and #wire == 0,
+	"flipped back: the plate in its place with its own colour, and nothing sent to anybody");
+now = 7010.6;
+mod.damage_player_directional(fp, 49, {}, 0, 3);
+check(at_place(fs, ft) and #wire == 0, "shot again: he has the stand-in grey now, the swap is all there is");
+tick(7015.6);
+check(at_place(fp, ft), "(and back)");
+AGREED[2] = nil;
 
 -- the stand-in is not a target
 now = 7006;

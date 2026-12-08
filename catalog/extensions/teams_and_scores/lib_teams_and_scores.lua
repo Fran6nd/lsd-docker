@@ -49,17 +49,75 @@
 -- colours and names past State Data's nine bytes, and the scores.
 --
 -- CLIENTS WITHOUT THE EXTENSION. A client that did not negotiate it
--- knows two teams. On a map with two or fewer it plays as ever, on the
--- base protocol's own scoreboard. On a map with more "the server keeps
--- it on the spectators, sends it no World Update and nothing about
--- another player, takes no action from it, and tells it in chat to
--- update" -- which is, word for word, this project's one path for an
--- outdated client. So this module only says when: it registers the
--- extension with a `floor` of "required" while the map in play has more
--- than two teams. lib_ext_policy holds such a client in spectator and
--- tells it; lib_player_limit's filter, which asks every extension's
--- floor, sends it nothing that names another player. Neither is written
--- twice.
+-- knows two teams. On a map of one or two it plays as ever, on the
+-- base protocol's own scoreboard. On a map with more, "a server may
+-- show it a map with more as two, sending it one of teams 0 and 1 for
+-- every player" (the team only shown, below, is that). "Otherwise the
+-- server keeps it on the spectators, sends it no World Update and
+-- nothing about another player, does not let it join a team, and tells
+-- it in chat to update" -- which is this project's one path for an
+-- outdated client.
+-- And "in SOLO such a client would see every player as a teammate, so a
+-- server may hold it the same way": this one does, a free-for-all in
+-- which everybody wears a team-mate's name tag being no game. So this
+-- module only says when: it registers the extension with a `floor` of
+-- "required" while the map in play has more than two teams or is SOLO.
+-- lib_ext_policy holds such a client in spectator and tells it;
+-- lib_player_limit's filter, which asks every extension's floor, sends
+-- it nothing that names another player. Neither is written twice.
+--
+-- A TEAM ONLY THE CLIENTS WITH THE EXTENSION ARE SHOWN
+-- (teams_define_shown, teams_show). The core's two teams are who is on
+-- whose side; a team past them can still be a way to DRAW somebody. Such
+-- a team has its entry in the Teams packet like any other, and nobody
+-- is on it for the server: a player is PRESENTED on it -- teams_show --
+-- to the clients that speak the extension, whose Existing Player and
+-- Create Player for him carry its id, while the core, every script and
+-- every other client have him on his real team. The range's shot
+-- targets are grey that way. A client without the extension is thereby
+-- shown the same map as two teams, one of teams 0 and 1 for every
+-- player, which is what the spec lets a server do in place of holding
+-- it: such a team asks nothing of it, does not count towards "more than
+-- two teams", and the floor stays nil.
+--
+-- WHEN A CLIENT LEARNS OF IT. The base protocol tells a client a
+-- player's team in two packets and no other, Existing Player and Create
+-- Player, so the core's own -- a join, a map load, a spawn -- are
+-- rewritten on their way to the clients with the extension (send_packet)
+-- and that is all there is to it for a player presented before he first
+-- spawns. Two cases are left: a player who is already standing when
+-- teams_show is called, and a client that agrees to the extension after
+-- it was told of the players on their real teams, which is every
+-- client's first map. Nothing is respawned for either. The client is
+-- OWED the player, and is given him at his next TELEPORT: set_position,
+-- the one way this server moves a player in place (bot_teleport, the
+-- range's swap, /tp, an elevator), which tells the others nothing but
+-- the next World Update -- and, to a client owed him, is a Create Player
+-- at the place he is teleported to, carrying the team, with his tool
+-- and his keys behind it. So he changes team as he is teleported, and
+-- as nothing else: no death, no kill feed line, no respawn where he
+-- stood, and on an unlisted team no join message. A spawn of the core's
+-- own in the meantime settles it the same way. The range's shot targets
+-- are exactly this: the swap that puts the stand-in in the target's
+-- place is a teleport.
+--
+-- JOINING A TEAM. "Unlisted teams are the server's to fill: a client
+-- does not offer them, and a server grants no request for one or for a
+-- team without an entry, whoever asks. Where that player goes instead is
+-- the server's choice." So a person who asks for a team the scoreboard
+-- does not list -- the second team where one is listed, or in SOLO --
+-- by the join, a team change, /switch, team_balance or a team held and
+-- released, is put on team 1, the listed one, with the gun he asked
+-- for: what lib_team_lock does for a bots' team, and for the same
+-- reason the last word before the core (the impl chain, under every
+-- script's hook, lib_team_lock's too, so a mode that tells him why
+-- still does). He is told nothing here: a client with the extension
+-- never offers the team, and a mode with a reason gives it. Whether his
+-- client speaks the extension makes no difference. A bot keeps the team
+-- it was made on -- an unlisted team is the server's to fill, and that
+-- is how it fills it -- and a script that means to put a person on one
+-- says so: teams_place. A team without an entry needs no rule: the
+-- core takes no team past the second.
 --
 -- THE SCORES ARE THE SERVER'S, found by comparing and not by hooks. A
 -- player's score moves in the C core (kill, capture_intel) with no
@@ -84,6 +142,20 @@
 -- A script's scores (scores_set_player, scores_set_team) are dropped at
 -- a map load as Map Start drops them on the client; the target it set
 -- stays, being a rule of the game and not a count.
+--
+-- A CLIENT THAT MAY HOLD SCORES THIS MODULE DOES NOT KNOW OF. The full
+-- packet lists the scores not at 0, which is all of them for a client
+-- that holds none: after Map Start, and on negotiating ("before any of
+-- its packets, a client sets every score and the target to 0"). It is
+-- not for one that agreed long ago and is met again in the middle of a
+-- map -- this module reloaded, or the extension withheld (ext_policy
+-- "disabled") and offered again: whatever went back to 0 meanwhile
+-- would stay on its scoreboard. Such a client (`stale`) is sent every
+-- team's and every connected player's score, the zeros too, and the
+-- Teams packet again. And what the scripts asked for, with the teams of
+-- the map in play, is kept in a global across a reload, as lib_ext
+-- keeps its registry: the gamemode that asked did so once, at its own
+-- load.
 --
 -- PLAYER PROPERTIES carries a score too, and the spec makes it the same
 -- one: "a server may send it either way, and a client keeps whichever
@@ -115,10 +187,30 @@
 --                            defines the team, and they are defined in
 --                            order. See above for what LSd can do with
 --                            one
+--   teams_define_shown(team, color, name)
+--                            the same for a team past the base two that
+--                            only the clients with the extension are
+--                            shown (see above): no player is on it, a
+--                            player is presented on it, and it makes
+--                            nobody outdated
+--   teams_show(pid, team)    present a player on `team` to the clients
+--                            that speak the extension, whatever team he
+--                            is really on; nil, on his own again. From
+--                            his next spawn or teleport (see above). It
+--                            holds while the map in play has that team
+--                            and he is on one of the base two
+--   teams_shown(pid)         -> the team he is presented on, or nil
 --   teams_reset()            back to the default, from the next map
 --   teams_of_map()           -> listed, unlisted, total: the teams of
 --                            the map in play (listed 0 is SOLO)
 --   teams_supported(pid)     -> true once the extension is agreed
+--   teams_may_join(team)     -> may a person ask for this team on the
+--                            map in play: a listed one, or SPECTATOR
+--   teams_place(pid, team, gun)
+--                            put a player on a team whatever the
+--                            scoreboard lists, an unlisted one too: the
+--                            server's own filling of it (on_switch, or
+--                            on_join for one not joined yet)
 --   scores_set_player(pid, score)   a script's own score for a player,
 --   scores_set_team(team, score)    a team, and the score that wins (0:
 --   scores_set_target(score)        none); nil gives it back to the
@@ -236,10 +328,24 @@ mod.codec = {teams = encode_teams, scores = encode_scores};
 
 -- What the scripts want, from the next map: `listed` as teams_scoreboard
 -- took it (nil: the default) and team number -> {color =, name =}.
-local want = {listed = nil, teams = {}};
--- The teams of the map in play: the same, as it stood when the map was
--- loaded, with `total` worked out. Nothing changes it until the next.
-local map = {listed = nil, teams = {}, total = BASE};
+-- And the teams of the map in play: the same, as it stood when the map
+-- was loaded, with `total` worked out. Nothing changes it until the
+-- next.
+--
+-- Kept in a global, as lib_ext keeps its registry and for its reason: a
+-- module local would be the default again each time THIS module was
+-- reloaded, with the clients still holding the map's Teams packet and
+-- the gamemode that asked never asking again.
+teams_and_scores_kept = teams_and_scores_kept or {
+	want = {listed = nil, teams = {}},
+	map = {listed = nil, teams = {}, total = BASE},
+	presented = {},
+};
+local kept = teams_and_scores_kept;
+local want, map = kept.want, kept.map;
+-- pid -> the team he is presented on to the clients with the extension
+-- (teams_show). Dropped when he leaves, below: ids are recycled.
+local presented = kept.presented;
 
 local function negotiated(pid)
 	return ext_supported ~= nil and ext_supported(pid, EXT_ID) ~= nil;
@@ -268,9 +374,10 @@ local function latch()
 
 	local teams = {};
 	for n, t in pairs(want.teams) do
-		teams[n] = {color = t.color, name = t.name};
+		teams[n] = {color = t.color, name = t.name, shown = t.shown};
 	end
 	map = {listed = listed, teams = teams, total = total};
+	kept.map = map;
 end
 
 -- The base protocol's map: two teams, both listed, State Data's colours
@@ -287,10 +394,34 @@ local function counts()
 	return listed, map.total - math.max(listed, 1), map.total;
 end
 
--- More than two teams: what a client without the extension cannot be
--- shown.
+-- More than two teams, or none (SOLO): what a client without the
+-- extension cannot be shown, or would be shown wrong. A team only the
+-- clients with the extension are shown is not one of them: the others
+-- are shown the map as the two teams it is played with.
 local function crowded()
-	return map.total > BASE and not withheld();
+	if (withheld()) then
+		return false;
+	end
+	if (map.listed == 0) then
+		return true;
+	end
+	for n = BASE + 1, map.total do
+		if (not map.teams[n].shown) then
+			return true;
+		end
+	end
+	return false;
+end
+
+-- May a person ask for this team: a listed one (in SOLO, team 1, where
+-- everybody plays), or the spectators. Withheld, there is no scoreboard
+-- to be off, and every team is as the base protocol has it.
+local function may_join(team)
+	if (team == SPECTATOR or withheld()) then
+		return true;
+	end
+	-- and one of the core's two: it seats nobody on another
+	return team >= 1 and team <= math.min(BASE, math.max(map.listed or BASE, 1));
 end
 
 -- One team's entry. The base two take the server's own colour and name
@@ -332,6 +463,165 @@ local function send_teams(pid)
 	return true;
 end
 
+local function valid_pid(pid)
+	return type(pid) == "number" and pid >= 0 and pid < MAX_PLAYERS
+		and pid % 1 == 0;
+end
+
+local function valid_team(team)
+	return type(team) == "number" and team >= 1 and team <= MAX_TEAMS
+		and team % 1 == 0;
+end
+
+--============================ PRESENTING ============================--
+
+-- Player ids and their team, where the base protocol has them: Existing
+-- Player [9][pid][team]..., Create Player [12][pid][gun][team]... (as
+-- 1-based positions in the string).
+local PKT_EXISTING, PKT_CREATE, PKT_SET_TOOL = 9, 12, 7;
+local TEAM_AT = {[PKT_EXISTING] = 3, [PKT_CREATE] = 4};
+local TOOL_GUN = 2;   -- what a client gives a player it creates
+
+-- viewer -> {pid -> true}: the players this client has on another team
+-- than the one it is to be shown (see the header), until their next
+-- teleport or spawn.
+local owes = {};
+
+-- The team `pid` is presented on right now, or nil for his own: a team
+-- of the map in play, not withheld.
+local function team_shown(pid)
+	local n = presented[pid];
+	if (n == nil or n > map.total or withheld()) then
+		return nil;
+	end
+	return n;
+end
+
+-- This client has every presented player on his real team: it was told
+-- of them before it agreed, or by a copy of this module that is gone.
+local function owe_everyone(viewer)
+	for pid in pairs(presented) do
+		if (pid ~= viewer and is_joined(pid)) then
+			owes[viewer] = owes[viewer] or {};
+			owes[viewer][pid] = true;
+		end
+	end
+end
+
+-- Every client with the extension has this player on the team he was
+-- presented on until now.
+local function owe_to_everyone(pid)
+	for v in (people_in or piditer)(PID_BROADCAST) do
+		if (v ~= pid and negotiated(v)) then
+			owes[v] = owes[v] or {};
+			owes[v][pid] = true;
+		end
+	end
+end
+
+local function settled(viewer, pid)
+	local o = owes[viewer];
+	if (o ~= nil) then
+		o[pid] = nil;
+		if (next(o) == nil) then
+			owes[viewer] = nil;
+		end
+	end
+end
+
+-- The core's Existing Player and Create Player, on their way out: to a
+-- client with the extension, a presented player's carries the team he
+-- is presented on. One recipient at a time where it is a set, and only
+-- for these two packets about such a player: nothing else is looked at
+-- beyond its first byte.
+function mod.send_packet(to, data)
+	local at = TEAM_AT[string.byte(data, 1)];
+	if (at == nil or (next(presented) == nil and next(owes) == nil)) then
+		return mod.next.send_packet(to, data);
+	end
+
+	local who, real = string.byte(data, 2), string.byte(data, at);
+	local n = who ~= nil and team_shown(who) or nil;
+	-- on one of the base two, and presented on another team than it
+	if (n == nil or real == nil or real >= BASE or real == n - 1) then
+		-- as it is, then: and whoever was owed him has him now
+		if (who ~= nil and next(owes) ~= nil) then
+			if (valid_pid(to)) then
+				settled(to, who);
+			else
+				for i in (people_in or piditer)(to) do
+					settled(i, who);
+				end
+			end
+		end
+		return mod.next.send_packet(to, data);
+	end
+
+	local alt = string.sub(data, 1, at - 1) .. string.char(n - 1)
+		.. string.sub(data, at + 1);
+
+	if (valid_pid(to)) then
+		if (negotiated(to)) then
+			settled(to, who);
+			return mod.next.send_packet(to, alt);
+		end
+		return mod.next.send_packet(to, data);
+	end
+
+	for i in (people_in or piditer)(to) do
+		if (negotiated(i)) then
+			settled(i, who);
+			mod.next.send_packet(i, alt);
+		else
+			mod.next.send_packet(i, data);
+		end
+	end
+	return 0;
+end
+
+-- A TELEPORT, which is where a client owed a player is given him: the
+-- Create Player the base protocol changes a team with, at the place he
+-- is teleported to. A client creates a player holding his gun and
+-- pressing nothing, so his tool and his keys follow, as
+-- send_connected_players sends them behind an Existing Player.
+function mod.after.set_position(pid, pos)
+	if (next(owes) == nil or not is_alive(pid)) then
+		return;
+	end
+
+	local real = get_team(pid);
+	if (real == SPECTATOR) then
+		return;
+	end
+	local team = team_shown(pid) or real;
+
+	for viewer, o in pairs(owes) do
+		if (o[pid] and negotiated(viewer)) then
+			settled(viewer, pid);
+			send_spawn_player(viewer, pos, get_gun(pid), team, get_name(pid), pid);
+
+			local tool = get_tool(pid);
+			if (tool ~= TOOL_GUN) then
+				send_packet(viewer, string.char(PKT_SET_TOOL, pid, tool));
+			end
+			local keys = get_inputs(pid);
+			if (keys ~= 0) then
+				send_move_input(viewer, keys, pid);
+			end
+		end
+	end
+end
+
+-- Ids are recycled: who leaves is presented nowhere, owed to nobody,
+-- and owed nothing.
+function mod.after.on_disconnect(pid)
+	presented[pid] = nil;
+	owes[pid] = nil;
+	for viewer in pairs(owes) do
+		settled(viewer, pid);
+	end
+end
+
 --============================== SCORES ==============================--
 
 -- A script's own scores, in place of the server's: pid -> score, team
@@ -345,16 +635,9 @@ local own_target = nil;
 local shown = {target = 0, teams = {}, players = {}};
 -- pid -> has it been given the full packet on this map
 local synced = pid_connected_table(false);
-
-local function valid_pid(pid)
-	return type(pid) == "number" and pid >= 0 and pid < MAX_PLAYERS
-		and pid % 1 == 0;
-end
-
-local function valid_team(team)
-	return type(team) == "number" and team >= 1 and team <= MAX_TEAMS
-		and team % 1 == 0;
-end
+-- pid -> may it hold scores this module does not know of (see the
+-- header): its full packet says the zeros too
+local stale = pid_connected_table(false);
 
 -- The core counts a score in a uint32_t (state.h:211) and resets it at
 -- the join, so one who has not joined yet has none: after a map load it
@@ -442,9 +725,20 @@ local function update(to)
 	end
 end
 
--- The full packet: the target and every score not at 0. The others are
--- brought up to date first, so that what this client is given is what
--- they all hold (see the header).
+-- Every entry of `now`, the zeros too, in id order.
+local function every(now)
+	local out = {};
+	for id, v in pairs(now) do
+		out[#out+1] = {id, v};
+	end
+	table.sort(out, function(a, b) return a[1] < b[1]; end);
+	return out;
+end
+
+-- The full packet: the target and every score not at 0 -- or, for a
+-- client that may hold scores of its own (stale), every score there is.
+-- The others are brought up to date first, so that what this client is
+-- given is what they all hold (see the header).
 local function sync(pid)
 	if (not negotiated(pid)) then
 		return false;
@@ -452,6 +746,13 @@ local function sync(pid)
 
 	update(viewers());
 	synced[pid] = true;
+
+	if (stale[pid]) then
+		stale[pid] = false;
+		send_packet(pid, encode_scores(shown.target, every(shown.teams),
+			every(shown.players)));
+		return true;
+	end
 
 	local teams = changed(shown.teams, {});
 	local players = changed(shown.players, {});
@@ -463,21 +764,55 @@ local function sync(pid)
 	return true;
 end
 
+local was_withheld = false;
+
 function mod.after.tick()
-	-- nobody to tell (bots, and no client that agreed): no snapshot of
-	-- anybody either -- one who agrees later is given everything (sync)
-	local to = viewers();
-	if (#to == 0) then
+	-- Withheld: nobody agrees to anything, and nothing is known any more
+	-- of what the clients hold. Each is met again, when it is offered
+	-- again, as one that may hold anything.
+	if (withheld()) then
+		if (not was_withheld) then
+			was_withheld = true;
+			for i in piditer(PID_BROADCAST) do
+				synced[i], stale[i] = false, true;
+			end
+		end
 		return;
 	end
+	was_withheld = false;
 
-	update(to);
+	-- Everyone given the full packet, and whoever agreed and was not: no
+	-- client is in that state for longer than a call (the sequence
+	-- below), but one met again in the middle of a map -- offered again,
+	-- or this module reloaded -- is. Both packets, now.
+	local to, late = {}, nil;
+	for i in (people_in or piditer)(PID_BROADCAST) do
+		if (negotiated(i)) then
+			if (synced[i]) then
+				to[#to+1] = i;
+			else
+				late = late or {};
+				late[#late+1] = i;
+			end
+		end
+	end
+
+	-- nobody to tell (bots, and no client that agreed): no snapshot of
+	-- anybody either -- one who agrees later is given everything (sync)
+	if (#to > 0) then
+		update(to);
+	end
+	for _, i in ipairs(late or {}) do
+		send_teams(i);
+		owe_everyone(i);
+		sync(i);
+	end
 end
 
 --============================= SEQUENCE =============================--
 
--- THE ORDER THE SPEC ASKS FOR: the Teams packet before the first
--- Existing Player, the full Scores packet after State Data. The core's
+-- THE ORDER THE SPEC ASKS FOR: the Teams packet "before State Data and
+-- any Existing Player", the full Scores packet after State Data. The core's
 -- send_state is exactly that sequence -- send_connected_players (an
 -- Existing Player for everybody, funcs_send.c:335), then the version
 -- request on the first map, then StateData -- and both are in the hook
@@ -503,6 +838,7 @@ end
 -- hooks above found it had not yet. Both packets go now.
 local function on_ready(pid)
 	send_teams(pid);
+	owe_everyone(pid);
 	sync(pid);
 end
 
@@ -523,8 +859,50 @@ function mod.late.before.finish_map_load()
 
 	shown = {target = 0, teams = {}, players = {}};
 	for i in piditer(PID_BROADCAST) do
-		synced[i] = false;
+		synced[i], stale[i] = false, false;
 	end
+
+	-- and every player is told of again, by the core, on his team
+	owes = {};
+end
+
+--============================== JOINING =============================--
+
+-- No person on a team the scoreboard does not list (see the header):
+-- the request is granted for team 1 instead. In the impl chain, under
+-- every script's hook and just over the core's own, so whatever a
+-- script made of the request -- /switch, team_balance, a held team
+-- released, lib_team_lock's own answer and its message -- this is what
+-- the core is handed.
+local placing = nil;   -- the pid teams_place is putting somewhere
+
+local function is_bot(pid)
+	if (bot_is_bot ~= nil) then
+		return bot_is_bot(pid) and true or false;
+	end
+	local ok, addr = pcall(get_ipaddr, pid);
+	return ok and addr == 0;
+end
+
+local function team_for(pid, team)
+	if (may_join(team) or placing == pid or is_bot(pid)) then
+		return team;
+	end
+	return 1;
+end
+
+function mod.impl.on_join(pid, team, gun, name)
+	return mod.impl.next.on_join(pid, team_for(pid, team), gun, name);
+end
+
+function mod.impl.on_switch(pid, team, gun)
+	local use = team_for(pid, team);
+	-- already where the rule puts him, with the gun he has: nothing to do
+	-- (chained, it would be a gun change's death for nothing)
+	if (use ~= team and get_team(pid) == use and gun == get_gun(pid)) then
+		return;
+	end
+	return mod.impl.next.on_switch(pid, use, gun);
 end
 
 --============================= INTAKE ===============================--
@@ -546,6 +924,29 @@ function teams_supported(pid)
 	return negotiated(pid);
 end
 
+function teams_may_join(team)
+	return may_join(team);
+end
+
+function teams_place(pid, team, gun)
+	if (not valid_pid(pid)) then
+		error("teams_place: pid must be a player id", 2);
+	end
+
+	placing = pid;
+	local ok, err;
+	if (is_joined(pid)) then
+		ok, err = pcall(on_switch, pid, team, gun or get_next_gun(pid));
+	else
+		ok, err = pcall(on_join, pid, team, gun or 0, get_name(pid));
+	end
+	placing = nil;
+
+	if (not ok) then
+		error(err, 2);
+	end
+end
+
 function teams_scoreboard(n)
 	if (n ~= nil and (type(n) ~= "number" or n < 0 or n > MAX_TEAMS
 	    or n % 1 ~= 0)) then
@@ -558,20 +959,55 @@ function teams_solo()
 	want.listed = 0;
 end
 
+local define;
+
 function teams_define(team, color, name)
+	define(team, color, name, false);
+end
+
+function teams_define_shown(team, color, name)
+	if (type(team) ~= "number" or team <= BASE) then
+		error("teams_define_shown: a team past the base two (3 and up)", 2);
+	end
+	define(team, color, name, true);
+end
+
+function teams_show(pid, team)
+	if (not valid_pid(pid)) then
+		error("teams_show: pid must be a player id", 2);
+	end
+	if (team ~= nil and not valid_team(team)) then
+		error("teams_show: team must be 1 to 254, or nil for his own", 2);
+	end
+	if (presented[pid] == team) then
+		return;
+	end
+
+	presented[pid] = team;
+	-- already told of to the clients: theirs at his next teleport or spawn
+	if (is_joined(pid)) then
+		owe_to_everyone(pid);
+	end
+end
+
+function teams_shown(pid)
+	return team_shown(pid);
+end
+
+define = function(team, color, name, only_shown)
 	if (not valid_team(team)) then
-		error("teams_define: team must be 1 to 254 (1 and 2 are the base two)", 2);
+		error("teams_define: team must be 1 to 254 (1 and 2 are the base two)", 3);
 	end
 	if (team > BASE + 1 and want.teams[team - 1] == nil) then
 		error(string.format("teams_define: team %d before team %d -- teams"
-			.. " are defined in order", team, team - 1), 2);
+			.. " are defined in order", team, team - 1), 3);
 	end
 	if (color ~= nil and (type(color) ~= "table" or tonumber(color.r) == nil
 	    or tonumber(color.g) == nil or tonumber(color.b) == nil)) then
-		error("teams_define: color must be {r=, g=, b=}", 2);
+		error("teams_define: color must be {r=, g=, b=}", 3);
 	end
 	if (name ~= nil and type(name) ~= "string") then
-		error("teams_define: name must be a string", 2);
+		error("teams_define: name must be a string", 3);
 	end
 
 	-- nothing said about a base team is no entry at all: State Data's
@@ -584,11 +1020,13 @@ function teams_define(team, color, name)
 		color = color and {r = u8(color.r), g = u8(color.g), b = u8(color.b)}
 			or (team > BASE and {r = 0, g = 0, b = 0} or nil),
 		name = name or (team > BASE and "" or nil),
+		shown = only_shown or nil,
 	};
 end
 
 function teams_reset()
 	want = {listed = nil, teams = {}};
+	kept.want = want;
 end
 
 function teams_of_map()
@@ -628,8 +1066,9 @@ end
 --============================ LIFECYCLE =============================--
 
 -- What makes the extension required while the map has more than two
--- teams, whatever ext_policy says: lib_ext_policy asks this of every
--- extension that has one, and so does lib_player_limit's filter.
+-- teams or is SOLO, whatever ext_policy says: lib_ext_policy asks this
+-- of every extension that has one, and so does lib_player_limit's
+-- filter.
 local function floor()
 	return crowded() and "required" or nil;
 end
@@ -642,6 +1081,16 @@ function mod.on_load()
 
 	ext_register("lib_teams_and_scores", EXT_ID, EXT_VERSION, on_ready,
 		"Teams and Scores", floor);
+
+	-- Loaded onto a running server: whoever agreed already did so with a
+	-- copy of this module that is gone, and holds what it was last sent.
+	-- lib_ext hands each of them to on_ready on the next tick, as at
+	-- negotiation -- but these have not just set every score to 0.
+	for i in piditer(PID_BROADCAST) do
+		if (negotiated(i)) then
+			stale[i] = true;
+		end
+	end
 end
 
 -- Every global this module defines, removed on unload: consumers test
@@ -649,7 +1098,8 @@ end
 -- a leftover would answer yes for a module that is gone.
 local EXPORTS = {
 	"teams_supported", "teams_scoreboard", "teams_solo", "teams_define",
-	"teams_reset", "teams_of_map",
+	"teams_reset", "teams_of_map", "teams_may_join", "teams_place",
+	"teams_define_shown", "teams_show", "teams_shown",
 	"scores_set_player", "scores_set_team", "scores_set_target",
 	"scores_player", "scores_team", "scores_target",
 };
