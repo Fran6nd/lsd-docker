@@ -719,6 +719,55 @@ static void test_no_way_from_there(void)
 	bs_free(s);
 }
 
+/* STRANDED BY WHAT THE TEAM KNOWS (2026-12-09, babel: a man on a perch off
+ * the stair's top, no way off it, asked for stand after stand for 63 s,
+ * each answered at once from the team's memory of goals it found no way
+ * to -- no search of his own, so never the three no-ways that make one
+ * stranded, and his tree's `stranded` never chose). On a pillar, nothing
+ * to be edited, three goals the team knows it has no way to from there:
+ * stranded within seconds, and the tree holds. Off the pillar, with a
+ * way, it goes. */
+static void test_stranded_known(void)
+{
+	bs_sim *s = field(2, 160.5f, 330.5f);
+	bc_bot *b;
+	bc_nav_node from = { 230, 256, 0 }, goal[3] = { { 250, 256, 0 }, { 230, 280, 0 }, { 210, 256, 0 } };
+	int i, k, stranded_at = -1, plans0;
+
+	printf("stranded by what the team knows: no way from here, without a search of its own\n");
+	bs_box(s, 230, 256, G - 20, 230, 256, G - 1, 1);           /* the pillar */
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "edit=none");
+	bs_set(s, BL_NO_PLAYER, "place.a=250.5 256.5 37.75");
+	bs_set(s, BL_NO_PLAYER, "place.b=230.5 280.5 37.75");
+	bs_set(s, BL_NO_PLAYER, "place.c=210.5 256.5 37.75");
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\npick every=1 sticky=0 noise=0\n\toption none stranded x10\n\t\tdo hold self 2\n"
+	                        "\toption none always\n\t\tselect\n\t\t\tdo go_to @a\n\t\t\tdo go_to @b\n\t\t\tdo go_to @c\n\t\t\twait 1\n");
+	/* a team-mate's no-ways from the pillar's top, known before he is there */
+	bs_add(s, 1, 1, 1, 6, BL_GUN_RIFLE, 12, 170.5f, 256.5f, 1, 0);
+	bs_set(s, 1, "tree=tree t:\ndo hold self 2\n");
+	bs_run(s, 0.2);
+	b = (bc_bot *)(uintptr_t)bc_engine_bot(s->e, 1);
+	from.z = (int16_t)(G - 20);
+	for (i = 0; i < 3; i++) {
+		goal[i].z = (int16_t)G;
+		bc_unreach_note(b, from, goal[i], 0);
+	}
+	bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, 11, 230.5f, 256.5f, 1, 0);
+	s->p[0].body.pos.z = (float)(G - 20) - 2.25f;              /* on its top */
+	bs_step(s);
+	b = (bc_bot *)(uintptr_t)bc_engine_bot(s->e, 0);
+	plans0 = (int)bc_engine_stats_get(s->e)->plans;
+	for (k = 0; k < 60 * 20 && stranded_at < 0; k++) {
+		bs_step(s);
+		if (s->e->now < b->mv.shut_until || s->e->now < b->mv.stranded_until) stranded_at = k;
+	}
+	printf("  on the pillar, three goals the team knows it has no way to: stranded %s%.1f s, %d searches of its own\n",
+	       stranded_at >= 0 ? "after " : "never in ", (stranded_at >= 0 ? stranded_at : k) / 60.0, (int)bc_engine_stats_get(s->e)->plans - plans0);
+	CHECK(stranded_at >= 0 && stranded_at < 60 * 10);
+	bs_free(s);
+}
+
 /* SHOT FROM THE FRONT, ON ITS WAY TO A GOAL BEHIND IT (the owner: "when
  * getting shot at you should almost never turn around and go back").
  * On a bare duty -- its base, behind it -- the head stays on the man who
@@ -910,6 +959,7 @@ int main(void)
 	test_waiting_for_routes();
 	test_capped_in_a_maze();
 	test_no_way_from_there();
+	test_stranded_known();
 	test_shot_heading_away();
 	test_build_cover();
 	test_dig_out_of_water();

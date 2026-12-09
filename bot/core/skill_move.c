@@ -121,6 +121,28 @@ static void replan(bc_bot *b, int brake)
 
 static int move_to(bc_bot *b, bl_vec3 pos, float radius, int raw);
 
+/* A NO-WAY, counted toward SHUT IN: a search that found none -- or the
+ * team's memory that there is none from about here (bc_unreach_until),
+ * which is the same proof without the search (2026-12-09, babel: a man on
+ * a perch with no way off asked for stand after stand, each answered from
+ * that memory, for 63 s; never counted, he was never stranded, and his
+ * tree's `stranded` never chose) */
+static void no_way_counted(bc_bot *b)
+{
+	bc_engine *e = b->e;
+	bc_mover *mv = &b->mv;
+
+	if (e->now - mv->noway_at > 20.0) mv->noway = 0;
+	mv->noway_at = e->now;
+	if (++mv->noway >= 3) {
+		mv->noway = 2;          /* the next one that fails shuts it in again */
+		/* shut in again while still stranded: twice as long */
+		mv->shut_until = e->now + (e->now < mv->stranded_until ? 30.0 : 15.0);
+		mv->stranded_until = e->now + 45.0;
+		e->stats.shut_in++;
+	}
+}
+
 int bc_move_to(bc_bot *b, bl_vec3 pos, float radius)
 {
 	return move_to(b, pos, radius, 0);
@@ -346,6 +368,7 @@ static int move_to(bc_bot *b, bl_vec3 pos, float radius, int raw)
 			until = bc_unreach_until(b, from, n, raw);
 			if (until > e->now) {
 				mv->retry_at = until;
+				no_way_counted(b);
 				return BC_MV_FAILED;
 			}
 			mv->state = BC_MV_PLANNING;
@@ -395,6 +418,7 @@ static int move_to(bc_bot *b, bl_vec3 pos, float radius, int raw)
 				mv->has_route = 0;
 				mv->state = BC_MV_FAILED;
 				mv->retry_at = until;
+				no_way_counted(b);
 				return BC_MV_FAILED;
 			}
 		}
@@ -629,15 +653,7 @@ static void plan_done(bc_bot *b, int st)
 			return;
 		}
 		if (!capped && (n == 0 || mv->partial_tries >= 2 || mv->nocap)) {
-			if (e->now - mv->noway_at > 20.0) mv->noway = 0;
-			mv->noway_at = e->now;
-			if (++mv->noway >= 3) {
-				mv->noway = 2;          /* the next one that fails shuts it in again */
-				/* shut in again while still stranded: twice as long */
-				mv->shut_until = e->now + (e->now < mv->stranded_until ? 30.0 : 15.0);
-				mv->stranded_until = e->now + 45.0;
-				e->stats.shut_in++;
-			}
+			no_way_counted(b);
 			mv->state = BC_MV_FAILED;
 			mv->has_route = 0;
 			mv->retry_at = e->now + UNREACHABLE_SECS;
