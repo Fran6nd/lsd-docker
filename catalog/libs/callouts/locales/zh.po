@@ -12,6 +12,7 @@ msgstr ""
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/ctf.lua
 #: catalog/libs/callouts/callouts/hostage.lua
+#: catalog/libs/callouts/callouts/kraken.lua
 #: catalog/libs/callouts/callouts/onectf.lua
 #: catalog/libs/callouts/callouts/tdm.lua
 #: catalog/libs/callouts/callouts/zombie.lua
@@ -275,6 +276,7 @@ msgstr "防守"
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/default.lua
+#: catalog/libs/callouts/callouts/kraken.lua
 #: catalog/libs/callouts/callouts/parkour.lua
 #: catalog/libs/callouts/callouts/tdm.lua
 #: catalog/libs/callouts/callouts/zombie.lua
@@ -430,6 +432,68 @@ msgstr "去救出我们的人质！"
 msgid "Hostage here"
 msgstr "人质在这"
 
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Tentacle here"
+msgstr "这里有触手"
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "A tentacle is coming this way!"
+msgstr "有触手朝这边来了！"
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "I'm down"
+msgstr "我倒下了"
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "I'm down, come and get me up!"
+msgstr "我倒下了，快来扶我起来！"
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Shoot the eye"
+msgstr "射它的眼睛"
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Shoot the eye while it is open!"
+msgstr "趁眼睛睁着，快射！"
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Watch yer heads"
+msgstr "当心头顶"
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Watch yer heads!"
+msgstr "当心头顶！"
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Out of the water"
+msgstr "离开水面"
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Get out of the water!"
+msgstr "快从水里出来！"
+
+#: catalog/libs/callouts/callouts/kraken.lua
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Reloading"
+msgstr "正在换弹"
+
+#: catalog/libs/callouts/callouts/kraken.lua
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Reloading, cover me!"
+msgstr "正在换弹，掩护我！"
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Tentacle"
+msgstr "触手"
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Shoot here"
+msgstr "朝这里射"
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Matey down"
+msgstr "伙伴倒下"
+
 #: catalog/libs/callouts/callouts/onectf.lua
 msgid "Grab intel"
 msgstr "拿情报"
@@ -509,14 +573,6 @@ msgstr "尸群在这里"
 #: catalog/libs/callouts/callouts/zombie.lua
 msgid "The horde is coming this way!"
 msgstr "尸群正朝这边来！"
-
-#: catalog/libs/callouts/callouts/zombie.lua
-msgid "Reloading"
-msgstr "正在换弹"
-
-#: catalog/libs/callouts/callouts/zombie.lua
-msgid "Reloading, cover me!"
-msgstr "正在换弹，掩护我！"
 
 #: catalog/libs/callouts/callouts/zombie.lua
 msgid "Clear"

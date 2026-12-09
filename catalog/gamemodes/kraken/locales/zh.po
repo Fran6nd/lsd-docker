@@ -1,0 +1,48 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: lsd-docker\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: zh\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "KRAKEN: all hands are one crew against the beast. Break its tentacles block by block, then shoot its eyes. A matey who is down gets up when you walk onto him."
+msgstr "海怪：全体船员同心对抗巨兽。一块一块打断它的触手，再射它的眼睛。走到倒下的伙伴身上，他就能站起来。"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "%(team) is the beast's own: no pirate sails under it. You are with the %(own)."
+msgstr "%(team) 是巨兽自己的队伍：没有海盗在它旗下出海。你在 %(own) 这边。"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "The sea is too quiet, me hearties... %(secs) s and something rises."
+msgstr "海面太安静了，伙计们……%(secs) 秒后有东西要浮上来。"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "Timber me shivers! A kraken is arising!"
+msgstr "我的老天！海怪浮上来了！"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "Watch yer heads, duck and cover me hearties!"
+msgstr "当心头顶，快找掩护，伙计们！"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "The kraken ate you! You have to wait %(secs) seconds until it spits you out!"
+msgstr "海怪把你吞了！要等 %(secs) 秒它才会把你吐出来！"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "The kraken spit you out! Help your mateys!"
+msgstr "海怪把你吐出来了！快去帮你的伙伴！"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "You're down! Yell to your mateys for help!"
+msgstr "你倒下了！快喊伙伴来救你！"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "ALL PLAYERS WERE EATEN! GAME OVER!"
+msgstr "所有玩家都被吃掉了！游戏结束！"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "Arrrrrrrrrrr! You won and killed all krakens!"
+msgstr "啊啊啊啊啊啊！你们赢了，海怪全被干掉了！"

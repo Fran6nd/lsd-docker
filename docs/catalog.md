@@ -2,7 +2,7 @@
 
 | category | class | what | examples |
 |---|---|---|---|
-| gamemodes | `Gamemode` | exactly one runs; every one runs the map's layout (map_layout) | tdm, parkour, range, ctf, bots, bots_rewards, onectf, arena, babel, ffa, hostage, zombie, editor |
+| gamemodes | `Gamemode` | exactly one runs; every one runs the map's layout (map_layout) | tdm, parkour, range, ctf, bots, bots_rewards, onectf, arena, babel, ffa, hostage, zombie, kraken, editor |
 | extensions | `Extension` | protocol extensions; the setup also asks what a client lacking one costs | every extension in the [AoS protocol registry](https://github.com/zerospades/aosprotocol): player_properties, damage_markers, teamplay, pie_menu, night (daytime and flashlight), edit_mode, teams_and_scores, player_limit, message_types, kick_reason (UTF-8 chat is built into LSd); plus silent_player |
 | effects/player | `PlayerEffect` | change what a player's own actions do, or what happens around them when triggered; meant to be required by gamemodes, or forced on in setup | railgun, grenade_shotgun, pinning_smg, area_heal, area_hurt, medkit, nightvision, rocket, missile, grenade_launcher, airstrike, ammo_box |
 | effects/world | `WorldEffect` | change the map or the match for everybody; same | the_fall |
@@ -180,8 +180,8 @@ its teams (they are fixed for it), and a client that agreed before is
 sent the Teams packet and every score there is, the zeros too: it may
 hold scores from before that this copy never sent.
 
-The zombie gamemode and the shooting range use it: see
-[Zombie](#zombie) and [Range](#range).
+The zombie gamemode, the kraken and the shooting range use it: see
+[Zombie](#zombie), [Kraken](#kraken) and [Range](#range).
 
 ## Babel
 
@@ -406,6 +406,108 @@ block filter; `/pingmark` has a pie of its own (zombies, defend, go,
 high ground). team_balance is told (`team_balance_max_diff`) that a
 horde is not an imbalance, and `engine_bots` (`gamemode_bots = false`)
 that the horde is all the bots there are.
+
+## Kraken
+
+One crew of pirates against a kraken the server builds out of blocks:
+`lsdctl gamemode kraken`, `kraken` in the quick setup, or `lsdctl play
+kraken` for a casual game. A port of kraken_v2 (hompy; thepolm3, lecom,
+JohnRambozo, Monstarules; Night-Stalkers 2020, GPLv3). Every person is
+on one team (`kraken_pirates_name`, "Pirates"); the other
+(`kraken_team_name`, "Kraken") is nobody's, locked by the team lock, and
+the mode has no use for bots (`gamemode_bots = false`): the kraken is no
+player, and it goes for people only. ctf is underneath for the team and
+its tent; the intels are parked in corners and cannot be picked up.
+
+`kraken_start_delay` seconds (20) after the first person is in, the
+kraken rises, and the game goes through the original's phases:
+
+- **Tentacles** grow out of the water toward a pirate, a section at a
+  time, blasting what land is in their way. A tip that touches a pirate
+  grabs him (40 damage) and carries him back down, to be killed at the
+  water. A tentacle is hurt by breaking its blocks -- a gun, a spade's
+  single dig, a grenade -- and what counts is blocks broken **close
+  together**: each is weighed against those broken before it (1 within
+  a block, 1/distance further), and past the tentacle's toughness (3 to
+  10 with the number of pirates) it breaks there and dies. The block
+  broken before comes back green: the blood. A spade's three-block dig
+  on one is refused. Breaking a tentacle scores 1.
+- **The head and its eyes.** The head cannot be broken. An eye is 3 x 3
+  blocks; a block of it broken while it is open is a hit, with an
+  explosion: it shuts (black, unbreakable) for a while, then opens
+  again, and shifts sideways now and then. After its hits it is dead,
+  and with every eye dead the kraken dies. Killing it scores 10.
+- **Blocks fall from the sky** on the pirates in some phases ("Watch
+  yer heads"): 100 damage where one lands, and the ground under it goes.
+
+Normal: 2 tentacles; 4; 3 fast ones; a head with one eye (5 hits) and 3
+tentacles round the arena, then 8 that come back; falling blocks; 4
+fast tentacles; the large head with two eyes (4 hits each) and 5
+tentacles that come back. `kraken_hardcore` has its own table: tougher
+(5 to 13) and faster tentacles, falling blocks from the start, eyes of
+8 and 6 hits. Between rounds the crew is mended.
+
+A pirate killed **in the water while the head is up** has been eaten: he
+is out for `kraken_trapped_secs` (40), then back at the camp. Killed
+otherwise he is **down** where he fell: a living matey who walks onto
+him has him up on the spot, or `kraken_respawn` seconds (15) do. Every
+pirate eaten at once is the game lost. Nobody dies of his own grenade
+(it leaves him 1 HP). The water costs `kraken_water_damage` (25) a
+second while the head is up, though not for 10 s after a spawn; a map
+with a `water_damage` of its own keeps its own. With `kraken_regen`
+(on), a pirate above the water slowly gets health back, and rounds for
+his gun now and then. Won or lost, the next map comes `kraken_end_delay`
+seconds (5) later; a win is the core's winning capture for whoever
+killed the kraken.
+
+**The scoreboard**, for a client with [Teams and
+Scores](#teams-and-scores) (which comes with the mode; no client is
+turned away for lacking it): the pirates are listed alone, their team
+score is the damage dealt to the kraken and the score to reach is its
+whole health (52; 72 in hardcore). The original showed that with a
+territory moved in front of each player, which is not ported. A
+pirate's own points (1 a tentacle, 10 the kraken) are shown where the
+extension is; another client sees the 10 of the winning capture only.
+
+**The maps.** The mode was made for four maps, which are not shipped
+but linked ([hosting.dgd.cx](https://hosting.dgd.cx/map-search), in
+`kraken_maps.lua` beside the mode). The quick setup and `lsdctl play
+kraken` offer them at the map question (the default, `own`: all four
+as the rotation, or one of them for `play`); `lsdctl gamemode kraken`
+names them, and `lsdctl map own` fetches them and makes them the
+rotation. If none can be downloaded, a random map is played instead,
+and said.
+
+| map | link | where the kraken rises |
+|---|---|---|
+| skullisland | [`hosting.dgd.cx:skullisland`](https://hosting.dgd.cx/map-search?map=skullisland) | (256, 128), as its script had it; the crew appears in its spawn, and the island is the arena |
+| Abordage | [`hosting.dgd.cx:Abordage`](https://hosting.dgd.cx/map-search?map=Abordage) | (274, 140); the crew appears at its two spawn points |
+| yarr | [`hosting.dgd.cx:yarr`](https://hosting.dgd.cx/map-search?map=yarr) | (320, 64); it named no spawn, so the camp is pitched on land in front of the kraken |
+| heirkraken | [`hosting.dgd.cx:heirkraken`](https://hosting.dgd.cx/map-search?map=heirkraken) | (300, 110); the crew appears on its two spawn strips |
+
+Each of those maps told a story of its own in the original (a chest to
+open, an orb, a crown, a ruby, a second kraken elsewhere): none of that
+is ported, only where the first kraken rises and where the crew
+appears. The second, harder kraken is `kraken_hardcore`.
+
+**Any other map** works too: the mode finds the place. It looks round
+the pirates' tent, 48 to 128 blocks away, for the spot with the most
+open water around it, and puts the kraken there, looking at the tent.
+A map with no water at all still has its kraken, 64 blocks from the
+tent toward the middle of the map: the tentacles come up through the
+ground. `kraken_x` and `kraken_y` say where the head rises instead.
+`kraken_arena` (32) is how far round the camp the "arena" tentacles
+rise on a map that names none.
+
+Everything the kraken builds or takes goes through one queue,
+`kraken_block_budget` blocks a tick (12): eight tentacles and a head
+are a steady stream of packets, never one long tick. `kraken_fast` cuts
+the pauses between phases to a second (the original's FAST_RUN, for
+trying things out). Not ported: the original's admin commands, its
+day cycle, the fake player "a tentacle" (a tentacle's kill has no kill
+feed line) and its changed weapons (the shotgun as a cannon): the stock
+guns break blocks, which is all a tentacle or an eye needs. `/pingmark`
+has a pie of its own (tentacle, shoot here, matey down, go).
 
 ## Bots: day and night
 

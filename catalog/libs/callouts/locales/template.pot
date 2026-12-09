@@ -10,6 +10,7 @@ msgstr ""
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/ctf.lua
 #: catalog/libs/callouts/callouts/hostage.lua
+#: catalog/libs/callouts/callouts/kraken.lua
 #: catalog/libs/callouts/callouts/onectf.lua
 #: catalog/libs/callouts/callouts/tdm.lua
 #: catalog/libs/callouts/callouts/zombie.lua
@@ -273,6 +274,7 @@ msgstr ""
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/default.lua
+#: catalog/libs/callouts/callouts/kraken.lua
 #: catalog/libs/callouts/callouts/parkour.lua
 #: catalog/libs/callouts/callouts/tdm.lua
 #: catalog/libs/callouts/callouts/zombie.lua
@@ -428,6 +430,68 @@ msgstr ""
 msgid "Hostage here"
 msgstr ""
 
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Tentacle here"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "A tentacle is coming this way!"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "I'm down"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "I'm down, come and get me up!"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Shoot the eye"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Shoot the eye while it is open!"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Watch yer heads"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Watch yer heads!"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Out of the water"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Get out of the water!"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/kraken.lua
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Reloading"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/kraken.lua
+#: catalog/libs/callouts/callouts/zombie.lua
+msgid "Reloading, cover me!"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Tentacle"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Shoot here"
+msgstr ""
+
+#: catalog/libs/callouts/callouts/kraken.lua
+msgid "Matey down"
+msgstr ""
+
 #: catalog/libs/callouts/callouts/onectf.lua
 msgid "Grab intel"
 msgstr ""
@@ -506,14 +570,6 @@ msgstr ""
 
 #: catalog/libs/callouts/callouts/zombie.lua
 msgid "The horde is coming this way!"
-msgstr ""
-
-#: catalog/libs/callouts/callouts/zombie.lua
-msgid "Reloading"
-msgstr ""
-
-#: catalog/libs/callouts/callouts/zombie.lua
-msgid "Reloading, cover me!"
 msgstr ""
 
 #: catalog/libs/callouts/callouts/zombie.lua

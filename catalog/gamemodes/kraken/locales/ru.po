@@ -1,0 +1,48 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: lsd-docker\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "KRAKEN: all hands are one crew against the beast. Break its tentacles block by block, then shoot its eyes. A matey who is down gets up when you walk onto him."
+msgstr "КРАКЕН: вся команда заодно против чудища. Ломайте его щупальца блок за блоком, потом стреляйте по глазам. Упавший товарищ встаёт, когда на него наступишь."
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "%(team) is the beast's own: no pirate sails under it. You are with the %(own)."
+msgstr "%(team) — команда самого чудища: под её флагом пираты не ходят. Ты в команде %(own)."
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "The sea is too quiet, me hearties... %(secs) s and something rises."
+msgstr "Море что-то слишком тихое, братцы... %(secs) с — и что-то всплывёт."
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "Timber me shivers! A kraken is arising!"
+msgstr "Разрази меня гром! Кракен поднимается!"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "Watch yer heads, duck and cover me hearties!"
+msgstr "Берегите головы, в укрытие, братцы!"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "The kraken ate you! You have to wait %(secs) seconds until it spits you out!"
+msgstr "Кракен тебя сожрал! Жди %(secs) с, пока он тебя не выплюнет!"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "The kraken spit you out! Help your mateys!"
+msgstr "Кракен тебя выплюнул! Помоги товарищам!"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "You're down! Yell to your mateys for help!"
+msgstr "Ты упал! Зови товарищей на помощь!"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "ALL PLAYERS WERE EATEN! GAME OVER!"
+msgstr "ВСЕХ ИГРОКОВ СОЖРАЛИ! ИГРА ОКОНЧЕНА!"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "Arrrrrrrrrrr! You won and killed all krakens!"
+msgstr "Аррррррррррр! Победа, все кракены убиты!"

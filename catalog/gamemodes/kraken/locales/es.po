@@ -1,0 +1,48 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: lsd-docker\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: es\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "KRAKEN: all hands are one crew against the beast. Break its tentacles block by block, then shoot its eyes. A matey who is down gets up when you walk onto him."
+msgstr "KRAKEN: toda la tripulación contra la bestia. Rompe sus tentáculos bloque a bloque y luego dispara a sus ojos. Un camarada caído se levanta cuando caminas sobre él."
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "%(team) is the beast's own: no pirate sails under it. You are with the %(own)."
+msgstr "%(team) es el bando de la bestia: ningún pirata navega bajo esa bandera. Estás con los %(own)."
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "The sea is too quiet, me hearties... %(secs) s and something rises."
+msgstr "La mar está demasiado tranquila, mis valientes... %(secs) s y algo emergerá."
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "Timber me shivers! A kraken is arising!"
+msgstr "¡Rayos y centellas! ¡Un kraken está emergiendo!"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "Watch yer heads, duck and cover me hearties!"
+msgstr "¡Cuidado con las cabezas, a cubierto, mis valientes!"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "The kraken ate you! You have to wait %(secs) seconds until it spits you out!"
+msgstr "¡El kraken te ha devorado! ¡Tienes que esperar %(secs) segundos hasta que te escupa!"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "The kraken spit you out! Help your mateys!"
+msgstr "¡El kraken te ha escupido! ¡Ayuda a tus camaradas!"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "You're down! Yell to your mateys for help!"
+msgstr "¡Has caído! ¡Grita a tus camaradas que te ayuden!"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "ALL PLAYERS WERE EATEN! GAME OVER!"
+msgstr "¡TODOS LOS JUGADORES HAN SIDO DEVORADOS! ¡FIN DE LA PARTIDA!"
+
+#: catalog/gamemodes/kraken/kraken.lua
+msgid "Arrrrrrrrrrr! You won and killed all krakens!"
+msgstr "¡Arrrrrrrrrrr! ¡Habéis ganado y matado a todos los krakens!"

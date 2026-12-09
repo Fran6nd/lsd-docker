@@ -36,7 +36,7 @@ lsdctl remove night
 lsdctl list                          # what is installed
 
 lsdctl gamemode                      # list gamemodes (* is the current one)
-lsdctl gamemode hostage              # switch (tdm, ctf, babel, range, zombie ...)
+lsdctl gamemode hostage              # switch (tdm, ctf, babel, range, zombie, kraken ...)
 
 lsdctl set masterlist_name "'My server'"   # any setting
 lsdctl get guard_count
@@ -45,6 +45,7 @@ lsdctl edit                          # the settings file in vi
 lsdctl map list
 lsdctl map add https://aos.party/view/864    # a map from aos.party, with its .txt
 lsdctl map add https://example.com/mesa.vxl  # any .vxl link, or a local file
+lsdctl map own                       # fetch the maps the gamemode was made for (kraken), as the rotation
 lsdctl map load Remus                # switch the live map now
 lsdctl map load random               # ...to a random one
 lsdctl set map_random True           # play the rotation in a random order

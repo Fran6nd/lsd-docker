@@ -716,6 +716,8 @@ command("configure", "configure <script> [--preset P] [--policy L] [--yes]",
 -- defined with the games, below: a game that plays a generated map has
 -- it made, and the rotation set to it, whenever it is chosen
 local force_map;
+-- and so are the games, and the maps one was made for
+local game, own_maps;
 
 local function choose_gamemode(doc, id, ui, flags)
 	local old = doc:get("gamemode") or "ctf";
@@ -754,6 +756,14 @@ command("gamemode", "gamemode [<id>] [--yes] [--no-restart]",
 		local changed = choose_gamemode(doc, words[1], make_ui(flags.yes), flags);
 		doc:save();
 		say("gamemode: %s", doc:get("gamemode"));
+		-- a game with maps made for it says where they are: it plays on
+		-- the maps there are until they are asked for
+		local own = own_maps(game(doc:get("gamemode")));
+		if (own ~= nil) then
+			local links = {};
+			for _, m in ipairs(own) do links[#links+1] = m.source; end
+			say("its own maps (%s): lsdctl map own fetches them and makes them the rotation", table.concat(links, ", "));
+		end
 		apply(flags);
 	end);
 
@@ -1183,9 +1193,9 @@ local function where_to_find(sources)
 end
 
 -- defined with the games, below; the map command's web-random needs them
-local game, random_maps;
+local random_maps, fetch_own;
 
-command("map", "map list | add <page|url|source:id|file>... | rm <name>... | load <name>|random | generate <name> [height] | course [seed] | web-random [gamemode]",
+command("map", "map list | add <page|url|source:id|file>... | rm <name>... | load <name>|random | generate <name> [height] | course [seed] | web-random [gamemode] | own [gamemode]",
 	"the maps in rotation; `add` downloads (aos.party by default: lsdctl map add https://aos.party/view/864), `load` switches the live map",
 	function(args)
 		local sub = table.remove(args, 1) or "list";
@@ -1262,6 +1272,24 @@ command("map", "map list | add <page|url|source:id|file>... | rm <name>... | loa
 			if (n == 0) then
 				die("no map could be had");
 			end
+		elseif (sub == "own") then
+			-- the maps a game was made for (kraken's), fetched and made
+			-- the rotation
+			local doc = open_doc(true);
+			local g = game(args[1] or doc:get("gamemode") or "");
+			local list = g ~= nil and own_maps(g) or nil;
+			if (list == nil) then
+				die("%s has no maps of its own", tostring(args[1] or doc:get("gamemode") or "ctf"));
+			end
+			local names = fetch_own(g, map_sources(doc), #list, function(line) say("%s", line); end);
+			if (#names == 0) then
+				die("none of its maps could be had");
+			end
+			doc:set("map_rotation", table.concat(names, " "));
+			doc:set("map_random", false);
+			doc:set("map_web_random", false);
+			doc:save();
+			say("rotation: %s (they play from the next map change)", table.concat(names, " "));
 		elseif (sub == "course") then
 			-- another course for the game that plays a generated one
 			local doc = open_doc(true);
@@ -1282,7 +1310,7 @@ command("map", "map list | add <page|url|source:id|file>... | rm <name>... | loa
 			generate_flat(n, h);
 			say("generated %s: flat ground at z=%d", n, h);
 		else
-			die("map %s? (list, add, rm, load, generate, course, web-random)", sub);
+			die("map %s? (list, add, rm, load, generate, course, web-random, own)", sub);
 		end
 	end);
 
@@ -1360,7 +1388,12 @@ end
 -- are left as they are: they do not play it (gamemode_bots). `night`:
 -- the game's own setting for night instead of day, asked too. `asks`:
 -- settings of the game's own setup (its questions) the short one asks as
--- well, in the same words.
+-- well, in the same words. `own`: the game has maps made for it, listed
+-- as links to a map source in this file of its catalog entry (kraken:
+-- kraken_maps.lua, which the mode reads too, for where its kraken is on
+-- each). They are what the map question offers first, "own", and are
+-- fetched like any other map; the game still plays on any map, so
+-- random, a link or a source:id is taken as for the others.
 local GAMES = {
 	{value = "tdm", label = "tdm", hint = "team deathmatch: every kill scores", maps = "ctf", bots = true},
 	{value = "parkour", label = "parkour", hint = "one team, no enemies: run a generated course against the clock",
@@ -1374,12 +1407,60 @@ local GAMES = {
 	{value = "zombie", label = "zombie", hint = "you against a horde of bots with spades", maps = "ctf",
 		horde = "zombie_zombies", horde_default = 20, horde_ask = "Zombies", night = "zombie_night",
 		asks = {"zombie_dig"}},
+	{value = "kraken", label = "kraken", hint = "one crew of pirates against a kraken the server builds: tentacles, then a head and its eyes",
+		maps = "ctf", own = "kraken_maps", teams = 1},
 };
 
 function game(mode)
 	for _, g in ipairs(GAMES) do
 		if (g.value == mode) then return g; end
 	end
+end
+
+-- The maps a game was made for, as its catalog entry lists them
+-- ({name =, title =, source = "site:id", ...}), or nil for a game
+-- without.
+function own_maps(g)
+	local e = g ~= nil and g.own ~= nil and cat():find(g.value) or nil;
+	if (e == nil) then
+		return nil;
+	end
+	local chunk = loadfile(e.dir .. "/" .. g.own .. ".lua");
+	local ok, list = pcall(chunk or error);
+	if (not ok or type(list) ~= "table" or #list == 0) then
+		return nil;
+	end
+	return list;
+end
+
+-- Up to `want` of a game's own maps, in a random order: one already in
+-- maps/ is used as it is, the others are downloaded from their source.
+-- One that cannot be had is said and passed over. Returns the names got.
+function fetch_own(g, sources, want, got)
+	local names = {};
+	local list = own_maps(g) or {};
+	local order = {};
+	for i, m in ipairs(list) do order[i] = m; end
+	for i = #order, 2, -1 do
+		local j = math.random(i);
+		order[i], order[j] = order[j], order[i];
+	end
+	for _, m in ipairs(order) do
+		if (#names >= want) then break; end
+		if (exists(MAPS .. "/" .. m.name .. ".vxl")) then
+			got(string.format("%s is here already", m.name));
+			names[#names+1] = m.name;
+		else
+			local line, err = add_map(m.source, sources);
+			if (line ~= nil) then
+				got(line);
+				names[#names+1] = string.match(line, "^added ([^ ]+)%.vxl") or m.name;
+			else
+				got(string.format("could not get %s (%s)", m.source, tostring(err)));
+			end
+		end
+	end
+	return names;
 end
 
 -- The map of a game that plays a generated one: made when the game is
@@ -1416,9 +1497,19 @@ local function ask_game_and_map(ui, mode, want, default)
 	if (game(mode).maps == "generated") then
 		return mode, want or "random";
 	end
-	if (want == nil) then
+	local own = own_maps(game(mode));
+	if (want == nil and own ~= nil) then
+		local titles = {};
+		for _, m in ipairs(own) do titles[#titles+1] = m.name; end
+		want = ui:ask({key = "map", type = "string",
+			ask = "Map: own (the maps it was made for: " .. table.concat(titles, ", ")
+				.. "), random, or a link or source:id (aos.party, hosting.dgd.cx)"}, "own");
+	elseif (want == nil) then
 		want = ui:ask({key = "map", type = "string",
 			ask = "Map: random, or a link or source:id (aos.party, hosting.dgd.cx)"}, "random");
+	end
+	if (want == "own" and own == nil) then
+		die("%s has no maps of its own: random, or a link or source:id", mode);
 	end
 	if (string.match(want, "^%d+$")) then
 		want = "aos.party:" .. want;
@@ -1627,7 +1718,19 @@ local function set_game_and_map(doc, mode, want, opts)
 		names[#names+1] = string.match(line, "^added ([^ ]+)%.vxl");
 	end
 
-	if (want ~= "random") then
+	if (want == "own") then
+		-- the maps the game was made for: all of them for a server that
+		-- keeps going, one for a single game; with none to be had, a
+		-- random map, as if that had been asked
+		math.randomseed(os.time());
+		local g = game(mode);
+		names = fetch_own(g, sources, opts.rotation and #own_maps(g) or 1, function(line) say("%s", line); end);
+		if (#names == 0) then
+			say("none of %s's own maps could be had: a random map instead", mode);
+			want = "random";
+			random_maps(g.maps, sources, opts.rotation and ROTATION or 1, got);
+		end
+	elseif (want ~= "random") then
 		local line, err = add_map(want, sources);
 		if (line ~= nil) then got(line); else say("could not get %s (%s)", want, tostring(err)); end
 	else
@@ -1646,7 +1749,7 @@ local function set_game_and_map(doc, mode, want, opts)
 	end
 end
 
-command("play", "play [tdm|parkour|range|ctf|bots|bots_rewards|babel|zombie] [random|<page|url|source:id>] [bots per team] [day|night] [on|off|infinite]",
+command("play", "play [tdm|parkour|range|ctf|bots|bots_rewards|babel|zombie|kraken] [random|own|<page|url|source:id>] [bots per team] [day|night] [on|off|infinite]",
 	"set up a casual game on a fresh container (the entrypoint's play runs it)",
 	function(args)
 		local words = parse_args(args, {});
