@@ -77,9 +77,8 @@
 -- it. A stand-in is presented on it from its making (teams_show), so
 -- the Existing Player or Create Player a client is told of it with
 -- already says so; a client that agreed to the extension after it was
--- told of them -- one that answered after ext_negotiation_wait -- is
--- given each one again at once, on the team it is shown on, where it
--- stands.
+-- told of them -- every client's first map -- is given each one again
+-- at once, on the team it is shown on, where it stands.
 --
 -- THE SCOREBOARD, for the same clients, lists one team, the shooters'
 -- (teams_scoreboard(1)): the targets' team is there and unlisted, the

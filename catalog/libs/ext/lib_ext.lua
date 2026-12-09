@@ -88,15 +88,6 @@ local PKT_EXTINFO = 60;
 getcfg("ext_min_major", 0);
 getcfg("ext_min_minor", 1);
 getcfg("ext_min_patch", 3);
--- Seconds a client's players and State Data wait for its answer on its
--- first map (see NEGOTIATE FIRST); 0 sends them at once, as the core does.
--- OFF (0) by default: held on a first join, a ZeroSpades client was never
--- shown the players already there (2026-12-09, babel, ctf and zombie;
--- a new map, /va, showed them all), so the core's order stands until the
--- held order is shown to work with that client. The Teams packet then
--- comes after the players for a client that agrees late, which is what
--- lib_teams_and_scores' re-send is for.
-getcfg("ext_negotiation_wait", 0);
 
 -- id -> {name=, version=, ready=, title=, floor=}. What this server speaks.
 --
@@ -226,9 +217,6 @@ end
 -- exactly like a client that supports none. Harmless while a missing
 -- extension costs nothing; a permanent spectator sentence the moment one
 -- is required (lib_ext_policy). So: both.
--- lets a client's held state go (NEGOTIATE FIRST, below)
-local let_go;
-
 local function announce_once(pid)
 	if (announced[pid]) then
 		return;
@@ -241,10 +229,6 @@ end
 function mod.after.on_version(pid, idChar, major, minor, patch, msg)
 	if (new_enough(major, minor, patch)) then
 		announce_once(pid);
-	end
-	-- not sent our list, or there was nothing on it: nothing to wait for
-	if (offered[pid] == nil) then
-		let_go(pid);
 	end
 end
 
@@ -262,9 +246,6 @@ end
 -- worst a client that asked for extensions receives a list of them.
 function mod.after.on_version_ext(pid, major, minor, patch, flags, cli, lang)
 	announce_once(pid);
-	if (offered[pid] == nil) then
-		let_go(pid);
-	end
 end
 
 -- Both ends named `id` at the version we speak, we offered it to this
@@ -307,74 +288,6 @@ local function run_ready(pid, id, reg)
 	end
 end
 
---========================== NEGOTIATE FIRST =========================--
-
--- The core tells a client that connects everything in one go: the map,
--- an Existing Player for everybody, the demand for its version, State
--- Data (send_map, send_state: funcs_send.c). The answer to the demand,
--- our list and the client's own come back after all of it, so an
--- extension that changes what an Existing Player or State Data says
--- (Teams and Scores: the teams there are, and who is on which) has told
--- the client the base protocol's version first and has to take it back.
---
--- So, on a client's first map, the demand goes out behind the map as it
--- always did and the rest waits: send_state is held here, at the top of
--- the chain, before any script's hook on it has run, and let go -- the
--- same call, on down the chain -- when the client's list arrives, when
--- its version shows it will not be sent ours, or after
--- ext_negotiation_wait seconds for the one that answers nothing. A
--- client that answers does so in a round trip or two, while it is still
--- receiving the map, and waits for nothing; one that never answers
--- waits that long once, behind its map. Every later map is sent as
--- ever: the connection is negotiated once.
---
--- The core's send_state makes the demand itself while a client has had
--- no state yet, which it has not when ours is let go: that second
--- demand is the one swallowed below.
-local held = pid_connected_table();        -- pid -> when to let go
-local greeted = pid_connected_table(false);  -- pid -> its first state came by
-local demanded = pid_connected_table(false); -- pid -> the core's demand is owed nothing
-
-let_go = function(pid)
-	if (held[pid] == nil) then
-		return;
-	end
-	held[pid] = nil;
-	mod.xearly.next.send_state(pid);
-end
-
-function mod.xearly.send_state(pid)
-	if (type(pid) ~= "number" or pid < 0 or pid >= MAX_PLAYERS
-	    or greeted[pid] or (tonumber(ext_negotiation_wait) or 0) <= 0
-	    or (is_bot ~= nil and is_bot(pid))) then
-		if (type(pid) == "number" and held[pid] ~= nil) then
-			-- a new map while it waited: this one is its state
-			held[pid] = nil;
-		end
-		return mod.xearly.next.send_state(pid);
-	end
-
-	greeted[pid] = true;
-	demand_fingerprint(pid);
-	demanded[pid] = true;
-	held[pid] = get_time() + ext_negotiation_wait;
-end
-
-function mod.xearly.demand_fingerprint(pid)
-	if (type(pid) == "number" and demanded[pid]) then
-		demanded[pid] = false;
-		return;
-	end
-	return mod.xearly.next.demand_fingerprint(pid);
-end
-
--- Is this client's first state still waiting for its answer? What an
--- extension sends from its ready callback before then goes out ahead of
--- every Existing Player and State Data.
-function ext_state_held(pid)
-	return held[pid] ~= nil;
-end
-
 -- Their half. An extension is mutually supported once both sides have
 -- named it at the same version; ours went out above, so their list
 -- settles every extension at once.
@@ -406,10 +319,6 @@ local function on_extinfo(pid, data)
 		seen[string.byte(data, 3 + i*2)] = string.byte(data, 4 + i*2);
 	end
 	agreed[pid] = seen;
-
-	-- Its players and State Data, if they waited for this: they go
-	-- first, as negotiated, and the ready callbacks after them as ever.
-	let_go(pid);
 
 	-- Tell each extension that agrees with this client.
 	for id,reg in pairs(registry) do
@@ -464,15 +373,6 @@ function ext_register(name, id, version, ready, title, floor)
 end
 
 function mod.after.tick()
-	if (next(held) ~= nil) then
-		local now = get_time();
-		local due = {};
-		for pid, at in pairs(held) do
-			if (now >= at) then due[#due+1] = pid; end
-		end
-		for _, pid in ipairs(due) do let_go(pid); end
-	end
-
 	if (#pending_ready == 0) then
 		return;
 	end
