@@ -213,7 +213,9 @@ written in. Three lines are about stairs broken and men falling:
 `cuts` (who cut each stair and by what: a raider -- a bot running
 `dig_weakest` -- with the spade or a grenade, anybody else's grenade, a
 route's dig; or its own team), `falls` (the floor was still there, or who
-took it and by what) and `up high` (man-minutes 12 voxels or more over
+took it and by what; with the floor still there, what he ran as he left
+it and how -- a route's step by its kind, the skill's own walk, standing,
+jumping) and `up high` (man-minutes 12 voxels or more over
 the ground). Set falls against the last: a change that puts more men up
 there has more of them fall, and that is no new defect.
 
