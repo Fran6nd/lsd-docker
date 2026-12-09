@@ -413,6 +413,63 @@ local mod = init_mod();
 -- The water-level floor (z 62 and below) is the engine's to keep.
 local BOTTOM = 61;
 
+--========================= BLOCKS SHOWN ONLY ========================--
+-- A block an effect shows the clients and the server never has -- a
+-- railgun's tracer, a rocket's trail -- goes up with a Block Action
+-- build and comes down with a destroy. A client keeps its own map, and
+-- after a destroy runs its own collapse: whatever no longer reaches the
+-- map's bottom falls. So, for every such block, one rule:
+--   * it shares no face with a block the server has, nor with another
+--     shown one -- taking it away would have every client look again at
+--     what hung from it, and babel's platform (held up by nothing but the
+--     gamemode) would fall on their screens, whole, while the server
+--     keeps it (2026-12-09, the owner live on ZeroSpades: "babel platform
+--     can be destroyed visually by railgun"; the railgun's tracer did it);
+--     two shown blocks meeting at an edge or a corner do not hold each
+--     other up, so a streak still reads as one;
+--   * its destroy goes out only while the server still has air there:
+--     otherwise the cell is a player's now, and not the effect's to send
+--     away.
+-- PlayerEffect.show_fits(p) says whether p may be shown; show_put(p)
+-- shows it (the caller has sent the anonymous colour it wants);
+-- show_take(p) takes it down. tests/client_map_test.lua holds a client's
+-- map to the server's through them.
+local shown = {};
+local function vkey(x, y, z) return x .. "," .. y .. "," .. z; end
+local function real(x, y, z)
+	return z >= 0 and z <= 63 and x >= 0 and x <= 511 and y >= 0 and y <= 511
+		and is_solid({x = x, y = y, z = z});
+end
+
+function PlayerEffect.show_fits(p)
+	local x, y, z = math.floor(p.x), math.floor(p.y), math.floor(p.z);
+	if (x < 0 or x > 511 or y < 0 or y > 511 or z < 0 or z > BOTTOM or real(x, y, z)) then
+		return false;
+	end
+	for _, d in ipairs({{0, 0, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}) do
+		if (shown[vkey(x + d[1], y + d[2], z + d[3])]) then return false; end
+		if (d[1] ~= 0 or d[2] ~= 0 or d[3] ~= 0) and real(x + d[1], y + d[2], z + d[3]) then return false; end
+	end
+	return true;
+end
+
+function PlayerEffect.show_put(p)
+	shown[vkey(p.x, p.y, p.z)] = true;
+	send_block_action(PID_BROADCAST, p, 0, get_anon_pid());
+end
+
+-- a new map: the clients load it whole, nothing shown on it
+function PlayerEffect.show_forget()
+	shown = {};
+end
+
+function PlayerEffect.show_take(p)
+	shown[vkey(p.x, p.y, p.z)] = nil;
+	if (not is_solid(p)) then
+		send_block_action(PID_BROADCAST, p, 1, get_anon_pid());
+	end
+end
+
 function PlayerEffect.break_blocks(owner, list, type)
 	if (bdestroy_block_action == nil) then
 		require "lib_bulk_destroy";

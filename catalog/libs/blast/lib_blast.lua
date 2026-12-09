@@ -79,42 +79,18 @@ local dying = {};   -- {x, y, z, at}: trail blocks waiting to come down
 
 local function anon() return get_anon_pid(); end
 
--- The trail blocks up right now, by "x,y,z". No two share a face: a
--- client lets go of blocks that hang from nothing when one next to them
--- is broken, so a streak of touching blocks would not vanish block by
--- block but drop from the sky in a piece. Blocks meeting at an edge or
--- a corner do not hold each other up, so the streak still reads as one.
-local lit = {};
-
-local function key(x, y, z) return x .. "," .. y .. "," .. z; end
-
--- Nor does a trail block share a face with a real one: taking it away
--- would have every client look again at what hung from it, and the
--- babel platform (and anything else held up by little) would fall on
--- the clients' screens, whole, while the server keeps it.
-local function solid_at(x, y, z)
-	return z >= 0 and z <= 63 and x >= 0 and x <= MAP and y >= 0 and y <= MAP
-		and is_solid({x = x, y = y, z = z});
-end
-
-local function touches_lit(p)
-	local x, y, z = p.x, p.y, p.z;
-	return lit[key(x+1, y, z)] or lit[key(x-1, y, z)] or lit[key(x, y+1, z)]
-		or lit[key(x, y-1, z)] or lit[key(x, y, z+1)] or lit[key(x, y, z-1)]
-		or lit[key(x, y, z)]
-		or solid_at(x+1, y, z) or solid_at(x-1, y, z) or solid_at(x, y+1, z)
-		or solid_at(x, y-1, z) or solid_at(x, y, z+1) or solid_at(x, y, z-1);
-end
-
+-- The trail blocks: shown to the clients only, by lib_player_effect's
+-- one rule for such blocks (PlayerEffect.show_fits: no face shared with a
+-- real block or another shown one, or babel's platform falls on every
+-- client's screen when the trail comes down).
 local function show(p, color)
-	lit[key(p.x, p.y, p.z)] = true;
 	-- another script may have changed the anonymous colour since, which
 	-- the hooks below notice: then ours is sent again
 	if (sent_color ~= color) then
 		send_set_block_color(PID_BROADCAST, color, anon());
 		sent_color = color;
 	end
-	send_block_action(PID_BROADCAST, p, 0, anon());
+	PlayerEffect.show_put(p);
 end
 
 -- Whoever else changes the anonymous pid's colour -- the railgun's
@@ -133,12 +109,7 @@ function mod.after.set_block_color(pid, color)
 end
 
 local function hide(p)
-	lit[key(p.x, p.y, p.z)] = nil;
-	-- only while the server still says air: otherwise the cell is a
-	-- player's now, and not ours to send away
-	if (not is_solid(p)) then
-		send_block_action(PID_BROADCAST, p, 1, anon());
-	end
+	PlayerEffect.show_take(p);
 end
 
 local function default_hostile(owner, target)
@@ -454,7 +425,7 @@ local function advance(b)
 
 	-- drawn into air only, and not on the shooter's own nose
 	if (b.steps > b.skip and v.z >= 0 and b.steps % TRAIL_EVERY == 0
-	    and not touches_lit(cell)) then
+	    and PlayerEffect.show_fits(cell)) then
 		cell.at = tick_no;
 		show(cell, COLOR);
 		b.shown[#b.shown+1] = cell;
@@ -467,7 +438,7 @@ function mod.impl.blast_clear()
 		for _, s in ipairs(b.shown) do hide(s); end
 	end
 	for _, s in ipairs(dying) do hide(s); end
-	flying, dying, lit = {}, {}, {};
+	flying, dying = {}, {};
 end
 
 function mod.after.tick()
@@ -505,7 +476,8 @@ end
 
 -- the clients reload the map, trail and all
 function mod.after.load_map()
-	flying, dying, lit, sent_color = {}, {}, {}, nil;
+	flying, dying, sent_color = {}, {}, nil;
+	PlayerEffect.show_forget();
 end
 
 function mod.on_unload()

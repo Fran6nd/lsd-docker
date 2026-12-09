@@ -159,7 +159,8 @@ function shoot(pid)
 			-- nothing stops the bullet anymore
 			broken[#broken+1] = {x = vox.x, y = vox.y, z = vox.z};
 		elseif (traversed >= 2 and traversed <= rig_trail_range
-		        and traversed % rig_trail_step == 0) then
+		        and traversed % rig_trail_step == 0
+		        and PlayerEffect.show_fits(vox)) then
 			-- dashed tracer: spaced-out voxels only, so no two trail
 			-- blocks are ever face-adjacent -- destroying a connected
 			-- run makes clients collapse the rest of it as one big
@@ -167,9 +168,12 @@ function shoot(pid)
 			-- dash costs two reliable packets per player; now that the
 			-- reach spans the whole map, rig_trail_step spacing is the
 			-- only thing keeping the per-shot packet burst in check --
-			-- widen it if a full server starts to lag
+			-- widen it if a full server starts to lag. And no dash shares a
+			-- face with a real block (PlayerEffect.show_fits): taking it
+			-- away made every client drop babel's platform, whole, from a
+			-- dash under its edge (2026-12-09)
 			local p = {x=vox.x, y=vox.y, z=vox.z};
-			send_block_action(PID_BROADCAST, p, 0, get_anon_pid());
+			PlayerEffect.show_put(p);
 			table.insert(newborn, p);
 		end
 
@@ -240,9 +244,16 @@ function mod.tick()
 	-- destroy the generation that has now been up rig_trail_life ticks
 	if (#pending > rig_trail_life) then
 		for _,p in ipairs(table.remove(pending, 1)) do
-			send_block_action(PID_BROADCAST, p, 1, get_anon_pid());
+			PlayerEffect.show_take(p);
 		end
 	end
+end
+
+-- a new map: the clients load it whole; the tracer's dashes are not ours
+-- to take down from it (the cells there are whatever that map has)
+function mod.after.load_map()
+	newborn, pending = {}, {};
+	PlayerEffect.show_forget();
 end
 
 return mod;
