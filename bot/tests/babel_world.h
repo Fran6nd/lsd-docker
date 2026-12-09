@@ -56,14 +56,19 @@ static inline void bw_say(bs_sim *s, const char *fmt, ...)
 	bs_set(s, BL_NO_PLAYER, t);
 }
 
-/* hills: two waves and a short one, from 20 to BW_G - 1 (z down) */
+/* hills: two waves and a short one, from 20 to BW_G - 1 (z down) -- the
+ * same on both sides, mirrored about the platform's middle as the stairs,
+ * the spawns and the zones are (x and 511 - x): neither team has the
+ * better ground (until 2026-12-09 team 1's stair was 38 steps and team 2's
+ * 33, and team 2 had the only whole stair in 16 games of 21 that had one) */
 static inline void bw_hills(bs_sim *s)
 {
 	int x, y;
 
 	for (y = 150; y < 362; y++)
 		for (x = 100; x < 412; x++) {
-			double h = 40.0 + 9.0 * sin(x / 23.0) * cos(y / 31.0) + 4.0 * sin((x + y) / 11.0);
+			int mx = x < 256 ? x : 511 - x;
+			double h = 40.0 + 9.0 * sin(mx / 23.0) * cos(y / 31.0) + 4.0 * sin((mx + y) / 11.0);
 			int top = (int)h;
 
 			if (top < BW_G - 1) bs_box(s, x, y, top, x, y, BW_G - 1, 1);
