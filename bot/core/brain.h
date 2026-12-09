@@ -149,6 +149,9 @@ typedef struct bc_fight {
 	double strafe_until, crouch_until, crouch_cd_until, jump_cd_until;
 	double reload_since, reloading_until;
 	double chase_at;
+	double reach_at;        /* he was last one to fire at (bc_would_fire) */
+	double here_at;         /* `fight here` last ran */
+	bl_vec3 stand;          /* and where it took its stand */
 	double sprint_was;
 } bc_fight;
 

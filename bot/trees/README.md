@@ -83,7 +83,7 @@ select
 ```
 $ bttree --check mine.bt
 mine.bt: line 3: go_to: no place called enemy_bas
-mine.bt: line 4: fight takes no argument
+mine.bt: line 4: fight: 'him' is not one of chase|here
 mine.bt: line 5: 'wait' takes one number of seconds
 ```
 

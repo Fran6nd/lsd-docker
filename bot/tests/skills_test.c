@@ -129,6 +129,79 @@ static int in_line(const bs_sim *s, int a, int m, int t, float w)
 	return u > 0.4f && u < l && o < w;
 }
 
+/* how far from where it was put a bot goes in `secs` of a fight with a man
+ * who stands `off` voxels away and does not die, and the rounds it fired;
+ * `hide`: a wall is put before him after 2 s (2: and taken away after 5). *on: how far it got toward
+ * @job (40 north) */
+static float strayed(const char *tree, int gun, float off, double secs, int hide, int *shots, float *on)
+{
+	bs_sim *s = game();
+	float far = 0.0f;
+	int i;
+
+	bs_start(s);
+	bs_add(s, 0, 1, 1, 8, gun, 1234, 200.5f, 256.5f, 1, 0);
+	bs_add(s, 1, 0, 2, 5, BL_GUN_RIFLE, 1, 200.5f + off, 256.5f, -1, 0);
+	bs_set(s, BL_NO_PLAYER, "place.job=200.5 296.5 37.75");
+	bs_set(s, 0, tree);
+	for (i = 0; i < (int)(secs * 60.0); i++) {
+		float dx, dy, d;
+
+		s->p[1].hp = 100;
+		if (hide && (i == 120 || (hide == 2 && i == 60 * 5))) {
+			int y, z;
+
+			for (y = 250; y <= 262; y++)
+				for (z = G - 5; z < G; z++) bs_block(s, BL_NO_PLAYER, 196 + (int)off, y, z, i == 120 ? BL_B_BUILD : BL_B_DESTROY);
+		}
+		bs_step(s);
+		dx = s->p[0].body.pos.x - 200.5f; dy = s->p[0].body.pos.y - 256.5f;
+		d = sqrtf(dx * dx + dy * dy);
+		if (d > far) far = d;
+	}
+	*shots = s->p[0].shots;
+	*on = s->p[0].body.pos.y - 256.5f;
+	bs_free(s);
+	return far;
+}
+
+/* FIGHT HERE (the owner, babel, 2026-12-03: "bots spend a lot of time mid
+ * stairs going back and forth (like going down to fight? then change mind?)
+ * ... fight in place"): a bot on its way to something does not walk to the
+ * man it meets, nor after him when he hides, nor stops for one its gun
+ * cannot hit; `fight` as it was is a chase. */
+static void test_fight_here(void)
+{
+	static const char *CHASE = "tree=tree t:\nselect\n\tdo fight\n\twait 1\n", *HERE = "tree=tree t:\nselect\n\tdo fight here\n\twait 1\n";
+	static const char *JOB = "tree=tree t:\npick every=1 noise=0\n\toption none enemy_in_reach 3 x5\n\t\tdo fight here\n\toption none always\n\t\tdo go_to @job 2\n";
+	int shots;
+	float d, on;
+
+	printf("fight here: from where it is, and then on\n");
+	d = strayed(CHASE, BL_GUN_RIFLE, 60.0f, 8.0, 0, &shots, &on);
+	printf("  `fight`, 8 s, a man 60 off: %.1f from where it was, %d rounds\n", d, shots);
+	CHECK(d > 20.0f);
+	d = strayed(HERE, BL_GUN_RIFLE, 60.0f, 8.0, 0, &shots, &on);
+	printf("  `fight here`: %.1f, %d rounds\n", d, shots);
+	CHECK(d < 3.0f);
+	CHECK(shots >= 4);
+	d = strayed(HERE, BL_GUN_RIFLE, 60.0f, 8.0, 1, &shots, &on);
+	printf("  ... he hides after 2 s: %.1f\n", d);
+	CHECK(d < 3.0f);
+	strayed(JOB, BL_GUN_SHOTGUN, 60.0f, 5.0, 0, &shots, &on);
+	printf("  a shotgun, on its way somewhere, the man out of its reach: %.0f of 40 voxels on its way in 5 s\n", on);
+	CHECK(on > 15.0f);
+	d = strayed(JOB, BL_GUN_RIFLE, 60.0f, 5.0, 0, &shots, &on);
+	printf("  a rifle: %.1f from where it was, %d rounds\n", d, shots);
+	CHECK(d < 5.0f && shots >= 3);
+	strayed(JOB, BL_GUN_RIFLE, 60.0f, 12.0, 1, &shots, &on);
+	printf("  ... he hides after 2 s, and it goes on: %.0f of 40 voxels\n", on);
+	CHECK(on > 15.0f);
+	strayed(JOB, BL_GUN_RIFLE, 60.0f, 8.0, 2, &shots, &on);
+	printf("  ... and shows himself again after 5 s, it on its way: %.0f of 40 voxels, %d rounds (not back to where it fought him)\n", on, shots);
+	CHECK(on > 10.0f);
+}
+
 static void test_mate_in_line(void)
 {
 	bs_sim *s = game();
@@ -821,6 +894,7 @@ int main(void)
 {
 	test_kill_standing();
 	test_fire_discipline();
+	test_fight_here();
 	test_mate_in_line();
 	test_crowds();
 	test_fov_first();

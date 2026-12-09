@@ -143,6 +143,8 @@ void bc_fight_select(bc_bot *b)
 		}
 		f->strafing = 0;
 	}
+	if (bc_would_fire(b))
+		f->reach_at = e->now;
 }
 
 /* floor (or a wall) all the way a jump that way would carry it: 1 to 3
@@ -164,7 +166,18 @@ static int jump_safe(const bc_bot *b, float mx, float my)
 	return 1;
 }
 
-static void strafe(bc_bot *b, bl_vec3 at, float flat, float hold, int melee, float dt)
+/* FIGHT HERE (the owner, babel: "when something in mind, fight in place ...
+ * bots going back and forth, like going down to fight, then change mind").
+ * A bot on its way to something fights the man it meets from where it is:
+ * it dodges about its stand, closes on nobody, follows nobody who hides,
+ * and is done with a man it cannot hit from there; then it goes on with
+ * what it was doing, from where it was. (A chase is for a bot whose purpose
+ * he is.) The stand is where the fight found it, the same one through the
+ * looks it has at him between two pieces of cover. */
+static const float STAND_R = 1.2f;       /* as far from it as dodging takes the body */
+static const double STAND_SECS = 3.0;    /* not fighting for that long, or gone from it: a new one */
+
+static void strafe(bc_bot *b, bl_vec3 at, float flat, float hold, int melee, const bl_vec3 *stand, float dt)
 {
 	bc_engine *e = b->e;
 	const bl_player *me = bc_me(b);
@@ -172,7 +185,7 @@ static void strafe(bc_bot *b, bl_vec3 at, float flat, float hold, int melee, flo
 	bc_fight *f = &b->fight;
 	int flinch = e->now - b->senses.hurt_at < 1.5;
 	float fl = flinch ? 1.6f : 1.0f;       /* aosbot kFlinchScale */
-	float tx = at.x - me->pos.x, ty = at.y - me->pos.y, radial, side, mx, my, l;
+	float tx = at.x - me->pos.x, ty = at.y - me->pos.y, radial, side, mx, my, l, back;
 	int tries;
 
 	if (flat > 1e-3f) { tx /= flat; ty /= flat; }
@@ -187,8 +200,15 @@ static void strafe(bc_bot *b, bl_vec3 at, float flat, float hold, int melee, flo
 	radial = clampf(radial, -0.5f, 1.0f);
 	side = clampf(lv->dodge * b->style_dodge * fl * 1.6f, 0.0f, 1.0f);
 	if (melee) { radial = 1.0f; side = 0.0f; }
+	if (stand) radial = f->orbit_bias;     /* neither nearer nor farther */
 
-	for (tries = 0; tries < 3; tries++) {
+	back = stand ? sqrtf((stand->x - me->pos.x) * (stand->x - me->pos.x) + (stand->y - me->pos.y) * (stand->y - me->pos.y)) : 0.0f;
+	if (back > STAND_R) {
+		/* off its stand: back over it, or (no floor that way) still */
+		mx = (stand->x - me->pos.x) / back; my = (stand->y - me->pos.y) / back;
+		if (!bc_walk_safe(b, mx, my)) mx = my = 0.0f;
+	}
+	for (tries = 0; tries < 3 && back <= STAND_R; tries++) {
 		float d = (float)f->strafe_dir;
 
 		mx = -ty * d * side + tx * radial;
@@ -239,9 +259,8 @@ bt_status bc_do_fight(void *bot, const bt_args *a, float dt)
 	bc_fight *f = &b->fight;
 	const bc_known *k;
 	float dx, dy, dz, flat, hold;
-	int t = f->target, melee, st;
+	int t = f->target, melee, st, here = a && a->count > 0 && !strcmp(a->text[0], "here");
 
-	(void)a;
 	if (t < 0)
 		return e->now - f->kill_at < 0.5 ? BT_SUCCESS : BT_FAILURE;
 	k = &b->senses.k[t];
@@ -254,6 +273,25 @@ bt_status bc_do_fight(void *bot, const bt_args *a, float dt)
 	b->wish.tool = melee ? BL_TOOL_SPADE : BL_TOOL_GUN;
 	b->wish.crouch = b->wish.jump = 0;
 
+	here = here && !melee;
+	if (here) {
+		if (k->visible && !bc_would_fire(b))
+			return BT_FAILURE;      /* nothing to be done about him from here */
+		if (f->here_at <= 0.0 || e->now - f->here_at > STAND_SECS ||
+		    (me->pos.x - f->stand.x) * (me->pos.x - f->stand.x) + (me->pos.y - f->stand.y) * (me->pos.y - f->stand.y) >
+		    4.0f * STAND_R * STAND_R)
+			f->stand = me->pos;         /* (gone from it meanwhile, on its way: a new stand where it is) */
+		f->here_at = e->now;
+		if (!k->visible) {
+			/* he is behind something: the head on the place */
+			b->wish.look = BC_LOOK_POINT;
+			b->wish.look_at = k->pos;
+			b->wish.move = BC_MOVE_NONE;
+			b->wish.fire_pid = -1;
+			f->strafing = 0;
+			return BT_RUNNING;
+		}
+	}
 	if (!k->visible) {
 		/* lost a moment ago: to where he was, the head on the place while
 		 * the place is in its sight; round a wall, where it goes */
@@ -270,7 +308,7 @@ bt_status bc_do_fight(void *bot, const bt_args *a, float dt)
 	b->wish.look_pid = (int16_t)t;
 	b->wish.fire_pid = (int16_t)t;
 
-	if (flat > (melee ? 2.0f : hold * 1.35f) && !(f->strafing && flat < hold * 1.6f)) {
+	if (!here && flat > (melee ? 2.0f : hold * 1.35f) && !(f->strafing && flat < hold * 1.6f)) {
 		float gx = b->wish.goal.x - k->pos.x, gy = b->wish.goal.y - k->pos.y;
 		float radius = melee ? 1.0f : clampf(hold * 0.8f, 2.0f, 12.0f);
 
@@ -290,7 +328,7 @@ bt_status bc_do_fight(void *bot, const bt_args *a, float dt)
 		/* no way to him: fight from here */
 	}
 	f->strafing = 1;
-	strafe(b, k->pos, flat, hold, melee, dt);
+	strafe(b, k->pos, flat, hold, melee, here ? &f->stand : NULL, dt);
 	return BT_RUNNING;
 }
 

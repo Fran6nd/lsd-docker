@@ -626,6 +626,16 @@ static float s_gun_is(void *bot, const bt_args *a) { return gun_named(bot, a, 0)
 static float s_under_fire(void *bot, const bt_args *a) { return fire_fresh(bot, arg(a, 0, 4.0f)); }
 static float s_pressed(void *bot, const bt_args *a) { (void)a; return pressed(bot); }
 static float s_standoff(void *bot, const bt_args *a) { (void)a; return standoff(bot); }
+static float s_enemy_in_reach(void *bot, const bt_args *a)
+{
+	bc_bot *b = bot;
+	float secs = arg(a, 0, 0.0f), t = (float)(b->e->now - b->fight.reach_at);
+
+	if (bc_would_fire(b))
+		return 1.0f;
+	/* (as enemy_visible: a while after he went behind something) */
+	return b->fight.reach_at > 0.0 && b->senses.n_visible == 0 && t < secs ? 1.0f - t / secs : 0.0f;
+}
 static float s_harmful_water(void *bot, const bt_args *a) { (void)a; return bc_in_harmful_water(bot) ? 1.0f : 0.0f; }
 static float s_flank_open(void *bot, const bt_args *a) { (void)a; return bc_flank_open(bot) ? 1.0f : 0.0f; }
 static float s_rumour(void *bot, const bt_args *a) { bc_bot *b = bot; (void)a; return b->e->now < b->hunt.cd_until ? 0.0f : bc_rumour(b, NULL); }
@@ -1006,6 +1016,7 @@ static const word WORDS[] = {
 	{ VK_S, "gun_is", 1, { ONE_REP("gun", "rifle|smg|shotgun") }, "1 if its gun is one of those named, else 0", NULL, s_gun_is, NULL, NULL, NULL },
 	{ VK_S, "under_fire", 1, { NOPT("secs", 4.0f) }, "1 just shot at (see the condition), falling to 0 over that many seconds (default 4)", NULL, s_under_fire, NULL, NULL, NULL },
 	{ VK_S, "pressed", NOARGS, "how hard pressed in a fight: 1 with no round left; else the health lost, times 1 when more enemies are in sight than itself and the team-mates within 20 (0 when not: hurt alone, or outnumbered alone, is a fight to face); 0 with nobody in sight and no round for 4 s", NULL, s_pressed, NULL, NULL, NULL },
+	{ VK_S, "enemy_in_reach", 1, { NOPT("secs", 0.0f) }, "1 with the enemy it would fight in sight and within its gun's opening range, a round left: one it can fire at from where it stands (`fight here`); with secs, for that long after he left its sight, fading to 0; else 0", NULL, s_enemy_in_reach, NULL, NULL, NULL },
 	{ VK_S, "standoff", NOARGS, "1 when the nearest enemy in sight is within half its gun's opening range and farther than it would close to: one to stand and shoot at", NULL, s_standoff, NULL, NULL, NULL },
 	{ VK_S, "enemy_far", 1, { NOPT("voxels", 60.0f) }, "0 with an enemy in sight at arm's length, rising to 1 at that distance (default 60); 0 with none in sight", NULL, s_enemy_far, NULL, NULL, NULL },
 	{ VK_S, "mate_near", 1, { NOPT("voxels", 40.0f) }, "1 beside a team-mate, falling to 0.2 at that distance (default 40); 0 with none alive or one it just gave up following", NULL, s_mate_near, NULL, NULL, NULL },
@@ -1066,7 +1077,7 @@ static const word WORDS[] = {
 	{ VK_S, "unwatched", 2, { PLACE_OPT("own_intel"), NOPT("radius", 20.0f) }, "how short of team-mates a place is (default own_intel, within 20): 1 with none there, 0.5 with one, 0 with two or more; 0 with no such place", NULL, s_unwatched, NULL, NULL, NULL },
 	{ VK_C, "watched", 3, { PLACE_OPT("own_intel"), NOPT("radius", 20.0f), NOPT("count", 2.0f) }, "that many team-mates (default 2), not counting itself, are on guard (the action `guard`) within radius (default 20) of the place (default own_intel)", c_watched, NULL, NULL, NULL, NULL },
 	{ VK_S, "unguarded", 4, { PLACE_OPT("own_intel"), NOPT("radius", 20.0f), NOPT("count", 2.0f), ONE_NOTE("only", "dropped", "whatever its state, but for one somebody carries") }, "1 while fewer than count team-mates (default 2) are on guard within radius (default 20) of the place (default own_intel), else 0; 0 for an intel somebody carries; with the word `dropped`, only while that intel lies where a carrier fell", NULL, s_unguarded, NULL, NULL, NULL },
-	{ VK_A, "fight", NOARGS, "fight the enemy it has chosen (nearest in sight, kept until another is at half his distance): close to its own range, strafe, burst, reload, spade when it comes to that. RUNNING while he lives; SUCCESS on his death; FAILURE with nobody", NULL, NULL, bc_do_fight, bc_do_stop, NULL },
+	{ VK_A, "fight", 1, { ONE_OPT("where", "chase|here", "chase") }, "fight the enemy it has chosen (nearest in sight, kept until another is at half his distance): strafe, burst, reload, spade when it comes to that. `chase`: close to its own range, and go where he was when he hides -- for a bot whose purpose he is. `here`: from where the fight finds it, dodging about that stand, following nobody -- for one on its way to something, that goes on with it after. RUNNING while he lives; SUCCESS on his death; FAILURE with nobody, and `here` with a man in sight it cannot fire at from there", NULL, NULL, bc_do_fight, bc_do_stop, NULL },
 	{ VK_A, "go_to", 2, { PLACE, NOPT("radius", 2.0f) }, "walk to a place (jumping, digging, bridging as the mode allows), shooting what it meets on the way. SUCCESS there, FAILURE with no such place or no way", NULL, NULL, bc_do_go_to, bc_do_stop, NULL },
 	{ VK_A, "retreat", 1, { NOPT("secs", 10.0f) }, "run to the nearest place the enemy cannot see, back turned. SUCCESS hidden (or after secs, default 10), FAILURE with nothing to run from", NULL, NULL, bc_do_retreat, bc_do_stop, NULL },
 	{ VK_A, "investigate", NOARGS, "go to the place most worth searching, look round it, then forget it. SUCCESS looked, FAILURE none or no way", NULL, NULL, bc_do_investigate, bc_do_stop, NULL },

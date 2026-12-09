@@ -69,7 +69,7 @@ pick every=1 sticky=0.2 noise=0
 			cooldown 8
 				limit 12
 					do dig_weakest @breach 6  # (a place to throw from is looked for: the platform's edge)
-	option none enemy_visible 3 x5            # somebody in sight, or just gone behind something: the fight it is in
+	option none enemy_in_reach 3 x5           # somebody it can hit from here, or just gone behind something: the fight it is in; one it cannot does not stop it
 		tree babel_contact
 	option none fact stairs_wanted x2         # its team's stair was cut lately: a leader orders one more, up to the platform's edge over its spawn
 		seq
@@ -295,8 +295,8 @@ tree babel_under_fire:
 seq
 	do crouch                                 # the flinch, facing the shot
 	pick every=2.5 sticky=0.5 noise=0.2
-		option aggression enemy_visible       # fight back from where it stands
-			do fight
+		option aggression enemy_in_reach      # fight back from where it stands
+			do fight here
 		option builder under_fire x0.6        # no cover in view: a wall where it stands, then down behind it
 			tree babel_wall_up
 		option caution under_fire x1.1        # to cover it can see, facing him; none: face him
@@ -315,22 +315,22 @@ tree babel_contact:
 pick every=1.5 sticky=0.3 noise=0.15
 	option caution pressed x0.8               # hurt AND outnumbered, or no round left: break off, facing them
 		do fall_back_by_cover
-	option aggression enemy_visible           # fight him
-		do fight
+	option aggression enemy_in_reach          # fight him, from where it is: then on with what it was doing
+		do fight here
 	option marksman standoff x1.1             # in reach and far enough: stand and shoot
 		do hold self 4
 	option builder enemy_far 60 x0.8          # far off: the stair matters more
 		tree babel_stair_up
 	option greed grenade_worth x0.8
 		do throw_grenade
-	option none enemy_visible 3 x0.5          # he has just gone behind something: here, watching for him
+	option none enemy_in_reach 3 x0.5         # he has just gone behind something: here, watching for him
 		do hold self 3
 
 tree babel_stranded:
 select
 	seq
 		if enemy_visible
-		do fight
+		do fight here
 	seq
 		if under_fire
 		do crouch 3

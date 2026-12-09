@@ -161,6 +161,8 @@ For `option <trait> <score>`: 0 to 1, how much the situation calls for the optio
 - **`under_fire [secs]`** -- 1 just shot at (see the condition), falling to 0 over that many seconds (default 4)
   - `secs`: a number; left out: 4
 - **`pressed`** -- how hard pressed in a fight: 1 with no round left; else the health lost, times 1 when more enemies are in sight than itself and the team-mates within 20 (0 when not: hurt alone, or outnumbered alone, is a fight to face); 0 with nobody in sight and no round for 4 s
+- **`enemy_in_reach [secs]`** -- 1 with the enemy it would fight in sight and within its gun's opening range, a round left: one it can fire at from where it stands (`fight here`); with secs, for that long after he left its sight, fading to 0; else 0
+  - `secs`: a number; left out: 0
 - **`standoff`** -- 1 when the nearest enemy in sight is within half its gun's opening range and farther than it would close to: one to stand and shoot at
 - **`enemy_far [voxels]`** -- 0 with an enemy in sight at arm's length, rising to 1 at that distance (default 60); 0 with none in sight
   - `voxels`: a number; left out: 60
@@ -238,7 +240,8 @@ For `do`. Each says what it answers: RUNNING while it goes on, SUCCESS or FAILUR
 - **`guard [place] [secs]`** -- hold near a place (default own_intel) at a spot of its own on the side the enemy comes from, level with the place where there is such a floor (not down the stair at a platform's edge), crouched if careful, watching that way, shooting what appears. SUCCESS after secs (default 30); FAILURE no such place, no way
   - `place`: a [place](#places); left out: `own_intel`
   - `secs`: a number; left out: 30
-- **`fight`** -- fight the enemy it has chosen (nearest in sight, kept until another is at half his distance): close to its own range, strafe, burst, reload, spade when it comes to that. RUNNING while he lives; SUCCESS on his death; FAILURE with nobody
+- **`fight [chase|here]`** -- fight the enemy it has chosen (nearest in sight, kept until another is at half his distance): strafe, burst, reload, spade when it comes to that. `chase`: close to its own range, and go where he was when he hides -- for a bot whose purpose he is. `here`: from where the fight finds it, dodging about that stand, following nobody -- for one on its way to something, that goes on with it after. RUNNING while he lives; SUCCESS on his death; FAILURE with nobody, and `here` with a man in sight it cannot fire at from there
+  - `where`: one of `chase|here`; left out: `chase`
 - **`go_to <place> [radius]`** -- walk to a place (jumping, digging, bridging as the mode allows), shooting what it meets on the way. SUCCESS there, FAILURE with no such place or no way
   - `place`: a [place](#places); must be given
   - `radius`: a number; left out: 2
