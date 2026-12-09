@@ -668,8 +668,11 @@ static inline void bs_swing(bs_sim *s, int pid)
 		a[0] = start.x; a[1] = start.y; a[2] = start.z;
 		b[0] = start.x + p->ori.x * 3.5f; b[1] = start.y + p->ori.y * 3.5f; b[2] = start.z + p->ori.z * 3.5f;
 		if (bc_lsd_cast_ray(s->truth, a, b, hit) && hit[2] < 62 && bc_map_in(hit[0], hit[1], hit[2])) {
-			bs_block(s, pid, hit[0], hit[1], hit[2], BL_B_DESTROY);
-			if (p->blocks < 50) p->blocks++;
+			/* through the server's filter, as lib_botlink's swing digs
+			 * (bot_dig_block: what the mode protects stays -- babel's
+			 * platform, which is a floating slab: a swing that took one of
+			 * its voxels here dropped the whole of it) */
+			if (bs_take(s, pid, hit[0], hit[1], hit[2], BL_B_DESTROY) && p->blocks < 50) p->blocks++;
 		}
 	}
 }
