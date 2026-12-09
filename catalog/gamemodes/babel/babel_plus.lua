@@ -66,6 +66,8 @@ getcfg("babel_camp_secs", 20, "Seconds barely moving in the enemy's tower area b
 getcfg("babel_spawn_secs", 15, "Seconds barely moving in the enemy's spawn before being marked.");
 getcfg("babel_camp_move", 2, "Blocks a player must move to count as not camping.");
 getcfg("tentspawns_radius", 20);
+getcfg("babel_stairs", "straight",
+	"The kinds of stair the engine bots build up to the platform, in the order preferred: straight, corridor (walled on both sides).");
 
 local camp_msg = {en = "Camping by your tower"};
 local spawn_msg = {en = "In your spawn"};
@@ -183,25 +185,44 @@ local BOT_EVERY = 1;        -- seconds
 -- stair puts them to work.
 local SECOND_STAIR_BOTS = 6;
 
--- WHICH KIND. lib_stairs lays four: straight, tapered (a wedge of lines,
--- long at the bottom), switchback (in a few columns of the platform),
--- spiral (round a pillar, 3 by 3). The bots build only the STRAIGHT one
--- to the top yet: in the babel harness (blueresortbabel, 10 a side, 2
--- seeds, 10 minutes) the straight stairs were whole at 83 to 92 s, while
--- no tapered one was (a wedge of 381 voxels stalls at a level whose
--- stand the builders cannot reach), nor a spiral, and one switchback of
--- four (343 s). Until build_part lays those, a team is given straight
--- stairs: the first where a row has room, the least in its way else, and
--- its second (SECOND_STAIR_BOTS, or a cut) on another row apart from it
--- -- what makes a second sturdy is that it stands apart: one cut does not
--- drop both. Each list in the order a kind is preferred.
-local FIRST_KINDS = {"straight"};
-local STURDY_KINDS = {"straight"};
+-- WHICH KIND: the setting babel_stairs, the kinds a team's stairs may be,
+-- in the order preferred -- "straight" (the default), "corridor" (the
+-- straight stair walled on both sides: climbed shielded from the side),
+-- "corridor straight" (a corridor where one has a clear place, else a
+-- straight stair). lib_stairs lays others too, but the bots build only
+-- these to the top yet: in the babel harness (blueresortbabel, 10 a side,
+-- 2 seeds, 10 minutes) no tapered stair was whole (a wedge of 381 voxels
+-- stalls at a level whose stand the builders cannot reach), nor a spiral,
+-- and one switchback of four (343 s) -- a kind named that the bots do
+-- not finish is left out of the list, and said in the log. A team's first
+-- stair is the first of the list where a row has room, the least in its
+-- way else; its second (SECOND_STAIR_BOTS, or a cut) the same, on another
+-- row apart from it -- what makes a second sturdy is that it stands
+-- apart: one cut does not drop both.
+local BOTS_FINISH = {straight = true, corridor = true};
+
+-- the kinds of the setting, in its order: those the bots finish (one
+-- named that they do not is said in the log); none of them: straight
+local function stair_kinds_wanted()
+	local out, seen = {}, {};
+	for kind in string.gmatch(tostring(babel_stairs), "[%w_]+") do
+		if (not BOTS_FINISH[kind]) then
+			log("babel: babel_stairs: %s is no kind of stair the bots finish: left out", kind);
+		elseif (not seen[kind]) then
+			seen[kind] = true;
+			out[#out + 1] = kind;
+		end
+	end
+	if (#out == 0) then out[1] = "straight"; end
+	return out;
+end
 
 local bots_next, bots_told = 0, false;
 -- team -> {[1] its stair, [2] its second or nil (lib_stairs' stairs, each
 -- with `seen`: the steps seen built), second_tried: a second looked for}
 local stairs = {};
+-- the kinds wanted on this map (babel_stairs), read when they are laid
+local kinds = nil;
 -- the ground as it was when the stairs were first laid on this map, column
 -- by column: a stair laid again (another kind, after a cut) keeps its
 -- floors -- what the team built on the ground since would be ground to
@@ -263,7 +284,10 @@ end
 -- it, team 2 east --, running down and away from it, on the ground as it
 -- was first laid; kept off the platform (babel refuses edits on and round
 -- it), off the rows past those a stair may take, and out of the other
--- team's tower area (babel_protect: nobody builds there but its team)
+-- team's tower area (babel_protect: nobody builds there but its team);
+-- nor in the platform's own layer one round it, but at its corners
+-- (babel's legal_pos: nobody builds there), which a corridor's wall
+-- beside its top step would take
 local function stair_spec(team, y, y2, wide)
 	local _, y0, y1 = stair_rows();
 	local ps = {x = 256 - babel_width / 2, y = 256 - babel_height / 2};
@@ -275,9 +299,13 @@ local function stair_spec(team, y, y2, wide)
 		rows = {y, y2},
 		ground = laid_ground_at,
 		wide = wide,
-		refuse = function(x, y)
+		refuse = function(x, y, z)
 			local pos = {x = x, y = y};
 			if (y < y0 or y > y1 or in_box(pos, ps, pe)) then return true; end
+			if (z == babel_z and in_box(pos, {x = ps.x - 1, y = ps.y - 1}, {x = pe.x + 1, y = pe.y + 1})
+					and not ((x == ps.x - 1 or x == pe.x + 1) and (y == ps.y - 1 or y == pe.y + 1))) then
+				return true;
+			end
 			for _, zone in ipairs(theirs) do
 				if (in_box(pos, zone[1], zone[2])) then return true; end
 			end
@@ -365,23 +393,22 @@ local function lay(team, which, st, why)
 end
 
 local function first_stair(team)
-	local st, n = find(team, FIRST_KINDS);
+	local st, n = find(team, kinds);
 	if (st == nil) then
 		log("babel: team %d: no room for a stair of any kind", team);
 		return;
 	end
 	if (st.kind == "straight") then st = widened(team, st); end
 	lay(team, 1, st, n > 0 and string.format("no place is clear, the least in its way (%d voxels)", n)
-		or st.kind == "straight" and "its row is clear"
-		or st.kind == "switchback" and "every row has something in a straight stair's way"
-		or "neither a straight stair nor a switchback has a clear place");
+		or st.kind == kinds[1] and "its row is clear"
+		or string.format("no clear place for a kind preferred to it (%s)", table.concat(kinds, ", ")));
 end
 
 -- looked for once a map: the room for it does not grow
 local function second_stair(team, why)
 	local t = stairs[team];
 	t.second_tried = true;
-	local st, n = find(team, STURDY_KINDS, t[1]);
+	local st, n = find(team, kinds, t[1]);
 	if (st == nil) then
 		log("babel: team %d: no room for a second stair (%s)", team, why);
 		return;
@@ -402,7 +429,7 @@ local function stair_cut(team)
 end
 
 local function lay_stairs()
-	stairs = {};
+	stairs, kinds = {}, stair_kinds_wanted();
 	for team = 1, 2 do
 		stairs[team] = {};
 		first_stair(team);

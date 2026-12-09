@@ -337,6 +337,42 @@ do
 	eq(#restocked, 1, "a bot that builds is restocked; a person is not");
 	eq(hp_set, 70, "its health as it was");
 	eq(ammo_set, "3/20", "its ammunition as it was");
+
+	print("\nB2. babel_stairs: the kinds a team's stairs may be, preferred first");
+	local function said_log(what) return string.find(table.concat(LOGGED, "\n"), what, 1, true) ~= nil; end
+	local function new_map(kinds)
+		babel_stairs, BUILT, LOGGED = kinds, {}, {};
+		mod.before.finish_map_load();
+		run(NOW + 1);
+	end
+	new_map("corridor");
+	local c = last("blueprint.stair@1", nil);
+	eq(string.sub(c, 1, 70), "158 255 49; 158 254 49; 158 254 48; 158 254 47; 158 254 46; 158 256 49",
+		"a corridor: its lowest step, then the wall beside it on each side, from the step's level up");
+	check(string.find(c, "; 205 254 2; 205 254 0", 1, true) ~= nil and string.find(c, "205 254 1;", 1, true) == nil
+		and string.find(c, "205 256 1", 1, true) == nil,
+		"nothing at the platform's level round it (babel refuses it there): beside the top, the wall goes without it");
+	eq(last("blueprint.widen@1", nil), "", "nothing to widen: its walls tie each step to the next");
+	eq(last("fact.widen@1", nil), "0", "and nothing said to build");
+	check(said_log("first stair is corridor, from row 255"), "said in the log: a corridor, on the middle row");
+	-- cut: a second corridor, a row apart from the first's walls
+	BUILT[k3(158, 255, 49)], BUILT[k3(159, 255, 48)], BUILT[k3(160, 255, 47)] = true, true, true;
+	run(NOW + 1);
+	BUILT[k3(159, 255, 48)] = nil;
+	run(NOW + 1);
+	local second = last("blueprint.stair2@1", nil);
+	local apart = second ~= nil and second ~= "";
+	for y = 253, 257 do apart = apart and not string.find(second, " " .. y .. " ", 1, true); end
+	check(apart and string.find(second, " 251 ", 1, true) ~= nil,
+		"its second a corridor too, a row apart from the first's walls (row 251: its walls on 250 and 252, 253 between)", second and string.sub(second, 1, 24));
+	new_map("spiral corridor straight");
+	eq(string.sub(last("blueprint.stair@1", nil), 1, 23), "158 255 49; 158 254 49;", "the first kind the bots finish: a corridor");
+	check(said_log("spiral is no kind of stair the bots finish"), "a kind they do not finish: left out, and said");
+	new_map("spiral");
+	eq(string.sub(last("blueprint.stair@1", nil), 1, 23), "158 255 49; 159 255 49;", "none they finish: straight");
+	new_map("straight");
+	eq(string.sub(last("blueprint.stair@1", nil), 1, 23), "158 255 49; 159 255 49;", "straight: as before");
+	check(last("blueprint.widen@1", nil) ~= "", "and widened");
 end
 
 print("\nC. the kinds of stair (lib_stairs): each climbable, built support first, its top where asked");

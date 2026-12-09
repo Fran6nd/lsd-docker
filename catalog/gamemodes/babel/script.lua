@@ -7,4 +7,8 @@ return Gamemode {
 	-- infinite_blocks: a tower is built, not rationed
 	-- stairs: the kinds of stair the bots are given to build (lib_stairs)
 	requires = {"babel_protect", "teamplay", "infinite_blocks", "stairs"},
+	questions = {
+		{key = "babel_stairs", type = "string", default = "straight",
+			ask = "Kinds of stair the bots build up to the platform, preferred first: straight, corridor (walled on both sides), or both (\"corridor straight\")"},
+	},
 }

@@ -12,6 +12,9 @@
 -- less, no other value. A change of the scripts fails this test until
 -- babel_world.h follows it; a change of babel_world.h fails its own
 -- (babel_parity_test) until the fixture is written again, and then this.
+-- The fixture says WORLDS: the mode on the same ground with each kind of
+-- stair the sim lays (babel_stairs: straight, its default, then
+-- corridor), each laid from nothing by the scripts loaded anew.
 
 local failures, checks = 0, 0;
 local function check(ok, what, detail)
@@ -29,7 +32,7 @@ local SIM_ONLY = {tree = "the server's own setting (bot_tree), not babel_plus's"
 
 --============================ THE FIXTURE ==============================--
 local GROUND, SOLID, TENTS = {}, {}, nil;
-local STATES, MAY, GRID = {}, {}, nil;
+local WORLDS, MAY, GRID = {{kinds = "straight", states = {}}}, {}, nil;
 local function k3(x, y, z) return (z * 512 + y) * 512 + x; end
 do
 	local st;
@@ -43,10 +46,13 @@ do
 			local v = {};
 			for n in string.gmatch(rest, "%S+") do v[#v+1] = tonumber(n); end
 			TENTS = {{x = v[1], y = v[2], z = v[3]}, {x = v[4], y = v[5], z = v[6]}};
+		elseif (word == "world") then
+			WORLDS[#WORLDS+1] = {kinds = rest, states = {}};
 		elseif (word == "state") then
 			local t, name = string.match(rest, "^(%d+) (.*)$");
 			st = {t = tonumber(t), name = name, edits = {}, sets = {}};
-			STATES[#STATES+1] = st;
+			local states = WORLDS[#WORLDS].states;
+			states[#states+1] = st;
 		elseif (word == "+" or word == "-") then
 			local v = {word == "+"};
 			for n in string.gmatch(rest, "%S+") do v[#v+1] = tonumber(n); end
@@ -117,19 +123,25 @@ function is_solid(p)
 	if (g == nil) then error(string.format("the fixture's ground does not reach column %d %d", p.x, p.y)); end
 	return p.z >= g;
 end
-local SETS = {};
+local SETS;
 function botlink_set(key, value, pid)
 	assert(pid == nil, "a setting for one bot: the sim says none");
 	SETS[key] = tostring(value);
 	return true;
 end
 
-local babel = dofile("lsd/scripts/babel.lua");
-local protect = dofile("lsd/scripts/babel_protect.lua");
 dofile("catalog/libs/stairs/lib_stairs.lua");
-local plus = dofile("catalog/gamemodes/babel/babel_plus.lua");
-if (plus.on_load) then plus.on_load(); end
-if (plus.before.finish_map_load) then plus.before.finish_map_load(); end
+local babel, protect, plus;
+-- the mode loaded anew, as on a server started with these kinds of stair
+local function load(kinds)
+	babel_stairs = kinds;
+	babel = dofile("lsd/scripts/babel.lua");
+	protect = dofile("lsd/scripts/babel_protect.lua");
+	plus = dofile("catalog/gamemodes/babel/babel_plus.lua");
+	if (plus.on_load) then plus.on_load(); end
+	if (plus.before.finish_map_load) then plus.before.finish_map_load(); end
+	SOLID, SETS = {}, {};
+end
 
 --============================ WHAT IS SAID =============================--
 -- the same value: numbers as numbers, a list whatever its last separator
@@ -140,7 +152,12 @@ local function same(a, b)
 end
 local function short(v) return v == nil and "not said" or #v > 60 and string.sub(v, 1, 57) .. "..." or v; end
 
-for _, st in ipairs(STATES) do
+local nstates = 0;
+for _, world in ipairs(WORLDS) do
+load(world.kinds);
+print("\n== babel_stairs = " .. world.kinds);
+for _, st in ipairs(world.states) do
+	nstates = nstates + 1;
 	print("\n" .. st.name);
 	for _, e in ipairs(st.edits) do
 		for z = e[4], e[7] do for y = e[3], e[6] do for x = e[2], e[5] do SOLID[k3(x, y, z)] = e[1]; end end end
@@ -160,7 +177,8 @@ for _, st in ipairs(STATES) do
 		end
 	end
 end
-check(#STATES >= 6, "the fixture has its states", #STATES);
+end
+check(nstates >= 9 and #WORLDS == 2, "the fixture has its worlds and their states", #WORLDS .. " worlds, " .. nstates .. " states");
 
 --=========================== WHAT IS REFUSED ===========================--
 -- each edit put to the scripts as the server puts it: a man's own action

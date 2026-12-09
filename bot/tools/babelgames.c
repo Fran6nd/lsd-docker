@@ -1,7 +1,7 @@
 /* babelgames.c -- many games of babel on the simulated server, as a table
  *
  *   babelgames [-n games] [-s first seed] [-t seconds] [-b bots a team]
- *              [-g guns] [-u] [-m map.vxl] [-v] [-w word]
+ *              [-g guns] [-k kind] [-u] [-m map.vxl] [-v] [-w word]
  *
  *     -n 16    games, each with its own bots (seed, seed + 1, ...)
  *     -s 11    the first game's seed
@@ -9,6 +9,8 @@
  *     -b 20    bots a team, level 10
  *     -g rifle the guns they carry: rifle, smg, shotgun, or mix (of each five
  *              of a team, two rifles, two SMGs and a shotgun)
+ *     -k straight  the kind of the stairs (babel_stairs): straight, or
+ *              corridor (walled on both sides)
  *     -u       each team's first stair is UP when the game starts; without
  *              it they build from nothing
  *     -m FILE  a real map (.vxl); without it the tests' generated hills
@@ -67,6 +69,7 @@ static int whats, what_all;
 static int team_n, whole_n, up_n, pick_n, caps, kills, kills_by[2], falls, lives, life_near[3], life_shot, life_fell, part_still;
 static double whole_s[GAMES * 2], share, up_s, stale_s[GAMES], longest, life_s, cap_g[GAMES], alive_s, unfinished_s;
 static char longest_why[160];
+static int corridor;                        /* -k corridor */
 static double high_s, plat_s, lived_s;
 
 /* WHO TOOK A VOXEL, and with what */
@@ -247,7 +250,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 	} else {
 		bw_hills_seed(s, seed);           /* each game its own ground */
 	}
-	bw_lay(s, up, &st);
+	bw_lay_kind(s, up, corridor, &st);
 	bs_start(s);
 	bw_settings(s, &st);
 	bw_tell(s, &st);
@@ -353,7 +356,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 
 				if (had[t][w] - n >= 5) {
 					tg[t].cuts++;
-					const taken *by = took_near(s->time, 0.05, t == 0 ? 180.0f : 331.0f, (float)bw_row(w));
+					const taken *by = took_near(s->time, 0.05, t == 0 ? 180.0f : 331.0f, (float)bw_row(&st, w));
 
 					cut++;
 					if (by) cut_by[by->by >= 0 && by->by < MEN && s->p[by->by].team == t + 1][by->how]++;
@@ -366,13 +369,10 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 		/* by team, each second: the blocks of its stairs (both, the
 		 * widening row too), its builders, its dead */
 		for (t = 0; t < 2; t++) {
-			int w, c = 0, x, z, y;
+			int w, c = 0, j;
 
-			for (w = 0; w < 2; w++)
-				for (x = 0; x < 512; x++)
-					for (y = bw_row(w) - (w == 0); y <= bw_row(w) + 0; y++)
-						for (z = 0; z < 64; z++)
-							c += (y == bw_row(w) || y == BW_WIDE) && bw_cell(&st, t + 1, w, x, y, z) && bw_solid(s, x, y, z);
+			for (w = 0; w < 3; w++)
+				for (j = 0; j < st.ncell[t][w]; j++) c += bw_solid(s, st.cell[t][w][j][0], st.cell[t][w][j][1], st.cell[t][w][j][2]);
 			if (cells[t] >= 0) { if (c > cells[t]) tg[t].laid += c - cells[t]; else tg[t].lost += cells[t] - c; }
 			cells[t] = c;
 			if (k % 3600 == 0 && k / 3600 <= 5) tg[t].step[k / 3600] = (double)bw_built(s, t + 1, bw_best(s, t + 1, &st), &st) / st.n[t][bw_best(s, t + 1, &st)];
@@ -400,7 +400,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 			if (!p->alive || !b) continue;
 			runs(b, r, sizeof r);
 			if (wk < 0) wk = st.n[them - 1][w] - 1;
-			dx = p->body.pos.x - (float)bw_step_x(them, wk); dy = p->body.pos.y - (float)bw_row(w); dz = p->body.pos.z - (float)(2 + wk);
+			dx = p->body.pos.x - (float)bw_step_x(them, wk); dy = p->body.pos.y - (float)bw_row(&st, w); dz = p->body.pos.z - (float)(2 + wk);
 			d = sqrtf(dx * dx + dy * dy + dz * dz);
 			if (d < m[i].near) m[i].near = d;
 			m[i].raider |= strstr(r, "dig_weakest") != NULL;
@@ -461,19 +461,26 @@ int main(int argc, char **argv)
 	const char *map = NULL, *gun = "rifle";
 	double cs = 0, cs2 = 0, ss = 0, sm = 0;
 
-	while ((c = getopt(argc, argv, "n:s:t:b:g:um:vw:")) != -1)
+	while ((c = getopt(argc, argv, "n:s:t:b:g:k:um:vw:")) != -1)
 		switch (c) {
 		case 'n': n = atoi(optarg); break;
 		case 's': seed = (uint32_t)strtoul(optarg, NULL, 10); break;
 		case 't': secs = atoi(optarg); break;
 		case 'b': size = atoi(optarg); break;
 		case 'g': gun = optarg; break;
+		case 'k':
+			if (strcmp(optarg, "straight") && strcmp(optarg, "corridor")) {
+				fprintf(stderr, "babelgames: -k straight or corridor\n");
+				return 2;
+			}
+			corridor = !strcmp(optarg, "corridor");
+			break;
 		case 'u': up = 1; break;
 		case 'm': map = optarg; break;
 		case 'v': verbose = 1; break;
 		case 'w': bf_tell = optarg; break;
 		default:
-			fprintf(stderr, "usage: babelgames [-n games] [-s seed] [-t seconds] [-b bots a team] [-g rifle|smg|shotgun|mix] [-u] [-m map.vxl] [-v] [-w word]\n");
+			fprintf(stderr, "usage: babelgames [-n games] [-s seed] [-t seconds] [-b bots a team] [-g rifle|smg|shotgun|mix] [-k straight|corridor] [-u] [-m map.vxl] [-v] [-w word]\n");
 			return 2;
 		}
 	if (!pick_guns(gun)) {
@@ -489,7 +496,8 @@ int main(int argc, char **argv)
 	for (i = 0; i < n; i++) { cs += cap_g[i]; cs2 += cap_g[i] * cap_g[i]; ss += stale_s[i]; if (stale_s[i] > sm) sm = stale_s[i]; }
 	qsort(whole_s, (size_t)whole_n, sizeof whole_s[0], by_time);
 	qsort(what, (size_t)whats, sizeof what[0], by_count);
-	printf("babel, %d games of %d s, %d bots a team (guns: %s), %s, stairs %s\n", n, secs, size, gun, map ? map : "generated hills", up ? "up at the start" : "from nothing");
+	printf("babel, %d games of %d s, %d bots a team (guns: %s), %s, %s stairs %s\n", n, secs, size, gun, map ? map : "generated hills",
+	       corridor ? "corridor" : "straight", up ? "up at the start" : "from nothing");
 	printf("stairs: %d of %d teams had a whole one, the median of those at %.0f s; the best stair at the end %.0f%% of its steps\n",
 	       whole_n, team_n, whole_n ? whole_s[whole_n / 2] : -1.0, 100 * share / team_n);
 	printf("play: captures %d (%.1f a game, sd %.1f), intel picked up in %d games, kills %d (%d and %d by team); on the platform %d of %d teams, the mean of those at %.0f s\n",
