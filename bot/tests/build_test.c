@@ -695,6 +695,86 @@ static void test_brace(void)
 	bs_free(s);
 }
 
+/* TWO STAIRS SIDE BY SIDE, linked one to the other (the owner: "tie a
+ * stair to the ground, to a pillar, or to another stair"): the first, one
+ * row wide, braced, is held by a block line across to the second, three
+ * voxels off -- far fewer blocks than a column down to the ground -- and
+ * no link block is in the room either is climbed through: each is still
+ * walked up onto the platform (building and digging off: by the steps alone). */
+enum { SY2 = SY + 4 };
+
+static void stair_text(char *text, int y)
+{
+	int k, c, x, z, len = 0;
+
+	for (k = base_k(); k >= 0; k--)
+		for (c = 1; c >= 0; c--) {
+			band_cells(k, c, &x, &z);
+			if (z < G)
+				len += snprintf(text + len, (1 << 16) - (size_t)len, "%s%d %d %d", len ? "; " : "", x, y, z);
+		}
+}
+
+static void test_brace_pair(void)
+{
+	bs_sim *s = tower_field();
+	int i, k, x, z, c, before, after, joined = 0, blocked = 0, up[2] = { 0, 0 };
+	char *text = calloc(1, 1 << 16), *msg = malloc((1 << 16) + 32);
+
+	printf("brace: two stairs side by side, one linked to the other -- both still climbed\n");
+	lay_band(s, SY);
+	lay_band(s, SY2);
+	before = worst_cut(s, SY);
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "edit=all");
+	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+	stair_text(text, SY);
+	sprintf(msg, "blueprint.stair@1=%s", text);
+	bs_set(s, BL_NO_PLAYER, msg);
+	stair_text(text, SY2);
+	sprintf(msg, "blueprint.stair2@1=%s", text);
+	bs_set(s, BL_NO_PLAYER, msg);
+	free(msg); free(text);
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo brace stair\n\twait 1\n");
+	for (i = 0; i < 2; i++)
+		bs_add(s, i, 1, 1, 6, BL_GUN_RIFLE, 900u + (uint32_t)i * 11u, (float)(SX0 - base_k()) - 4.5f + (float)i,
+		       (float)SY + 2.5f, 1, 0);
+	for (i = 0; i < 60 * 120; i++) {
+		s->p[0].blocks = s->p[1].blocks = 50;
+		bs_step(s);
+	}
+	after = worst_cut(s, SY);
+	for (k = 0; k <= base_k(); k++) {
+		band_cells(k, 0, &x, &z);
+		joined += z < G - 1 && bc_map_solid(s->truth, x, SY + 2, z);
+		for (c = 1; c <= 3; c++)
+			if (z - c > PZ && (bc_map_solid(s->truth, x, SY, z - c) || bc_map_solid(s->truth, x, SY2, z - c))) { blocked++; break; }
+	}
+	/* up each onto the platform, by the steps alone */
+	bs_set(s, BL_NO_PLAYER, "edit=none");
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo go_to @top 1\n\twait 1\n");
+	for (i = 0; i < 2; i++) {
+		char t[96];
+
+		snprintf(t, sizeof t, "place.top=%d.5 %d.5 %.2f", SX0 + 3, i ? SY2 : SY, (double)PZ - 2.25);   /* on the platform */
+		bs_set(s, i, t);
+		s->p[i].body.pos.x = (float)(SX0 - base_k()) - 3.5f;
+		s->p[i].body.pos.y = (float)(i ? SY2 : SY) + 0.5f;
+		s->p[i].body.pos.z = (float)G - 2.25f;
+	}
+	for (i = 0; i < 60 * 90 && !(up[0] && up[1]); i++) {
+		bs_step(s);
+		for (k = 0; k < 2; k++)
+			up[k] |= bc_body_feet(&s->p[k].body) < (float)PZ + 0.5f;
+	}
+	printf("  the worst cut of the first dropped %d; braced, %d; joined to the second at %d steps; steps with a block over them %d; "
+	       "up each onto the platform: the first %s, the second %s\n", before, after, joined, blocked, up[0] ? "yes" : "NO", up[1] ? "yes" : "NO");
+	CHECK(joined > 0 && after <= before / 3);
+	CHECK(blocked == 0);
+	CHECK(up[0] && up[1]);
+	bs_free(s);
+}
+
 /* ... and a stair braced while it goes up -- its lowest steps built, the
  * ones on top of them overhanging, so a cut drops a few: the link that
  * holds them is not put on a step under them (live, live3/map2.vxl: "a cut
@@ -1159,6 +1239,7 @@ int main(void)
 	test_far_man();
 	test_brace();
 	test_brace_unfinished();
+	test_brace_pair();
 	test_cover_on_stair();
 	test_repair();
 	test_whole_is_nothing();

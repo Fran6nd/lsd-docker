@@ -1393,17 +1393,20 @@ static bt_status build_part_tick(bc_bot *b, const bt_args *a, float dt)
  * built, the one whose cut would drop the most (bc_cull_would_drop: the
  * server's own flood); the mass that would drop (link_mass); in it, the
  * voxel halfway along its longest stretch from the cut -- held there, the
- * worst cut left drops half; beside that voxel, face to face, the
- * shortest column of air down to something solid (the ground, a pillar)
- * that is no part of the team's structures -- the column nor what it
- * stands on: on a step it would fill the room a body climbs through --
- * and not where it may not build: a LINK, one block line between two
- * anchors. Posted
+ * worst cut left drops half; from beside that voxel, face to face, the
+ * shortest line of air to something solid that does not fall with it:
+ * down, a column to the ground or a pillar; or level, across to the side
+ * of another stair, a pillar, a wall. None of its blocks a part of the
+ * team's structures, in the room one of them is climbed through
+ * (in_climb_room: a column stood on a step, a line across over one --
+ * live3, links a block high on a stair's lower steps, braced while it went
+ * up: nobody climbed it to build on), or where it may not build: a LINK, one block line between two anchors.
+ * Posted
  * as the blueprint "<name>.link" (its team's if the structure is) and
  * built as any (build_part: the line from the bottom, from a stand that
  * sees where it starts). Worth it while that cut drops more than the
  * link costs in blocks. RUNNING while one is built; FAILURE no such
- * blueprint, nothing worth a link, no column for one. */
+ * blueprint, nothing worth a link, no line for one. */
 
 enum { LINK_MASS_MAX = 4096 };      /* a structure's mass looked at: more is "held" */
 
@@ -1462,6 +1465,36 @@ static int link_mass(const bc_map *m, int cx, int cy, int cz, int limit, bc_nav_
 	return n;
 }
 
+static int in_mass(const bc_nav_node *mass, int n, int x, int y, int z)
+{
+	int k;
+
+	for (k = 0; k < n; k++)
+		if (mass[k].x == x && mass[k].y == y && mass[k].z == z)
+			return 1;
+	return 0;
+}
+
+/* the line of a link, len blocks from (x, y, z) one step (dx, dy, dz) at a
+ * time: none a part of the team's structures, in the room one of them is
+ * climbed through, or where it may not build */
+static int link_free(bc_bot *b, int team, int x, int y, int z, int dx, int dy, int dz, int len)
+{
+	const bc_nav_protect *parts = bc_parts_for(b->e, team);
+	int k;
+
+	for (k = 0; k < len; k++, x += dx, y += dy, z += dz)
+		if ((parts && bc_nav_protect_has(parts, x, y, z)) || in_climb_room(b->e, team, x, y, z) || zoned(b, x, y, z, 0))
+			return 0;
+	return 1;
+}
+
+static void link_cell(bc_bp_cell *c, int x, int y, int z)
+{
+	memset(c, 0, sizeof *c);
+	c->x = (int16_t)x; c->y = (int16_t)y; c->z = (int16_t)z;
+}
+
 bt_status bc_do_brace(void *bot, const bt_args *a, float dt)
 {
 	static const int S[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
@@ -1469,7 +1502,6 @@ bt_status bc_do_brace(void *bot, const bt_args *a, float dt)
 	bc_engine *e = b->e;
 	bc_blueprint *src, *link;
 	char lname[BC_BLUEPRINT_NAME], full[BC_BLUEPRINT_NAME + 4], err[96];
-	const bc_nav_protect *parts;
 	bc_nav_node *mass, cut, w;
 	uint16_t *depth;
 	bc_bp_cell cells[64];
@@ -1516,9 +1548,8 @@ bt_status bc_do_brace(void *bot, const bt_args *a, float dt)
 	n = link_mass(e->map, cut.x, cut.y, cut.z, worst, mass, depth);
 	for (k = 0; k < n; k++)
 		if (depth[k] > deepest) deepest = depth[k];
-	parts = bc_parts_for(e, team);
 	/* halfway along the longest stretch: of the voxels at that depth, the
-	 * one with the shortest column beside it */
+	 * one with the shortest line beside it */
 	for (k = 0; k < n; k++) {
 		int sd;
 
@@ -1526,39 +1557,41 @@ bt_status bc_do_brace(void *bot, const bt_args *a, float dt)
 			continue;
 		w = mass[k];
 		for (sd = 0; sd < 4; sd++) {
-			int px = w.x + S[sd][0], py = w.y + S[sd][1], g, z, ok = 1;
+			int px = w.x + S[sd][0], py = w.y + S[sd][1], g, z, len;
 
 			if (!bc_map_in(px, py, w.z) || bc_map_solid(e->map, px, py, w.z))
 				continue;
+			/* down: to the floor under it, held (no part of what would
+			 * fall), the column from the bottom -- what rests on what */
 			g = bc_map_floor_at_or_below(e->map, px, py, w.z + 1);
-			if (g >= 64 || g - w.z >= best_len || g - w.z > bc_me(b)->blocks)
-				continue;
-			/* its anchor below is no part of what would fall; nor a
-			 * voxel of the team's structures: a link stood on a step
-			 * fills the room a body climbs the stair through (live3:
-			 * links a block high on a stair's lower steps, braced while
-			 * it went up -- nobody climbed it to build on) */
-			for (z = 0; z < n && ok; z++)
-				ok = !(mass[z].x == px && mass[z].y == py && mass[z].z == g);
-			if (!ok || (parts && bc_nav_protect_has(parts, px, py, g)))
-				continue;
-			for (z = w.z; z < g && ok; z++)
-				ok = !(parts && bc_nav_protect_has(parts, px, py, z)) && !zoned(b, px, py, z, 0);
-			if (!ok)
-				continue;
-			best_len = g - w.z;
-			ncells = 0;
-			for (z = g - 1; z >= w.z; z--) {        /* from the bottom: what rests on what */
-				memset(&cells[ncells], 0, sizeof cells[ncells]);
-				cells[ncells].x = (int16_t)px; cells[ncells].y = (int16_t)py; cells[ncells].z = (int16_t)z;
-				ncells++;
+			if (g < 64 && g - w.z < best_len && g - w.z <= bc_me(b)->blocks && !in_mass(mass, n, px, py, g) &&
+			    link_free(b, team, px, py, w.z, 0, 0, 1, g - w.z)) {
+				best_len = g - w.z;
+				for (ncells = 0, z = g - 1; z >= w.z; z--)
+					link_cell(&cells[ncells++], px, py, z);
+			}
+			/* level: across to the first solid on that side, held, from
+			 * the face of w out */
+			for (len = 1; len < best_len && len <= bc_me(b)->blocks; len++) {
+				int ax = w.x + S[sd][0] * (len + 1), ay = w.y + S[sd][1] * (len + 1);
+
+				if (!bc_map_in(ax, ay, w.z))
+					break;
+				if (!bc_map_solid(e->map, ax, ay, w.z))
+					continue;
+				if (!in_mass(mass, n, ax, ay, w.z) && link_free(b, team, px, py, w.z, S[sd][0], S[sd][1], 0, len)) {
+					best_len = len;
+					for (ncells = 0, z = 0; z < len; z++)
+						link_cell(&cells[ncells++], px + S[sd][0] * z, py + S[sd][1] * z, w.z);
+				}
+				break;
 			}
 		}
 	}
 	free(mass);
 	free(depth);
 	if (!ncells || worst <= ncells)
-		return BT_FAILURE;          /* no column for one, or not worth its blocks */
+		return BT_FAILURE;          /* no line for one, or not worth its blocks */
 	if (strchr(src->name, '@') && (team == 1 || team == 2))
 		snprintf(full, sizeof full, "%s@%d", lname, team);
 	else
