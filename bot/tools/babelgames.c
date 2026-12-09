@@ -212,6 +212,47 @@ static void tg_print(const char *who, const team_game *g, double n, double secs)
 	printf("\n");
 }
 
+/* BUILDERS AND REPAIRS: while a team's stair is not whole, the parts it
+ * could put at once (as build_part asks: not there, a solid face beside
+ * it, no part of the stair still to come under it) against its men on
+ * build_part; after a cut, its 30 s */
+static double bq_free, bq_builders, bq_secs, bq_over;
+static double rp_cuts, rp_back, rp_dist, rp_dist_n, rp_idle, rp_on, rp_secs;
+
+/* a part free now, as build_part asks (skill_build.c): not there, a solid
+ * face beside it, and no earlier part of its blueprint still to come under
+ * it in its column (waits_on_below) */
+static int bq_part_free(const bs_sim *s, const bw_stairs *st, int team, int w, int i)
+{
+	static const int F[6][3] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
+	const int16_t *c = st->cell[team - 1][w][i];
+	int d, j, face = 0;
+
+	if (bw_solid(s, c[0], c[1], c[2]))
+		return 0;
+	for (d = 0; d < 6 && !face; d++)
+		face = bw_solid(s, c[0] + F[d][0], c[1] + F[d][1], c[2] + F[d][2]);
+	if (!face)
+		return 0;
+	for (j = 0; j < i; j++) {
+		const int16_t *u = st->cell[team - 1][w][j];
+
+		if (u[0] == c[0] && u[1] == c[1] && u[2] > c[2] && !bw_solid(s, u[0], u[1], u[2]))
+			return 0;
+	}
+	return 1;
+}
+
+static int bq_free_parts(const bs_sim *s, const bw_stairs *st, int team)
+{
+	int w, i, n = 0;
+
+	for (w = 0; w < 3; w++)
+		for (i = 0; i < st->ncell[team - 1][w]; i++)
+			n += bq_part_free(s, st, team, w, i);
+	return n;
+}
+
 /* the guns a team carries, over and over */
 static const uint8_t *guns;
 static int nguns;
@@ -233,6 +274,8 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 {
 	bs_sim *s = bs_new(BW_G, 2 * team_size);
 	bw_stairs st;
+	int cut_k[2] = { -1, -1 }, cut_w[2] = { 0, 0 }, cut_n[2] = { 0, 0 };
+	double cut_t[2] = { -1e9, -1e9 };
 	int i, k, t, had[2][2] = { { 0, 0 }, { 0, 0 } }, cut = 0, fell = 0, stale = 0, alive = 0, cells[2] = { -1, -1 };
 	team_game tg[2];
 	double whole[2] = { -1, -1 }, first_up[2] = { -1, -1 }, pick = -1, end[2], lng = 0;
@@ -372,6 +415,14 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 
 				if (had[t][w] - n >= 5) {
 					tg[t].cuts++;
+					/* the lowest step now missing: where the cut was */
+					{
+						int kk;
+
+						for (kk = st.n[t][w] - 1; kk >= 0 && bw_solid(s, bw_step_x(t + 1, kk), bw_row(&st, w), 2 + kk); kk--) ;
+						cut_k[t] = kk; cut_w[t] = w; cut_t[t] = now; cut_n[t] = n;
+						rp_cuts++;
+					}
 					const taken *by = took_near(s->time, 0.05, t == 0 ? 180.0f : 331.0f, (float)bw_row(&st, w));
 
 					cut++;
@@ -382,6 +433,44 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 			}
 		}
 		if (k % 60 != 0) continue;
+		for (t = 0; t < 2; t++) {
+			int whole_now = bw_whole(s, t + 1, 0, &st) || bw_whole(s, t + 1, 1, &st), nb = 0, idle = 0, on = 0;
+			double dsum = 0.0;
+			int dn = 0;
+
+			for (i = 0; i < 2 * team_size; i++) {
+				const bs_player *p = &s->p[i];
+				const bc_bot *b = bc_engine_bot(s->e, i);
+				char r[96];
+				int building, w, kk, onstair = 0;
+
+				if (!p->alive || !b || p->team != t + 1) continue;
+				runs(b, r, sizeof r);
+				building = strstr(r, "do build_part") != NULL;
+				nb += building;
+				if (now - cut_t[t] <= 30.0 && cut_k[t] >= 0) {
+					float dx = p->body.pos.x - (float)bw_step_x(t + 1, cut_k[t]) - 0.5f, dy = p->body.pos.y - (float)bw_row(&st, cut_w[t]) - 0.5f;
+
+					if (building) { dsum += sqrtf(dx * dx + dy * dy); dn++; }
+					for (w = 0; w < 2 && !onstair; w++)
+						for (kk = 0; kk < st.n[t][w] && !onstair; kk++)
+							onstair = (int)floorf(p->body.pos.x) == bw_step_x(t + 1, kk) && (int)floorf(p->body.pos.y) == bw_row(&st, w) &&
+							          fabsf(bc_body_feet(&p->body) - (float)(2 + kk)) < 0.6f;
+					on += onstair;
+					idle += onstair && !building;
+				}
+			}
+			if (!whole_now) {
+				int f = bq_free_parts(s, &st, t + 1);
+
+				bq_free += f; bq_builders += nb; bq_secs += 1.0; bq_over += nb > f;
+			}
+			if (now - cut_t[t] <= 30.0 && cut_k[t] >= 0) {
+				rp_secs += 1.0; rp_idle += idle; rp_on += on;
+				if (dn) { rp_dist += dsum / dn; rp_dist_n += 1.0; }
+				if (now - cut_t[t] > 29.0) rp_back += bw_built(s, t + 1, cut_w[t], &st) - cut_n[t];
+			}
+		}
 		/* by team, each second: the blocks of its stairs (both, the
 		 * widening row too), its builders, its dead */
 		for (t = 0; t < 2; t++) {
@@ -556,6 +645,13 @@ int main(int argc, char **argv)
 	bf_print((const char *const[BF_GROUNDS]){ "the stair", "the platform", "the ground" }, 16);
 	printf("raiders: %d lives, mean %.0f s; came within 7 of the stair's weakest step in %d, 20 in %d, 60 in %d; shot %d, fell %d\n",
 	       lives, lives ? life_s / lives : 0.0, life_near[0], life_near[1], life_near[2], life_shot, life_fell);
+	if (bq_secs > 0) {
+		printf("builders: while a stair is not whole (%.0f team-seconds), parts free at once %.1f, men on build_part %.1f -- more men than parts %.0f%% of the time\n",
+		       bq_secs, bq_free / bq_secs, bq_builders / bq_secs, 100 * bq_over / bq_secs);
+		if (rp_cuts > 0)
+			printf("repairs: %.0f cuts; in the 30 s after one, steps back %.1f; its builders %.1f from the cut; its men on the stair's steps %.1f, of them not building %.1f\n",
+			       rp_cuts, rp_back / rp_cuts, rp_dist_n ? rp_dist / rp_dist_n : -1.0, rp_on / (rp_secs > 0 ? rp_secs : 1), rp_idle / (rp_secs > 0 ? rp_secs : 1));
+	}
 	if (tg_games) {
 		printf("by team, in the %d games of %d with one whole stair (the team 1 side in %d of them):\n", tg_games, n, tg_left_won);
 		tg_print("the one with it:", &tg_sum[TG_ONE_WHOLE], tg_games, secs);
