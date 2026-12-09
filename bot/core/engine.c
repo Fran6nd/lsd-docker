@@ -71,6 +71,8 @@
  *   item.<name>.tree=<text>  the item's own decision (below)
  *   item.<name>.guide=<secs> how long the aim stays on the man it was
  *                            used on (a guided thing follows the aim)
+ *   item.<name>.blast=<blocks> how far from the point aimed at its use takes
+ *                            blocks out (0: none; a rocket's crater 3)
  *   extra.<name>.tree=<text> a script's addition to every bot (below)
  *   anything else            is kept, for a tree's `if setting <key>`.
  *
@@ -1162,6 +1164,8 @@ static void set_item(bc_engine *e, bc_bot *only, const char *key, const char *va
 	}
 	if (!strcmp(dot, ".guide")) {
 		d->guide = (float)atof(val);
+	} else if (!strcmp(dot, ".blast")) {
+		d->blast = (float)atof(val);
 	} else if (!strcmp(dot, ".tree")) {
 		if (d->tree && !strcmp(d->tree, val))
 			return;

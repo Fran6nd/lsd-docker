@@ -64,14 +64,14 @@ local inv = dofile("catalog/tools/inventory/lib_inventory.lua");
 
 -- the effects the menu offers, as small stand-ins on the real class
 local triggered = {};
-local function effect(name, trigger)
+local function effect(name, trigger, blast)
 	local fx = PlayerEffect {name = name, warning = {en = name}, gun = (not trigger) and 0 or nil,
-		trigger = trigger};
+		trigger = trigger, blast = blast};
 	fx.mod.on_load();
 	return fx;
 end
 local rail = effect("railgun");
-local rocket = effect("rocket", function(pid, o) triggered.rocket = o; return {}; end);
+local rocket = effect("rocket", function(pid, o) triggered.rocket = o; return {}; end, function() return 3; end);
 local air = effect("airstrike", function(pid, o) triggered.air = o; return o.pos or {x = 1, y = 1, z = 1}; end);
 local kit = effect("medkit", function(pid, o) triggered.kit = o; if (triggered.full) then return nil; end return 40; end);
 local nv = effect("nightvision", function() end);
@@ -236,6 +236,8 @@ check(kinds.medkit and kinds.medkit.bot and kinds.medkit.bot.tree:find("if healt
 	and kinds.medkit.bot.tree:find("do use medkit self", 1, true), "the medkit: when hurt");
 check(kinds.rocket.bot.tree:find("do use rocket enemy", 1, true) and kinds.rocket.bot.guide == 0, "the rocket: at an enemy in sight");
 check(kinds.missile == nil, "one whose effect is not loaded is no item, for bots either");
+check(kinds.rocket.bot.blast == 3 and kinds.medkit.bot.blast == 0,
+	"how far its use takes blocks out, as its effect says (the rocket's crater); 0 for one that says nothing");
 
 print("\n7. a reward that cannot be used now is kept");
 triggered.full = true;

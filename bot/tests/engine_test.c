@@ -790,7 +790,16 @@ static void test_items(void)
 	bs_set(s, BL_NO_PLAYER, GUNNER);
 	bs_set(s, BL_NO_PLAYER, "item.missile.tree=if enemy_visible\nif sky_clear\ndo use missile enemy");
 	bs_set(s, BL_NO_PLAYER, "item.missile.guide=4");
+	bs_set(s, BL_NO_PLAYER, "item.missile.blast=3");
 	bs_set(s, 0, "item.missile=1");
+	{
+		int d, told = 0;
+
+		bs_step(s);
+		for (d = 0; d < s->e->nidefs; d++)
+			told |= !strcmp(s->e->idefs[d].name, "missile") && s->e->idefs[d].guide == 4.0f && s->e->idefs[d].blast == 3.0f;
+		CHECK(told);                            /* how long it guides, how far its blast takes blocks out */
+	}
 	s->p[1].script_keys = BL_K_LEFT;            /* he walks across */
 	for (i = 0; i < 60 * 3 && s->p[0].cmds == 0; i++) {
 		bs_step(s);

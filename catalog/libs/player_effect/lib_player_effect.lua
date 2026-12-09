@@ -26,6 +26,10 @@
 -- warning and tip are lib_l10n messages, written {en = "..."} so that
 -- dev/l10n.lua finds them for the script's locales/template.pot; each
 -- player reads them in their own language.
+--       blast   = function() return 3 end,  -- optional: how far from
+--                                          -- the point it is aimed at a
+--                                          -- trigger takes blocks out
+--                                          -- (for bots: lib_rewards)
 --       on_shot = function(pid) end,       -- optional; once per shot of
 --                                          -- `gun` by a player who has
 --                                          -- the effect
@@ -86,7 +90,7 @@ PlayerEffect.HIT_SPADE = 4;
 local loaded = {};
 
 local SPEC = {name = "string", gun = "number", trigger = "function",
-	every = "number", warning = "table",
+	every = "number", warning = "table", blast = "function",
 	tip = "table", on_shot = "function", load = "function",
 	unload = "function"};
 

@@ -458,7 +458,8 @@ end
 -- of each kind ("item.<kind>=<n>", "inf" for unlimited), and each kind's
 -- own fragment of behaviour tree ("item.<kind>.tree=<text>", written by
 -- whoever defined the item) with how long to keep aiming after using it
--- ("item.<kind>.guide=<secs>"). Sent as settings, so an engine that
+-- ("item.<kind>.guide=<secs>"), and how far from the point aimed at it
+-- takes blocks out ("item.<kind>.blast=<blocks>", 0 for nothing). Sent as settings, so an engine that
 -- attaches late is told them all again.
 local function item_count(pid, key, n)
 	if (ours[pid] ~= nil) then
@@ -470,6 +471,7 @@ local function item_kind(key, def)
 	local bot = def and def.bot;
 	botlink_set("item." .. key .. ".tree", bot and tostring(bot.tree or "") or "");
 	botlink_set("item." .. key .. ".guide", bot and tostring(tonumber(bot.guide) or 0) or "0");
+	botlink_set("item." .. key .. ".blast", bot and tostring(tonumber(bot.blast) or 0) or "0");
 end
 
 -- WHO SEES IN THE DARK. Night vision is a player effect a bot may hold

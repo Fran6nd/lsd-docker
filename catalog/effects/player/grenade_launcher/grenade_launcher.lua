@@ -32,6 +32,8 @@ local fx = PlayerEffect {
 	name = "grenade_launcher",
 	warning = {en = "warning: here grenades are fired from a launcher and explode on impact."},
 	tip = {en = "Spicy: a launched grenade goes off the moment it hits -- no bounce, no waiting."},
+	-- a grenade's own 3x3x3, where it goes off
+	blast = function() return 1; end,
 	trigger = function(pid, opts)
 		return launch(pid, opts);
 	end,

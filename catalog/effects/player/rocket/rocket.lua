@@ -30,6 +30,8 @@ fx = PlayerEffect {
 	name = "rocket",
 	warning = {en = "warning: here every shot fires a rocket."},
 	tip = {en = "Spicy: every shot is a rocket -- keep your distance from your own blast."},
+	-- how far from where it hits it takes blocks out (lib_blast's crater)
+	blast = function() return tonumber(rocket_radius) or 3; end,
 	trigger = function(pid, opts)
 		return fire(pid, opts);
 	end,

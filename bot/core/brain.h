@@ -202,6 +202,7 @@ typedef struct bc_itemdef {
 	char name[16];
 	char *tree;             /* its fragment, or NULL */
 	float guide;            /* item.<name>.guide: seconds the aim is kept */
+	float blast;            /* item.<name>.blast: how far from the point aimed at its use takes blocks out */
 	uint8_t ok;
 	uint8_t extra;          /* an extra.<name>.tree, not an item's */
 	uint8_t said;           /* that it does not compile: once a text */

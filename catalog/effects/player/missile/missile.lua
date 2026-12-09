@@ -27,6 +27,8 @@ local fx = PlayerEffect {
 	name = "missile",
 	warning = {en = "warning: here missiles follow their sender's aim."},
 	tip = {en = "Spicy: a guided missile goes where you look -- keep your eye on the target."},
+	-- how far from where it hits it takes blocks out (lib_blast's crater)
+	blast = function() return tonumber(missile_radius) or 3; end,
 	trigger = function(pid, opts)
 		return launch(pid, opts);
 	end,

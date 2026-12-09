@@ -916,7 +916,8 @@ print("\n9b. what a bot holds, and what each item is for, reach the engine");
 local INV;
 function inventory_listen(name, l) INV = l; end
 function inventory_unlisten() INV = nil; end
-function inventory_kinds() return {medkit = {bot = {tree = "seq\n\tif health_below 40\n\tdo use medkit", guide = 0}}, plain = {}}; end
+function inventory_kinds() return {medkit = {bot = {tree = "seq\n\tif health_below 40\n\tdo use medkit", guide = 0}}, plain = {},
+	rocket = {bot = {tree = "do use rocket enemy", guide = 0, blast = 3}}}; end
 function inventory_count(p, k) return (p == pid and k == "medkit") and 1 or 0; end
 step(61);   -- listeners are looked for once a second
 local function settexts()
@@ -929,6 +930,8 @@ check(INV ~= nil, "the link listens to the inventory when there is one");
 check(t["*:item.medkit.tree=seq\n\tif health_below 40\n\tdo use medkit"] and t["*:item.medkit.guide=0"],
 	"each kind's own tree fragment and guide time, for everybody");
 check(t["*:item.plain.tree="], "a kind with nothing to say to bots: an empty fragment");
+check(t["*:item.rocket.blast=3"] and t["*:item.medkit.blast=0"] and t["*:item.plain.blast=0"],
+	"how far each kind's use takes blocks out: 0 for one that takes none, or says nothing");
 check(t[pid .. ":item.medkit=1"], "and what the bot already held");
 INV.count(pid, "rocket", 3);
 INV.count(pid, "missile", math.huge);

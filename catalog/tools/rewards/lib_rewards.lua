@@ -181,6 +181,14 @@ local function say_what(pid, e)
 	return l10n_str(pid, e.label);
 end
 
+-- how far from the point aimed at the effect takes blocks out (its
+-- PlayerEffect's blast; 0: nothing, or not said) -- for a bot that uses
+-- it on a structure, to keep its team-mates' floors whole
+local function blast_of(name)
+	local fx = PlayerEffect ~= nil and PlayerEffect.get(name) or nil;
+	return fx ~= nil and fx.blast ~= nil and tonumber(fx.blast()) or 0;
+end
+
 -- each offered reward an inventory item, its command /reward <name>
 local defined = {};
 local function define_items()
@@ -193,7 +201,7 @@ local function define_items()
 			defined[e.key] = true;
 			inventory_define(e.key, {label = e.label, command = "reward " .. e.key,
 				aim = e.aim == true, order = i,
-				bot = bot_tree(e.bot) and {tree = bot_tree(e.bot), guide = tonumber(e.guide) or 0} or nil});
+				bot = bot_tree(e.bot) and {tree = bot_tree(e.bot), guide = tonumber(e.guide) or 0, blast = blast_of(e.effect)} or nil});
 		elseif (not on and defined[e.key]) then
 			defined[e.key] = nil;
 			inventory_undefine(e.key);

@@ -23,6 +23,11 @@ local fx = PlayerEffect {
 	name = "airstrike",
 	warning = {en = "warning: here airstrikes can be called in on you."},
 	tip = {en = "An airstrike comes three seconds after the warning: run."},
+	-- how far from the point called in it takes blocks out: a bomb's
+	-- crater at each end of the line of bombs laid across it
+	blast = function()
+		return (tonumber(airstrike_radius) or 4) + ((tonumber(airstrike_bombs) or 5) - 1) / 2 * (tonumber(airstrike_spacing) or 4);
+	end,
 	trigger = function(pid, opts)
 		return strike(pid, opts);
 	end,
