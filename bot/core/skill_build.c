@@ -336,7 +336,7 @@ bt_status bc_do_dig_at(void *bot, const bt_args *a, float dt)
  * map as the server floods its own). A structure with no such block -- two
  * wide, propped -- is cut a block wide: the voxel and one beside it, the
  * pair that drops the most -- never one that drops a team-mate with it
- * (one standing on what would fall: team_floors). Chosen once, when it
+ * (one standing on what would fall: bc_team_floors). Chosen once, when it
  * starts; a team-mate come onto what it drops meanwhile, it gives that
  * cut up (FAILURE: the tree chooses again). HOW it is cut is
  * the cheapest it has, block by block: the weapon the tree names (an
@@ -484,9 +484,7 @@ static int cuttable(bc_bot *b, int x, int y, int z, int with_item, int with_gren
  * by any of its four: body.h). A cut that drops one of them drops a
  * team-mate with it (2026-12-02, babel: four men gone down the other
  * team's stair fell with it when a team-mate breached it under them). */
-enum { FLOORS_MAX = BL_MAX_PLAYERS * 4 };
-
-static int team_floors(const bc_bot *b, int (*on)[3])
+int bc_team_floors(const bc_bot *b, int (*on)[3])
 {
 	const bc_engine *e = b->e;
 	int i, k, n = 0, team = bc_me(b)->team;
@@ -511,13 +509,13 @@ static int team_floors(const bc_bot *b, int (*on)[3])
 }
 
 /* the cut as chosen, the blocks of it still standing: does it drop a
- * team-mate (team_floors)? */
+ * team-mate (bc_team_floors)? */
 static int cut_drops_mate(bc_bot *b)
 {
-	static int on[FLOORS_MAX][3];
+	static int on[BC_FLOORS_MAX][3];
 	bc_engine *e = b->e;
 	const bc_nav_node *c = b->bld.cut;
-	int n = team_floors(b, on), hit = 0;
+	int n = bc_team_floors(b, on), hit = 0;
 
 	if (b->bld.n_cut == 2 && bc_map_solid(e->map, c[1].x, c[1].y, c[1].z))
 		bc_cull_would_drop_on(e->map, e->cull, c[0].x, c[0].y, c[0].z, c[1].x, c[1].y, c[1].z, on, n, &hit);
@@ -531,10 +529,10 @@ static int cut_drops_mate(bc_bot *b)
 static int choose_cut(bc_bot *b, bl_vec3 at, int r, int with_item, int with_grenade)
 {
 	static const int8_t d[6][3] = { {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1} };
-	static int on[FLOORS_MAX][3];
+	static int on[BC_FLOORS_MAX][3];
 	bc_engine *e = b->e;
 	int ax = (int)floorf(at.x), ay = (int)floorf(at.y), az = (int)floorf(at.z);
-	int x, y, z, i, pass, best = 0, best_how = 0, n_on = team_floors(b, on);
+	int x, y, z, i, pass, best = 0, best_how = 0, n_on = bc_team_floors(b, on);
 
 	b->bld.n_cut = 0;
 	for (pass = 0; pass < 2 && best == 0; pass++)

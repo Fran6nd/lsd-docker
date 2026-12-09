@@ -224,23 +224,40 @@ int bc_cull_would_drop(bc_map *m, bc_cull *c, int x, int y, int z, int also_x, i
 int bc_cull_would_drop_on(bc_map *m, bc_cull *c, int x, int y, int z, int also_x, int also_y, int also_z,
                           int (*on)[3], int n_on, int *on_dropped)
 {
-	static const int8_t d[6][3] = { {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1} };
-	int cut[2][3], at[12][3], n_cut = 0, n_at = 0, k, i, q, dropped = 0;
+	int cut[2][3];
 
 	if (on_dropped)
 		*on_dropped = 0;
+	/* (the first voxel is the cut: not one, nothing) */
+	if (!bc_map_in(x, y, z) || z >= BC_MAP_GROUND_Z || !(m->col[y * BC_MAP_X + x] & ((uint64_t)1 << z)))
+		return 0;
 	cut[0][0] = x; cut[0][1] = y; cut[0][2] = z;
 	cut[1][0] = also_x; cut[1][1] = also_y; cut[1][2] = also_z;
-	/* the cut: taken out of the map, put back at the end */
-	for (k = 0; k < 2; k++) {
-		if (!bc_map_in(cut[k][0], cut[k][1], cut[k][2]) || cut[k][2] >= BC_MAP_GROUND_Z ||
-		    !(m->col[cut[k][1] * BC_MAP_X + cut[k][0]] & ((uint64_t)1 << cut[k][2]))) {
-			if (k == 0) return 0;
-			break;
-		}
-		m->col[cut[k][1] * BC_MAP_X + cut[k][0]] &= ~((uint64_t)1 << cut[k][2]);
+	return bc_cull_would_drop_set(m, c, (const int (*)[3])cut, 2, on, n_on, on_dropped);
+}
+
+int bc_cull_would_drop_set(bc_map *m, bc_cull *c, const int (*set)[3], int n_set, int (*on)[3], int n_on, int *on_dropped)
+{
+	static const int8_t d[6][3] = { {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1} };
+	int cut[BC_CULL_SET_MAX][3], at[6 * BC_CULL_SET_MAX][3], n_cut = 0, n_at = 0, k, i, q, dropped = 0;
+
+	if (on_dropped)
+		*on_dropped = 0;
+	/* the cut: its solid voxels (not the map's ground) taken out of the
+	 * map, put back at the end */
+	for (k = 0; k < n_set && n_cut < BC_CULL_SET_MAX; k++) {
+		if (!bc_map_in(set[k][0], set[k][1], set[k][2]) || set[k][2] >= BC_MAP_GROUND_Z ||
+		    !(m->col[set[k][1] * BC_MAP_X + set[k][0]] & ((uint64_t)1 << set[k][2])))
+			continue;
+		m->col[set[k][1] * BC_MAP_X + set[k][0]] &= ~((uint64_t)1 << set[k][2]);
+		cut[n_cut][0] = set[k][0]; cut[n_cut][1] = set[k][1]; cut[n_cut][2] = set[k][2];
 		n_cut++;
 	}
+	/* a body's floor taken by the cut itself */
+	for (q = 0; q < n_on && on_dropped; q++)
+		for (k = 0; k < n_cut; k++)
+			if (on[q][0] == cut[k][0] && on[q][1] == cut[k][1] && on[q][2] == cut[k][2])
+				*on_dropped = 1;
 	/* what stands beside it */
 	for (k = 0; k < n_cut; k++)
 		for (i = 0; i < 6; i++) {

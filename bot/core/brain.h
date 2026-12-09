@@ -771,6 +771,11 @@ bt_status bc_follow_leader(bc_bot *b);
 
 /* the burst of the enemy grenade that threatens this bot most; damage */
 float bc_grenade_threat(bc_bot *b, bl_vec3 *burst);
+/* THE TEAM'S FLOORS: the voxels its living team-mates, itself among them,
+ * stand on (under each corner of a body's soles). Into `on` (BC_FLOORS_MAX
+ * at most); how many. (skill_build.c) */
+enum { BC_FLOORS_MAX = BL_MAX_PLAYERS * 4 };
+int bc_team_floors(const bc_bot *b, int (*on)[3]);
 int bc_grenade_target(bc_bot *b, bl_vec3 *out);
 
 #endif

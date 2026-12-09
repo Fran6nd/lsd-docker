@@ -213,11 +213,36 @@ int bc_grenade_lands(const bc_map *m, bl_vec3 from, bl_vec3 mark, int x, int y, 
 	       abs((int)floorf(burst.z) - z) <= 1 && bc_grenade_damage(m, burst, from) <= 25.0f;
 }
 
+/* WOULD ITS BLAST TAKE A TEAM-MATE: the server's grenade hurts nobody of
+ * the thrower's team but him (lsd detonate_grenade), but its 3x3x3 is
+ * taken out of the map, and what is left floating with it (the cull):
+ * a team-mate standing on any of that comes down with it (a man on a
+ * pillar beside the men it was thrown at, on a step beside the cut). */
+static int blast_drops_mate(bc_bot *b, bl_vec3 burst)
+{
+	static int on[BC_FLOORS_MAX][3], crater[27][3];
+	bc_engine *e = b->e;
+	int x = (int)floorf(burst.x), y = (int)floorf(burst.y), z = (int)floorf(burst.z), n_on, dx, dy, dz, n = 0, hit = 0;
+
+	if (!e->cull || !(n_on = bc_team_floors(b, on)))
+		return 0;
+	for (dz = -1; dz <= 1; dz++)
+		for (dy = -1; dy <= 1; dy++)
+			for (dx = -1; dx <= 1; dx++) {
+				crater[n][0] = x + dx; crater[n][1] = y + dy; crater[n][2] = z + dz;
+				n++;
+			}
+	bc_cull_would_drop_set(e->map, e->cull, (const int (*)[3])crater, n, on, n_on, &hit);
+	return hit;
+}
+
 /* A grenade at a point. At men (crater 0): a burst that would hurt them
  * there, as a player of its skill judges it. At a BLOCK (crater 1, the
  * server's 3x3x3): a burst whose voxel takes the block -- one that lands
- * and goes off there. SUCCESS thrown; RUNNING in hand; FAILURE none, not
- * yet again, no arc that does it, or it would be in the blast itself. */
+ * and goes off there. Never one whose crater a team-mate stands on or
+ * comes down with (blast_drops_mate). SUCCESS thrown; RUNNING in hand;
+ * FAILURE none, not yet again, no arc that does it, it would be in the
+ * blast itself, or a team-mate would fall. */
 bt_status bc_throw_at(void *bot, bl_vec3 mark, int crater)
 {
 	bc_bot *b = bot;
@@ -248,7 +273,7 @@ bt_status bc_throw_at(void *bot, bl_vec3 mark, int crater)
 		if (fuse < 0.35f) fuse = 0.35f;
 		if (fuse > 3.0f) fuse = 3.0f;
 		burst = bc_grenade_fly(e->map, me->pos, vel, fuse);
-		if (bc_grenade_damage(e->map, burst, me->pos) > 25.0f) {
+		if (bc_grenade_damage(e->map, burst, me->pos) > 25.0f || blast_drops_mate(b, burst)) {
 			b->nade.cd_until = e->now + 1.5;
 			return BT_FAILURE;
 		}

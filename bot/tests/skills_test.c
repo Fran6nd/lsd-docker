@@ -541,7 +541,7 @@ static void test_grenade(void)
 	bs_sim *s = game();
 	bl_vec3 from, to, vel, burst, at;
 	float flight;
-	int i;
+	int i, k;
 
 	printf("grenades\n");
 	/* the arc, on its own */
@@ -578,6 +578,34 @@ static void test_grenade(void)
 	CHECK(s->p[0].hp == 100);
 	CHECK(s->p[0].grenades == 3 - s->nades_thrown);
 	bs_free(s);
+
+	/* NOT WHERE ITS CRATER DROPS A TEAM-MATE: thrown at a spot on the ground,
+	 * a man of its own on a pillar just behind it -- the server's blast hurts
+	 * no team-mate, but its 3x3x3 takes the pillar's foot, and he comes down
+	 * with it. Without him there, it is thrown. */
+	for (k = 0; k < 2; k++) {
+		int up;
+
+		s = game();
+		bs_box(s, 241, 256, G - 8, 241, 256, G - 1, 1);
+		bs_start(s);
+		bs_add(s, 0, 1, 1, 10, BL_GUN_RIFLE, 3, 220.5f, 256.5f, 1, 0);
+		if (k == 0) {
+			bs_add(s, 2, 0, 1, 5, BL_GUN_RIFLE, 7, 241.5f, 256.5f, -1, 0);
+			s->p[2].body.pos.z = (float)(G - 8) - 2.25f;               /* on its top */
+		}
+		bs_set(s, BL_NO_PLAYER, "place.spot=240.5 256.5 39.9");
+		bs_set(s, BL_NO_PLAYER, "tree=tree t:\ndo hold self 2\n");
+		bs_run(s, 1.0);                                                     /* all of them on their feet */
+		bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo throw_grenade @spot\n\tdo hold self 2\n");
+		bs_run(s, 8.0);
+		up = k == 0 && bc_body_feet(&s->p[2].body) < (float)(G - 8) + 0.5f;
+		printf("  at a spot, a pillar behind it, %s: %d thrown, the pillar's foot %s%s\n", k == 0 ? "a team-mate on it" : "nobody on it",
+		       s->nades_thrown, bc_map_solid(s->truth, 241, 256, G - 1) ? "stands" : "gone", k == 0 ? (up ? ", he is up there" : ", he fell") : "");
+		if (k == 0) CHECK(s->nades_thrown == 0 && up);
+		else CHECK(s->nades_thrown >= 1 && !bc_map_solid(s->truth, 241, 256, G - 1));
+		bs_free(s);
+	}
 
 	/* one thrown AT a bot is run from */
 	s = game();

@@ -254,7 +254,7 @@ For `do`. Each says what it answers: RUNNING while it goes on, SUCCESS or FAILUR
 - **`hold [place] [secs]`** -- go to the place (default: here) and watch from it, sweeping the head, crouched if careful. SUCCESS after secs (default 8)
   - `place`: a [place](#places); left out: `self`
   - `secs`: a number; left out: 8
-- **`throw_grenade [place]`** -- throw at the place, or at what is worth one: stands, turns to the arc, lets go. SUCCESS thrown, FAILURE no arc, too near, none left
+- **`throw_grenade [place]`** -- throw at the place, or at what is worth one: stands, turns to the arc, lets go -- never where the blast's crater (the server's 3x3x3, and what falls with it) takes the floor of a team-mate: the server's blast hurts nobody of its team but the thrower, the fall does. SUCCESS thrown, FAILURE no arc, too near, none left, a team-mate would fall
   - `place`: a [place](#places); left out: what is worth one: a group, a far man, a place just lost
 - **`evade`** -- run from the grenade that threatens it. RUNNING until it has burst
 - **`ping <place> <label>...`** -- ping the place for the team with one of the mode's labels ("Enemy", "Need help", "Sniper"). A call of an enemy is of a man it sees, where he is: the one in sight nearest the place. SUCCESS sent; FAILURE when the team has such a ping there, it pinged lately, it is not one to say (teamwork), or an enemy call with no enemy in sight

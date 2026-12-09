@@ -399,6 +399,30 @@ static void test_would_drop(void)
 	CHECK(bc_cull_would_drop(m, cull, 100, 100, 42, -1, -1, -1) == 4);
 	CHECK(memcmp(m->col, m2->col, sizeof m->col) == 0);
 
+	/* a crater (a set of voxels taken out at once): a post standing on the
+	 * ground, its foot in the crater, falls -- a body on its top with it;
+	 * a body on a voxel of the crater itself is dropped too; one standing
+	 * on the ground beside it is not */
+	{
+		int crater[27][3], on[3][3] = { { 100, 100, 40 }, { 101, 100, 50 }, { 104, 100, 50 } }, n = 0, hit, dx, dy, dz;
+
+		bc_map_fill_flat(m, 50);
+		box(100, 100, 40, 100, 100, 49);
+		for (dz = -1; dz <= 1; dz++)
+			for (dy = -1; dy <= 1; dy++)
+				for (dx = -1; dx <= 1; dx++) {
+					crater[n][0] = 101 + dx; crater[n][1] = 100 + dy; crater[n][2] = 49 + dz;
+					n++;
+				}
+		memcpy(m2, m, sizeof *m);
+		CHECK(bc_cull_would_drop_set(m, cull, (const int (*)[3])crater, n, on, 1, &hit) == 8 && hit);   /* the post's 40..47 */
+		CHECK(memcmp(m->col, m2->col, sizeof m->col) == 0);
+		bc_cull_would_drop_set(m, cull, (const int (*)[3])crater, n, on + 1, 1, &hit);
+		CHECK(hit);                                     /* his floor is in it */
+		bc_cull_would_drop_set(m, cull, (const int (*)[3])crater, n, on + 2, 1, &hit);
+		CHECK(!hit);
+	}
+
 	/* and any heap of blocks, cut anywhere, one block or two */
 	bc_rng_seed(&rng, 7, 7);
 	for (t = 0; t < 400; t++) {
