@@ -767,10 +767,15 @@ int bc_nav_follow_tick(bc_nav_follow *f, const bc_nav_route *r, const bc_nav_mov
 		float cx = (float)c.x + 0.5f, cy = (float)c.y + 0.5f;
 		float da = (b->pos.x - ax) * (b->pos.x - ax) + (b->pos.y - ay) * (b->pos.y - ay);
 		float dc = (b->pos.x - cx) * (b->pos.x - cx) + (b->pos.y - cy) * (b->pos.y - cy);
-		float low = nav_rest(a.z > c.z ? a.z : c.z);
+		float low = nav_rest(a.z > c.z ? a.z : c.z), high = nav_rest(a.z < c.z ? a.z : c.z);
 
+		/* (over it as well as under it: a route planned from the ground
+		 * under a body in the air -- a jump, a flinch on a stair -- and
+		 * walked from the stair it landed on took it off the edge, to
+		 * the column the route set out from: babel, 2026-12-09, a third
+		 * of the men who fell from a floor still there) */
 		if ((da > 9.0f && dc > 9.0f) ||
-		    (!b->airborne && b->vel.z == 0.0f && bc_body_feet(b) > low + 1.5f))
+		    (!b->airborne && b->vel.z == 0.0f && (bc_body_feet(b) > low + 1.5f || bc_body_feet(b) < high - 1.5f)))
 			return finish(f, r, m, b, out, BC_NAV_OFF_ROUTE, 0);
 	}
 

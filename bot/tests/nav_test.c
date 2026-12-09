@@ -1538,6 +1538,41 @@ static void test_surprises(void)
 		/* the third arrival at the same dead end is the one not reported */
 		CHECK(n_plans == BC_NAV_REPEAT_MAX && n_arrived == BC_NAV_REPEAT_MAX - 1);
 	}
+	if (begin("route_under_him")) {
+		/* A ROUTE BELOW THE BODY IS NOT ITS ROUTE (babel, 2026-12-09: of the
+		 * men who fell off a stair or the platform that was still there,
+		 * most were following a route whose first node was the ground
+		 * under them -- planned while the body was in the air, a jump, a
+		 * flinch -- and the follower, seeing the body over that column,
+		 * walked it there: off the edge). The route is planned on the
+		 * ground; the body stands on a deck six over its start. The
+		 * follower says OFF_ROUTE before it walks a step. */
+		static bc_nav_route route;
+		bc_nav_follow f;
+		bc_nav_cmd cmd;
+		bc_body b;
+		int st = BC_NAV_FOLLOWING, t, fell = 0;
+
+		fresh(G);
+		box(W.m, 96, 96, G - 7, 104, 104, G - 7, 1);
+		CHECK(bc_nav_plan_begin(W.s, W.t, W.m, &pol, node(100, 100, G), node(125, 100, G), 0));
+		while ((st = bc_nav_plan_step(W.s, 100000)) == BC_NAV_MORE)
+			;
+		CHECK(st == BC_NAV_DONE);
+		bc_nav_plan_route(W.s, &route);
+		bc_body_place(&b, W.m, 100.5f, 100.5f, G - 7, 0);
+		memset(&f, 0, sizeof f);
+		bc_nav_follow_begin(&f, &route);
+		for (t = 0, st = BC_NAV_FOLLOWING; t < 120 && st == BC_NAV_FOLLOWING; t++) {
+			st = bc_nav_follow_tick(&f, &route, W.t, W.m, &b, &pol, &cmd);
+			bc_body_step(&b, W.m, st == BC_NAV_FOLLOWING ? cmd.keys : 0, cmd.ori, BC_BODY_DT);
+			fell |= bc_body_feet(&b) > (float)(G - 7) + 0.5f;
+		}
+		printf("  %-28s %s after %d ticks, %s\n", "route_under_him", st == BC_NAV_OFF_ROUTE ? "OFF_ROUTE" : "no OFF_ROUTE", t,
+		       fell ? "and it fell off the deck" : "on the deck still");
+		CHECK(st == BC_NAV_OFF_ROUTE && t <= 2);
+		CHECK(!fell);
+	}
 	if (begin("route_blocked_midway")) {
 		/* Both doors open; half a second in, somebody bricks up the
 		 * near one (announced: the engine's map changes). */
