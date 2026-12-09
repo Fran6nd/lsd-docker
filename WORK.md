@@ -73,7 +73,7 @@ DONE (commit), BLOCKED (on what).
 | 38 | Babel construction erratic: single lines that never connect; blueprints built whole and connected, not stopped at reachability nor replaced by route-builds | TODO (step 3) |
 | 39 | "On my way" (fr/es/zh/ru) from a free bot when a person or leader orders; one says when all are busy | TODO (step 4) |
 | 40 | Zombie gamemode (owner: "zombie team named Zoombie, spades only, bot only, players cannot join it"; renamed Zombie on his word, 3 Dec): gamemode `zombie` (catalog/gamemodes/zombie), tree bot/trees/zombie.bt, the bots-only team rule shared with the range as lib_team_lock | REVIEW (tests/zombie_test.lua; no live run; no engine word missing: `fight` with no round is the melee); 3 Dec, on his word: a zombie KNOWS where every survivor is (engine setting `knows`), appears out of every survivor's sight, `zombie_night` asked by each setup; a live run by night and by day: the player found and killed, 0% stale. a man above them is brought down whatever he is on: the word `fell` (a cut the horde shares) and a stair dug into the land (bot/tools/hordegames: 12 of 24 scenes never ended, all do now; live: a 3x3 tower and a house, down in some 22 s). The stair also changed babel, whose bots dig (32 games: captures 5.5 to 7.3 a game, falls 85 to 174, stairs cut 15 to 41, stale 0.35% to 0.47%, worst game 1.74%). The falls were looked at: nobody fell by a route's or a mate's dig; half again as many man-minutes are spent up high (1041 to 1606), and enemy grenades cut more stairs under people (7 to 42 falls) |
-| 41 | Babel: how bots destroy the enemy's stairs (owner, 3 Dec: both ways): (a) raids in groups of 3-4 that gather, set out and stay together, some cutting while the others cover; (b) from a distance with grenades, a rocket or the gun (the SMG above all: "pretty good at destroying"), the spade at the stair as the fallback. Each its own commit, measured by babelgames over the same seeds | DOING: (b) grenades DONE: `dig_weakest` goes to a place to throw from, and babel's men near the enemy's stair with a grenade break it (32 games: stairs cut by raiders 0 to 65, captures 7.9 to 8.7 a game, stale 0.19% to 0.25%, worst game 0.76%); a rocket the same way, not played in games. (a) groups: built, PARKED: on top of (b) no gain (44 cuts, 7.8 captures, worst stale game 1.23%); asked again once the gun is in, which gives the shooter away. The gun: a bot's rounds can wear blocks as a player's do (rifle 2 rounds a block, SMG 3, shotgun 5 pellets; built, held: alone it only adds stray rounds, captures 278 to 252 in 32 games, within noise); aimed at the stair too, judged together on 3 Dec: NOT adopted (32 games each: raiders' cuts 65 to 47 with rifles, 71 to 51 with a mix of guns, none by the gun; captures 278 to 242 and 270 to 256): at the platform's edge an enemy in range is always first, or the raider is shot at within half a second of aiming. Parked. NEXT: the gun with the groups of (a) covering the shooter; no cuts there either, it is dropped |
+| 41 | Babel: how bots destroy the enemy's stairs (owner, 3 Dec: both ways): (a) raids in groups of 3-4 that gather, set out and stay together, some cutting while the others cover; (b) from a distance with grenades, a rocket or the gun (the SMG above all: "pretty good at destroying"), the spade at the stair as the fallback. Each its own commit, measured by babelgames over the same seeds | DONE 9 Dec: (b) grenades and a rocket from a place that reaches the cut, kept; (a) the group raids and the gun, DROPPED, neither cut more stairs nor kept the captures (the log, 2026-12-09) |
 | 42 | Babel: men leave a stair that is still there: 155 of 187 deaths by falling on master c5c25d7 (32 games of 300 s), 127 on their own stair, most while in `fight` (51) or building (about 36). Guess, not traced: strafing or stepping off a stair one or two wide (as item 25) | TODO (engine agent, after 41) |
 | 43 | Babel (owner, live, 3 Dec): "bots spend a lot of time mid stairs going back and forth (like going down to fight? then change mind?). When something in mind, fight in place if no close cover. Same issues with ppl on the ground." Suspect, not traced: `fight` closes in on a man to its hold range, so down the stair, and the role takes it up again when he is out of sight Traced: the chase is the largest cause (20% of it on the stair), then a `pick` that falls to its last resort for a second. On the way, done: asking what a cut drops left holes in the engine's map (men on them had no route, up to 154 s); a round that struck something on its way counted as a near miss and kept men in cover (stale 0.20% to 0.11%, worst game 0.54%) ; a man crouched at an exact goal was told he was a floor off it (a builder 97 s at his stand; worst stale game 0.54% to 0.24%) | DOING: the `pick` fix, then `fight here` (walking back on the stair 9.7% to 5.9%, one game still 1.33% stale, kills a fifth down: to explain); then ctf, tdm, default; 42 waits for it |
 | 44 | The route planner's worst round: perf_test's worst round on master is 15.6 to 17.2 ms of CPU (Alpine, six runs) against a limit of 16.7 scaled by the machine, so the check goes red now and then on any commit (CI of 2adb1e4: 30.3 ms against 29.6 on a machine 1.8 times slower, all else inside its limits). Bring the round down, do not raise the limit | DONE 3 Dec: half of a dear round was `sees_edit` asked of edges the search had no use for; asked last, the same routes byte for byte, worst round 15.1 to 8.4 ms over 6 games, perf_test's 9.6 to 4.7 (CI and Alpine to confirm). LEFT, each its own: searches of 40 000 expansions for a floor one to three voxels off that cannot be reached (brace, build_part); `order_build`, up to 5 ms in one decision; perf_test's unit, a walk over memory, swings with the machine's load (a fixed open-ground search would not) |
@@ -1387,6 +1387,46 @@ DONE (commit), BLOCKED (on what).
   runs of dig_weakest on master, none within 7 voxels of its cut; 222 of
   277 raiders' lives end shot, after some 33 s. Three variants of babel.bt's
   "enemy far off" line change none of that. The owner chose: item 41.
+- 2026-12-09 (engine agent): ITEM 41, THE GUN AND THE GROUP RAIDS (A),
+  DROPPED. All tables: bot/tools/babelgames.c, 32 games of 300 s, the same
+  seeds, 20 a team, level 10, rifles (-g rifle) and a mix (-g mix: two
+  rifles, two SMGs, a shotgun of five), on the engine with the map-hole fix
+  (64b62f8) unless said.
+  THE LINK: a bot's rounds wore blocks as a client's do (Weapon.cpp: a block
+  holds 100, healed 10 s after its last hit; a rifle round takes 50, an
+  SMG's 34, a shotgun's pellet 22, one block a blast; the breaking hit sent
+  as BlockAction type 1 through on_block_action, the gamemode's filter),
+  stray rounds included. Alone, against master (before 64b62f8): captures -0.81 +-0.58
+  (rifles), -0.06 +-0.47 (mix); falls +2.19 +-0.61 a game with the mix;
+  raiders' cuts 65 -> 42 (rifles). Of no use without the gun: not committed.
+  THE GUN as dig_weakest's third means: its rounds into the cut from where
+  it stands, or from a place its spread still holds a block (48 / 41 / 20
+  for rifle / SMG / shotgun), keeping a magazine; in the unit test a stair
+  fell after 3 rifle rounds (2.4 s), 4 SMG (0.8 s), 2 shotgun blasts. In
+  the games, 0 to 6 cuts by a gun in each table of 32, whatever was tried:
+    - an enemy it would fire at first (as agreed): at the platform's edge,
+      some 40 off the cut, there was one in range in all 29 traced
+      samples -- the gun never got to the block (and, a fault of the first
+      version, kept the grenade from being thrown: fixed);
+    - the block first unless shot at (a measure only): aimed at it for
+      134-150 s a table, one cut; traced: seen along the stair from the
+      edge, the steps hide one another, the wanted one shows a sliver and
+      the head, half a degree off, is on the next step -- it waited. With
+      a place where the round holds within half a degree each side: aimed
+      10 s a table, 0 and 1 cuts;
+    - in a squad, the block first while a man of its squad within 15
+      fires and it is not shot at: 0 and 1 cuts, captures -1.31 +-0.40
+      (rifles), -1.50 +-0.56 (mix).
+  Why: from where a gun reaches the weakest step a clear line to it is
+  rare, and from where it is clear a grenade already lands. Dropped.
+  A, GROUP RAIDS (squad_on raid / followers_within, the raid out over the
+  platform when its stair is done): raiders' cuts 67 -> 43 (rifles), 69 ->
+  56 (mix); captures -0.91 +-0.59 and -1.50 +-0.61; stale +0.15% (mix).
+  One squad raids where everybody near the stair with a grenade did; the
+  men beside the cutter were there (a mate within 15 85-88% of the time)
+  and fired at a man in range 45-52% of it, as on master. Dropped.
+  The last two gun lines are on master 3390ca6 (with the near-miss fix).
+  The work is not kept (the scratch area was cleared).
 - 2026-12-08 (extension agent, item 46): Teams and Scores, extension 0x37.
   catalog/extensions/teams_and_scores (lib_teams_and_scores): sub-packet
   0 Teams before the first Existing Player (send_connected_players), the
