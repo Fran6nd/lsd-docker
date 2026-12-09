@@ -245,7 +245,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 		}
 		free(buf);
 	} else {
-		bw_hills(s);
+		bw_hills_seed(s, seed);           /* each game its own ground */
 	}
 	bw_lay(s, up, &st);
 	bs_start(s);

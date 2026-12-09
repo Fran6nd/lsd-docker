@@ -56,23 +56,46 @@ static inline void bw_say(bs_sim *s, const char *fmt, ...)
 	bs_set(s, BL_NO_PLAYER, t);
 }
 
-/* hills: two waves and a short one, from 20 to BW_G - 1 (z down) -- the
+/* HILLS FROM A SEED: two waves and a short one, from 20 to BW_G - 1 (z
+ * down), their heights, lengths and phases drawn from the seed -- the
  * same on both sides, mirrored about the platform's middle as the stairs,
  * the spawns and the zones are (x and 511 - x): neither team has the
  * better ground (until 2026-12-09 team 1's stair was 38 steps and team 2's
- * 33, and team 2 had the only whole stair in 16 games of 21 that had one) */
-static inline void bw_hills(bs_sim *s)
+ * 33, and team 2 had the only whole stair in 16 games of 21 that had one;
+ * and every game was played on that one ground). Seed 0 is the fixed
+ * ground the tests use (bw_hills). */
+static inline void bw_hills_seed(bs_sim *s, uint32_t seed)
 {
+	double a = 9.0, wx = 23.0, wy = 31.0, b = 4.0, w = 11.0, px = 0.0, py = 0.0, pw = 0.0;
 	int x, y;
 
+	if (seed) {
+		bc_rng r;
+
+		bc_rng_seed(&r, seed, 0x68696c6c);       /* "hill" */
+		a = bc_rng_range(&r, 6.0f, 12.0f);
+		wx = bc_rng_range(&r, 16.0f, 32.0f);
+		wy = bc_rng_range(&r, 22.0f, 44.0f);
+		b = bc_rng_range(&r, 2.0f, 6.0f);
+		w = bc_rng_range(&r, 8.0f, 15.0f);
+		px = bc_rng_range(&r, 0.0f, 6.2832f);
+		py = bc_rng_range(&r, 0.0f, 6.2832f);
+		pw = bc_rng_range(&r, 0.0f, 6.2832f);
+	}
 	for (y = 150; y < 362; y++)
 		for (x = 100; x < 412; x++) {
 			int mx = x < 256 ? x : 511 - x;
-			double h = 40.0 + 9.0 * sin(mx / 23.0) * cos(y / 31.0) + 4.0 * sin((mx + y) / 11.0);
+			double h = 40.0 + a * sin(mx / wx + px) * cos(y / wy + py) + b * sin((mx + y) / w + pw);
 			int top = (int)h;
 
 			if (top < BW_G - 1) bs_box(s, x, y, top, x, y, BW_G - 1, 1);
 		}
+}
+
+/* the fixed ground: what the tests that need one ground use */
+static inline void bw_hills(bs_sim *s)
+{
+	bw_hills_seed(s, 0);
 }
 
 static inline int bw_step_x(int team, int k) { return team == 1 ? 205 - k : 306 + k; }
