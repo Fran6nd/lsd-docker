@@ -23,6 +23,14 @@
  *              server reports the aim it was given; lines go in order,
  *              --say-gap seconds apart (default 1.5).
  * --stay N     disconnect and exit after N seconds (default 30).
+ * --fire N    once there, aim applied, pull the trigger N times a second
+ *              apart (WeaponInput, primary down then up), as a client
+ *              fires: what the server does with a shot -- a railgun's --
+ *              is done (SHOT n)
+ * --watch X1 Y1 Z1 X2 Y2 Z2  a box (babel's platform: 206 240 1 305 271 1)
+ *              whose voxels it counts in its own map, which it keeps as a
+ *              client does: every BlockAction and BlockLine applied, and
+ *              after a destroy the client's own collapse (DROP, WATCH)
  * --also ID    claim that extension too, at the version the server
  *              offers, and ignore its packets: the server then takes the
  *              path it takes for a client that has it (Teams and Scores:
@@ -77,6 +85,15 @@
  *                             (an Existing Player or a Create Player), and
  *                             of those how many by an Existing Player: the
  *                             ones already there when it joined
+ *   DROP  n=N in the --watch box after type=T at X,Y,Z from=P   its own
+ *                             map, kept as a client keeps it, lost N voxels
+ *                             of the --watch box to that BlockAction (or
+ *                             BlockLine, type=line) -- the voxel itself or
+ *                             the collapse a client works out by itself
+ *                             after a destroy (OpenSpades and ZeroSpades
+ *                             drop any mass that no longer reaches z 62)
+ *   WATCH had=N now=M         at the end: the --watch box's solid voxels
+ *                             when the map came, and now, in its own map
  *   CHAT  type=T from=N: text every chat line received
  *   PING  from=N at X,Y,Z: reason   a Teamplay ping relayed to it
  *   SAID  text                a --say line, as it goes out
@@ -105,6 +122,7 @@ enum {
 	PKT_EXISTING_PLAYER = 9,
 	PKT_CREATE_PLAYER = 12,
 	PKT_BLOCK_ACTION = 13,
+	PKT_BLOCK_LINE = 14,
 	PKT_STATE_DATA = 15,
 	PKT_KILL = 16,
 	PKT_CHAT = 17,
@@ -199,6 +217,8 @@ static struct {
 	double stay;
 	uint8_t also[8];    /* --also: more extension ids to claim */
 	int n_also;
+	int has_watch, watch[6];
+	int fire;           /* --fire: trigger pulls once there */
 } opt = {
 	.host = "127.0.0.1",
 	.port = 32887,
@@ -253,6 +273,9 @@ static struct {
 	double last_pos_sent, last_state_print;
 	unsigned wu_second;          /* World Updates since the last STATE line */
 	unsigned tools, triggers, blocks;    /* HEARD, since the join */
+	int watch_had;                       /* the --watch box's voxels when the map came */
+	int fired;                           /* --fire: trigger presses and releases sent */
+	double fired_at;
 	unsigned char known[256];    /* the others it was told of: 1 by an Existing Player, 2 a Create Player */
 	unsigned wu_per[4096];       /* each whole second's count, for the UPS line */
 	int wu_n;
@@ -469,6 +492,8 @@ static void vxl_take(const uint8_t *d, size_t n)
 	} while (g.inflater.avail_out == 0);
 }
 
+static int watch_count(void);
+
 /* the .vxl read into solid columns (Ken Silverman's format, as libvxl
  * reads it: each column solid but for the air before each span's top) */
 static void vxl_load(void)
@@ -513,6 +538,150 @@ static void vxl_load(void)
 			g.solid[y * 512 + x] = col;
 		}
 	printf("INFO  map read (%zu bytes)\n", g.vxl_len);
+	g.watch_had = watch_count();
+}
+
+/* ------------------------------------------------------------------ */
+/* The map as a client keeps it                                         */
+
+static int32_t get_i32(const uint8_t *p)
+{
+	return (int32_t)((uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24);
+}
+
+static int in_map(int x, int y, int z)
+{
+	return x >= 0 && y >= 0 && x <= 511 && y <= 511 && z >= 0 && z <= 63;
+}
+
+static void set_vox(int x, int y, int z, int on)
+{
+	if (!g.solid || !in_map(x, y, z))
+		return;
+	if (on) g.solid[y * 512 + x] |= (uint64_t)1 << z;
+	else g.solid[y * 512 + x] &= ~((uint64_t)1 << z);
+}
+
+static int watch_count(void)
+{
+	int x, y, z, n = 0;
+
+	if (!opt.has_watch || !g.solid)
+		return 0;
+	for (z = opt.watch[2]; z <= opt.watch[5]; z++)
+		for (y = opt.watch[1]; y <= opt.watch[4]; y++)
+			for (x = opt.watch[0]; x <= opt.watch[3]; x++)
+				n += in_map(x, y, z) && (g.solid[y * 512 + x] >> z & 1);
+	return n;
+}
+
+/* A CLIENT'S OWN COLLAPSE after a destroy (OpenSpades' and ZeroSpades'
+ * GameMap: a mass that no longer reaches z 62 falls): from the voxel,
+ * flooded through faces; it falls if the flood never meets z >= 62. The
+ * flood is bounded: past it the mass is taken to stand. */
+enum { FLOOD_MAX = 1 << 20 };
+static int32_t *flood_q;
+static uint8_t *flood_seen;
+
+static void client_collapse(int x0, int y0, int z0)
+{
+	static const int F[6][3] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
+	int head = 0, n = 0, grounded = 0, k;
+
+	if (!g.solid || !in_map(x0, y0, z0) || !(g.solid[y0 * 512 + x0] >> z0 & 1))
+		return;
+	if (!flood_q && !(flood_q = malloc(FLOOD_MAX * sizeof *flood_q)))
+		return;
+	if (!flood_seen && !(flood_seen = calloc(512 * 512 * 64 / 8, 1)))
+		return;
+#define VID(x, y, z) (((z) * 512 + (y)) * 512 + (x))
+#define SEEN(v) (flood_seen[(v) >> 3] >> ((v) & 7) & 1)
+#define MARK(v) (flood_seen[(v) >> 3] |= (uint8_t)(1 << ((v) & 7)))
+	flood_q[n++] = VID(x0, y0, z0);
+	MARK(VID(x0, y0, z0));
+	while (head < n && !grounded) {
+		int v = flood_q[head++], x = v % 512, y = v / 512 % 512, z = v / (512 * 512);
+
+		if (z >= 62) { grounded = 1; break; }
+		for (k = 0; k < 6; k++) {
+			int nx = x + F[k][0], ny = y + F[k][1], nz = z + F[k][2], w;
+
+			if (!in_map(nx, ny, nz) || !(g.solid[ny * 512 + nx] >> nz & 1))
+				continue;
+			w = VID(nx, ny, nz);
+			if (SEEN(w)) continue;
+			if (n == FLOOD_MAX) { grounded = 1; break; }
+			MARK(w);
+			flood_q[n++] = w;
+		}
+	}
+	for (k = 0; k < n; k++) {
+		int v = flood_q[k];
+
+		if (!grounded) set_vox(v % 512, v / 512 % 512, v / (512 * 512), 0);
+		flood_seen[v >> 3] &= (uint8_t)~(1 << (v & 7));
+	}
+#undef VID
+#undef SEEN
+#undef MARK
+}
+
+static void client_destroyed(int x, int y, int z)
+{
+	static const int F[6][3] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
+	int k;
+
+	for (k = 0; k < 6; k++)
+		client_collapse(x + F[k][0], y + F[k][1], z + F[k][2]);
+}
+
+/* a BlockAction (0 build, 1 a bullet's or the spade's, 2 the spade's
+ * three tall, 3 a grenade's 3x3x3) or a BlockLine, applied as a client
+ * applies it, and what of the --watch box it cost */
+static void client_block(const uint8_t *d, int len)
+{
+	int before = watch_count(), type, x, y, z, from;
+
+	if (!g.solid)
+		return;
+	if (d[0] == PKT_BLOCK_ACTION) {
+		int dx, dy, dz;
+
+		if (len < 15) return;
+		from = d[1]; type = d[2];
+		x = get_i32(d + 3); y = get_i32(d + 7); z = get_i32(d + 11);
+		if (type == 0) {
+			set_vox(x, y, z, 1);
+		} else if (type == 1) {
+			set_vox(x, y, z, 0);
+			client_destroyed(x, y, z);
+		} else if (type == 2) {
+			for (dz = -1; dz <= 1; dz++) set_vox(x, y, z + dz, 0);
+			for (dz = -1; dz <= 1; dz++) client_destroyed(x, y, z + dz);
+		} else if (type == 3) {
+			for (dz = -1; dz <= 1; dz++)
+				for (dy = -1; dy <= 1; dy++)
+					for (dx = -1; dx <= 1; dx++) set_vox(x + dx, y + dy, z + dz, 0);
+			for (dz = -1; dz <= 1; dz++)
+				for (dy = -1; dy <= 1; dy++)
+					for (dx = -1; dx <= 1; dx++) client_destroyed(x + dx, y + dy, z + dz);
+		}
+	} else {
+		int x2, y2, z2, n, k;
+
+		if (len < 26) return;
+		from = d[1]; type = -1;
+		x = get_i32(d + 2); y = get_i32(d + 6); z = get_i32(d + 10);
+		x2 = get_i32(d + 14); y2 = get_i32(d + 18); z2 = get_i32(d + 22);
+		n = abs(x2 - x) + abs(y2 - y) + abs(z2 - z);
+		for (k = 0; k <= n; k++)
+			set_vox(x + (n ? (x2 - x) * k / n : 0), y + (n ? (y2 - y) * k / n : 0), z + (n ? (z2 - z) * k / n : 0), 1);
+	}
+	if (opt.has_watch && watch_count() < before) {
+		if (type < 0) printf("DROP  n=%d in the --watch box after type=line at %d,%d,%d from=%d\n", before - watch_count(), x, y, z, from);
+		else printf("DROP  n=%d in the --watch box after type=%d at %d,%d,%d from=%d\n", before - watch_count(), type, x, y, z, from);
+		fflush(stdout);
+	}
 }
 
 static int solid_at(int x, int y, int z)
@@ -792,6 +961,11 @@ static void on_packet(const uint8_t *d, size_t len)
 
 	case PKT_BLOCK_ACTION:
 		g.blocks += g.joined;
+		client_block(d, len);
+		break;
+
+	case PKT_BLOCK_LINE:
+		client_block(d, len);
 		break;
 
 	case PKT_MAP_START:
@@ -990,6 +1164,25 @@ static void tick(double t, double started)
 		send_chat(opt.say[g.said++]);
 		g.said_at = t;
 	}
+	if (g.ready && g.alive && g.fired < opt.fire * 2 && t - g.fired_at >= 0.5) {
+		/* the trigger: down, half a second later up */
+		uint8_t b[3];
+
+		if (g.fired == 0) {
+			/* the gun out first: the server fires only for a gun in hand */
+			b[0] = PKT_SET_TOOL;
+			b[1] = (uint8_t)g.me;
+			b[2] = 2;
+			send_raw(b, sizeof b);
+		}
+		b[0] = PKT_WEAPON_INPUT;
+		b[1] = (uint8_t)g.me;
+		b[2] = (uint8_t)(g.fired % 2 == 0 ? 1 : 0);
+		send_raw(b, sizeof b);
+		if (g.fired % 2 == 0) printf("SHOT  %d\n", g.fired / 2 + 1);
+		g.fired++;
+		g.fired_at = t;
+	}
 
 	if (g.state_received && t - g.last_state_print >= 1.0) {
 		print_state();
@@ -1064,6 +1257,15 @@ static void parse_args(int argc, char **argv)
 				opt.also[opt.n_also++] = (uint8_t)num(argv[++i]);
 			else
 				++i;
+		} else if (!strcmp(a, "--fire")) {
+			NEED(1); opt.fire = (int)num(argv[++i]);
+		} else if (!strcmp(a, "--watch")) {
+			int k;
+
+			NEED(6);
+			for (k = 0; k < 6; k++)
+				opt.watch[k] = (int)num(argv[++i]);
+			opt.has_watch = 1;
 		} else if (!strcmp(a, "--stay")) {
 			NEED(1); opt.stay = num(argv[++i]);
 		} else {
@@ -1172,6 +1374,8 @@ int main(int argc, char **argv)
 		}
 		printf("HEARD secs=%d tools=%u triggers=%u blocks=%u players=%d existing=%d\n", g.wu_n, g.tools, g.triggers, g.blocks, known, existing);
 	}
+	if (opt.has_watch)
+		printf("WATCH had=%d now=%d\n", g.watch_had, watch_count());
 	printf("INFO  leaving\n");
 	disconnect();
 	enet_host_destroy(g.host);
