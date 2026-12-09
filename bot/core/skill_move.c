@@ -343,7 +343,7 @@ static int move_to(bc_bot *b, bl_vec3 pos, float radius, int raw)
 
 			from.x = (int16_t)floorf(me->pos.x); from.y = (int16_t)floorf(me->pos.y);
 			from.z = (int16_t)floorf(me->pos.z + 2.75f);
-			until = bc_unreach_until(b, from, n);
+			until = bc_unreach_until(b, from, n, raw);
 			if (until > e->now) {
 				mv->retry_at = until;
 				return BC_MV_FAILED;
@@ -386,7 +386,7 @@ static int move_to(bc_bot *b, bl_vec3 pos, float radius, int raw)
 
 			from.x = (int16_t)floorf(me->pos.x); from.y = (int16_t)floorf(me->pos.y);
 			from.z = (int16_t)floorf(me->pos.z + 2.75f);
-			until = bc_unreach_until(b, from, n);
+			until = bc_unreach_until(b, from, n, raw);
 			if (until > e->now) {
 				bc_engine_search_release(e, b);
 				mv->goal = n;
@@ -643,7 +643,7 @@ static void plan_done(bc_bot *b, int st)
 			mv->retry_at = e->now + UNREACHABLE_SECS;
 			/* the team need not find it out again -- from where this bot
 			 * set out, not from the dead end its partial routes led it to */
-			bc_unreach_note(b, mv->first_from, mv->goal);
+			bc_unreach_note(b, mv->first_from, mv->goal, mv->exact);
 			return;
 		}
 		mv->partial_tries++;
@@ -792,7 +792,7 @@ void bc_movers_plan(bc_engine *e)
 			/* THE ROUTE BOARD (routes.h): a team-mate's route, or his
 			 * search for it under way -- and no search the team knows
 			 * finds no way */
-			double until = bc_unreach_until(b, cur, mv->goal);
+			double until = bc_unreach_until(b, cur, mv->goal, mv->exact);
 
 			if (until > e->now) {
 				mv->state = BC_MV_FAILED;
@@ -1075,7 +1075,7 @@ int bc_mover_act(bc_bot *b, const bc_body *body, bc_nav_cmd *cmd)
 			bc_nav_node from;
 
 			if (bc_nav_node_of_body(e->map, body, &from))
-				bc_unreach_note(b, from, mv->goal);
+				bc_unreach_note(b, from, mv->goal, mv->exact);
 		}
 		bc_engine_search_release(e, b);
 		bc_engine_log(e, 0, "bot #%d: gave up on %d %d %d", b->pid, mv->goal.x, mv->goal.y, mv->goal.z);
@@ -1238,7 +1238,7 @@ int bc_roam_goal(bc_bot *b, bl_vec3 *out)
 			continue;       /* nothing but sea */
 		from.x = (int16_t)floorf(me->pos.x); from.y = (int16_t)floorf(me->pos.y);
 		from.z = (int16_t)floorf(me->pos.z + 2.75f);
-		if (bc_unreach_until(b, from, n) > e->now)
+		if (bc_unreach_until(b, from, n, 0) > e->now)
 			continue;       /* no way there, the team knows */
 		hx = (float)n.x - me->pos.x; hy = (float)n.y - me->pos.y;
 		if (hx * hx + hy * hy < 12.0f * 12.0f)

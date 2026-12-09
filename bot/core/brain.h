@@ -382,7 +382,9 @@ typedef struct bc_leaders {
 typedef struct bc_unreach {
 	bc_nav_node from, to;
 	double until;
-	uint8_t caps, pad_[7];  /* what its routes might do then: bit 0 dig, bit 1 build */
+	uint8_t caps;           /* what its routes might do then: bit 0 dig, bit 1 build */
+	uint8_t exact;          /* that very floor was the goal (bc_move_to_raw, _onto) */
+	uint8_t pad_[6];
 } bc_unreach;
 
 /* A place to shoot from: notably higher than what is round it, with a
@@ -678,8 +680,10 @@ int bc_exposed_to(const bc_bot *b, bl_vec3 threat);
 void bc_tactics_think(bc_engine *e);
 void bc_tactics_map(bc_engine *e);          /* a new map: forget */
 void bc_tactics_bot_gone(bc_bot *b);        /* died or left: its claims go */
-void bc_unreach_note(bc_bot *b, bc_nav_node from, bc_nav_node to);
-double bc_unreach_until(bc_bot *b, bc_nav_node from, bc_nav_node to);
+/* (exact: the goal is that very floor, not the nearest place to stand to
+ * it -- the mover's `exact`) */
+void bc_unreach_note(bc_bot *b, bc_nav_node from, bc_nav_node to, int exact);
+double bc_unreach_until(bc_bot *b, bc_nav_node from, bc_nav_node to, int exact);
 /* where the enemy is expected: where the team last met him (under a
  * minute ago), else his base. 0 with neither. */
 int bc_enemy_area(bc_bot *b, bl_vec3 *out);

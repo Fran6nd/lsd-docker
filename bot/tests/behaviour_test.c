@@ -700,9 +700,21 @@ static void test_no_way_from_there(void)
 		bc_bot *b = (bc_bot *)(uintptr_t)bc_engine_bot(s->e, 0);
 		bc_nav_node from = { 200, 200, 40 }, above = { 200, 200, 2 }, near = { 205, 200, 39 }, goal = { 300, 300, 40 };
 
-		bc_unreach_note(b, from, goal);
-		CHECK(bc_unreach_until(b, near, goal) > s->e->now);
-		CHECK(bc_unreach_until(b, above, goal) == 0.0);
+		bc_nav_node beside = { 301, 300, 40 }, stand = { 250, 250, 40 }, step = { 251, 250, 40 };
+
+		bc_unreach_note(b, from, goal, 0);
+		CHECK(bc_unreach_until(b, near, goal, 0) > s->e->now);
+		CHECK(bc_unreach_until(b, above, goal, 0) == 0.0);
+		CHECK(bc_unreach_until(b, near, beside, 0) > s->e->now);   /* a place: the places round it too */
+		CHECK(bc_unreach_until(b, near, beside, 1) > s->e->now);
+		/* AN EXACT GOAL no way was found to -- that very floor (a stand, a
+		 * man standing in it) -- is no news of the floors round it: it
+		 * alone is refused, and only asked for as that floor */
+		bc_unreach_note(b, from, stand, 1);
+		CHECK(bc_unreach_until(b, near, stand, 1) > s->e->now);
+		CHECK(bc_unreach_until(b, near, step, 1) == 0.0);
+		CHECK(bc_unreach_until(b, near, step, 0) == 0.0);
+		CHECK(bc_unreach_until(b, near, stand, 0) == 0.0);
 	}
 	bs_free(s);
 }

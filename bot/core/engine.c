@@ -2235,7 +2235,7 @@ static void stuck_out(bc_engine *e, bc_bot *b, const bc_body *body, const char *
 		 * a floor: from a body in the air (knocked off a stair, mid-jump)
 		 * it would say so of a place nobody stands on */
 		if (bc_nav_node_of_body(e->map, body, &from))
-			bc_unreach_note(b, from, mv->goal);
+			bc_unreach_note(b, from, mv->goal, mv->exact);
 		mv->has_route = 0;
 		mv->state = BC_MV_FAILED;
 		mv->retry_at = e->now + 20.0;

@@ -44,7 +44,13 @@
  *    bc_move_to answers FAILED at once for such a goal (within 5) asked
  *    for from about there (within 24) by a bot whose routes may do the
  *    same things -- so the search that floods the whole map to prove
- *    there is no way is run once, not once a bot.
+ *    there is no way is run once, not once a bot. An EXACT goal (that
+ *    very floor: a stand, a part laid stood on) says nothing of the floors
+ *    round it -- the one it names may be a voxel nobody can get onto
+ *    because a man stands in it, or the cell a builder is crouched in under
+ *    a stair -- and is remembered for itself alone (2026-12-09: one such
+ *    goal refused every stand round a builder for 30 s, 20 to 23 s
+ *    "planning" in babel's games, the longest stale stretches there).
  */
 #include <math.h>
 #include <stdlib.h>
@@ -99,7 +105,7 @@ static uint8_t caps_of(const bc_bot *b)
 	return (uint8_t)(dig | (build << 1));
 }
 
-void bc_unreach_note(bc_bot *b, bc_nav_node from, bc_nav_node to)
+void bc_unreach_note(bc_bot *b, bc_nav_node from, bc_nav_node to, int exact)
 {
 	bc_engine *e = b->e;
 	int team = bc_me(b)->team, i, old = 0;
@@ -114,9 +120,10 @@ void bc_unreach_note(bc_bot *b, bc_nav_node from, bc_nav_node to)
 	u[old].to = to;
 	u[old].until = e->now + 30.0;
 	u[old].caps = caps_of(b);
+	u[old].exact = (uint8_t)(exact != 0);
 }
 
-double bc_unreach_until(bc_bot *b, bc_nav_node from, bc_nav_node to)
+double bc_unreach_until(bc_bot *b, bc_nav_node from, bc_nav_node to, int exact)
 {
 	bc_engine *e = b->e;
 	int team = bc_me(b)->team, i;
@@ -129,6 +136,9 @@ double bc_unreach_until(bc_bot *b, bc_nav_node from, bc_nav_node to)
 		int dx, dy;
 
 		if (u->until <= e->now || u->caps != caps)
+			continue;
+		/* an exact goal: that floor, asked for as that floor, and no other */
+		if (u->exact && (!exact || u->to.x != to.x || u->to.y != to.y || u->to.z != to.z))
 			continue;
 		dx = u->to.x - to.x; dy = u->to.y - to.y;
 		if (dx * dx + dy * dy > 5 * 5 || u->to.z - to.z > 2 || to.z - u->to.z > 2)
