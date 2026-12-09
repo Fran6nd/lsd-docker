@@ -71,13 +71,14 @@ on a map a script gave more than two teams, one that knows two):
 | player_limit | see below | required above 32 seats (the default is 255), applied at 32 or fewer |
 | teams_and_scores | the base protocol's two-team scoreboard, with the scores its own packets carry; see [below](#teams-and-scores) | applied; required, whatever the setting, while the map has more than two teams or none (SOLO) |
 
-**Negotiation comes first.** On a client's first map the server asks
-for its extensions as soon as the map is sent, and holds the players
-and State Data until it answers, so an extension's packets that belong
-before them (the Teams packet) go before them. A client that answers
-with a version and no list is let through at once; one that answers
-nothing, after `ext_negotiation_wait` seconds (1; 0 turns the wait
-off).
+**Negotiation can come first.** With `ext_negotiation_wait` above 0,
+on a client's first map the server asks for its extensions as soon as
+the map is sent, and holds the players and State Data until it answers,
+so an extension's packets that belong before them (the Teams packet) go
+before them. A client that answers with a version and no list is let
+through at once; one that answers nothing, after that many seconds. It
+is 0, off, by default: held so, a ZeroSpades client joining was not
+shown the players already there.
 
 **255 players** (`player_limit_max`, 255 by default: ids 0 to 254,
 people and bots together). Bots never keep a person out: a person who

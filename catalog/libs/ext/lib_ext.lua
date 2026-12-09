@@ -90,7 +90,13 @@ getcfg("ext_min_minor", 1);
 getcfg("ext_min_patch", 3);
 -- Seconds a client's players and State Data wait for its answer on its
 -- first map (see NEGOTIATE FIRST); 0 sends them at once, as the core does.
-getcfg("ext_negotiation_wait", 1);
+-- OFF (0) by default: held on a first join, a ZeroSpades client was never
+-- shown the players already there (2026-12-09, babel, ctf and zombie;
+-- a new map, /va, showed them all), so the core's order stands until the
+-- held order is shown to work with that client. The Teams packet then
+-- comes after the players for a client that agrees late, which is what
+-- lib_teams_and_scores' re-send is for.
+getcfg("ext_negotiation_wait", 0);
 
 -- id -> {name=, version=, ready=, title=, floor=}. What this server speaks.
 --

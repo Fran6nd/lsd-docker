@@ -18,6 +18,7 @@ end
 MAX_PLAYERS = 8;
 PID_BROADCAST = 1000;
 function getcfg(k, d) if (_G[k] == nil) then _G[k] = d; end end
+ext_negotiation_wait = 1;     -- the wait is off by default; these checks are of the wait itself
 function pid_connected_table(d) local t = {}; for i = 0, MAX_PLAYERS - 1 do t[i] = d; end return t; end
 function piditer() return function() end; end
 function log() end
