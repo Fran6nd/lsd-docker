@@ -46,6 +46,25 @@ static int zoned(const bc_bot *b, int x, int y, int z, int dig)
 	return zoned_for(b->e, bc_me(b)->team, x, y, z, dig);
 }
 
+/* THE ROOM TO CLIMB A STRUCTURE THROUGH: is the voxel in what a body needs
+ * over a part of a structure the team builds (bc_parts_for) -- the three
+ * voxels it stands in, and the one its head rises through as it steps up
+ * from there? A part itself is not: the structure is built as it is drawn. */
+enum { CLIMB_ROOM = 4 };
+
+static int in_climb_room(bc_engine *e, int team, int x, int y, int z)
+{
+	const bc_nav_protect *parts = bc_parts_for(e, team);
+	int k;
+
+	if (!parts || bc_nav_protect_has(parts, x, y, z))
+		return 0;
+	for (k = 1; k <= CLIMB_ROOM; k++)
+		if (bc_nav_protect_has(parts, x, y, z + k))
+			return 1;
+	return 0;
+}
+
 /* BUILDING IS A HELD FOCUS (the owner: "bots switch tool between each
  * block they place. ... when focusing on building, only an enemy
  * running/shooting (heard close) or a grenade should distract them, or an
@@ -888,10 +907,18 @@ bt_status bc_do_fell(void *bot, const bt_args *a, float dt)
  * has the blocks: one to three wide. Each block as a player puts it: the
  * first on the floor's top face, the second on top of the first, both
  * under its eye, sent when its own eye sees the face (edit_voxel). Not
- * where a zone forbids building, nor into a man beside it. SUCCESS the
- * middle stands (the sides as far as blocks and sight allow); FAILURE
- * nobody shot at it, no block in hand, building not allowed, in the air,
- * or the middle cannot be made. */
+ * where a zone forbids building, nor into a man beside it, nor in the room
+ * a structure of its team's is climbed through (in_climb_room: a wall on a
+ * stair's next step shuts the stair to everybody). SUCCESS the middle
+ * stands (the sides as far as blocks and sight allow); FAILURE nobody shot
+ * at it, no block in hand, building not allowed, in the air, or the middle
+ * cannot be made. */
+
+/* where no wall goes */
+static int no_cover(const bc_bot *b, int x, int y, int z)
+{
+	return zoned(b, x, y, z, 0) || bc_body_in(b->e, b, x, y, z) || in_climb_room(b->e, bc_me(b)->team, x, y, z);
+}
 
 /* the cells of the wall, middle first: index k -> (x, y, z) */
 static void cover_cell(const bc_bot *b, int k, int *x, int *y, int *z)
@@ -944,13 +971,13 @@ bt_status bc_do_build_cover(void *bot, const bt_args *a, float dt)
 			continue;
 		/* a side it cannot make (no block left, a zone, out of its own
 		 * eye's sight where it stands -- it does not move for a side --,
-		 * nothing to put it against, somebody in it): the wall is as wide
-		 * as it gets */
+		 * nothing to put it against, no_cover): the wall is as wide as it
+		 * gets */
 		eye[0] = me->pos.x; eye[1] = me->pos.y; eye[2] = me->pos.z;
-		if (k >= 2 && (me->blocks == 0 || zoned(b, x, y, z, 0) || bc_body_in(e, b, x, y, z) ||
+		if (k >= 2 && (me->blocks == 0 || no_cover(b, x, y, z) ||
 		               !bc_nav_sees_edit_from(e->map, b->bld.from, eye, x, y, z, 1)))
 			continue;
-		if (k < 2 && (me->blocks == 0 || zoned(b, x, y, z, 0) || bc_body_in(e, b, x, y, z) ||
+		if (k < 2 && (me->blocks == 0 || no_cover(b, x, y, z) ||
 		              !bc_nav_sees_edit(e->map, b->bld.from, x, y, z, 1))) {
 			b->bld.started = 0;
 			return BT_FAILURE;

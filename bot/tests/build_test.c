@@ -744,6 +744,64 @@ static void test_brace_unfinished(void)
 	bs_free(s);
 }
 
+/* COVER IS NOT PUT ON A STAIR (build_cover): shot at on their own stair, one
+ * row wide, from up it or down it, a wall two high on the step beside him
+ * would shut the stair to everybody. On the ground beside it, he walls up
+ * as ever. */
+static void test_cover_on_stair(void)
+{
+	static const char *const from_name[3] = { "from up the stair", "from down the stair", "on the ground beside it" };
+	int pass, k, c, x, z;
+
+	printf("build_cover: not on the steps of its own team's stair\n");
+	for (pass = 0; pass < 3; pass++) {
+		bs_sim *s = tower_field();
+		int at = base_k() - 8, len = 0, blocked = 0, i, blocks;
+		char *text = calloc(1, 1 << 16), *msg;
+		bl_vec3 him;
+
+		lay_band(s, SY);
+		for (k = base_k(); k >= 0; k--)
+			for (c = 1; c >= 0; c--) {
+				band_cells(k, c, &x, &z);
+				if (z < G)
+					len += snprintf(text + len, (1 << 16) - (size_t)len, "%s%d %d %d", len ? "; " : "", x, SY, z);
+			}
+		bs_start(s);
+		bs_set(s, BL_NO_PLAYER, "edit=all");
+		bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+		msg = malloc((size_t)len + 32);
+		sprintf(msg, "blueprint.stair@1=%s", text);
+		bs_set(s, BL_NO_PLAYER, msg);
+		free(msg); free(text);
+		bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo build_cover\n\twait 1\n");
+		band_cells(at, 0, &x, &z);
+		bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, 900u, (float)x + 0.5f, (float)SY + 0.5f, 1, 0);
+		if (pass == 2) {
+			s->p[0].body.pos.x = (float)(SX0 - base_k()) - 9.5f;
+			s->p[0].body.pos.z = (float)G - 2.25f;
+		} else
+			s->p[0].body.pos.z = (float)z - 2.25f;
+		bs_run(s, 0.5);
+		him.x = s->p[0].body.pos.x; him.y = s->p[0].body.pos.y; him.z = s->p[0].body.pos.z;
+		him.x += pass == 1 ? -25.0f : 25.0f;
+		blocks = s->p[0].blocks;
+		for (i = 0; i < 60 * 8; i++) {
+			if (i % 60 == 0) bs_hurt(s, 0, 2, 1, him, 0);
+			bs_step(s);
+		}
+		for (k = base_k(); k >= 0; k--) {
+			band_cells(k, 0, &x, &z);
+			for (c = 1; c <= 3; c++)
+				if (z < G && bc_map_solid(s->truth, x, SY, z - c) && z - c > 1) { blocked++; break; }
+		}
+		printf("  shot at %s: %d blocks put, %d steps with one in the room over them\n", from_name[pass], blocks - s->p[0].blocks, blocked);
+		CHECK(blocked == 0);
+		CHECK(pass < 2 || blocks - s->p[0].blocks >= 2);
+		bs_free(s);
+	}
+}
+
 /* A prop holds the stair up only face to face: the server's collapse
  * floods through faces (cull.c), so a pillar beside a step at the same x
  * joins it, one a column over -- touching it by an edge only -- does not
@@ -1101,6 +1159,7 @@ int main(void)
 	test_far_man();
 	test_brace();
 	test_brace_unfinished();
+	test_cover_on_stair();
 	test_repair();
 	test_whole_is_nothing();
 	test_long_setting();
