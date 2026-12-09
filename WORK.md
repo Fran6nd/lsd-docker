@@ -1430,6 +1430,9 @@ DONE (commit), BLOCKED (on what).
   and fired at a man in range 45-52% of it, as on master. Dropped.
   The last two gun lines are on master 3390ca6 (with the near-miss fix).
   The work is not kept (the scratch area was cleared).
+- 2026-12-09 (engine agent): ITEM 2, WHY ONE TEAM FINISHES ITS STAIR AND NOT THE OTHER: closed, no change. Until 7dd7945 it was the test ground (team 2's stair 33 steps, team 1's 38: team 2 alone finished in 16 of 21 one-stair games); on the mirrored, seeded ground one team alone finishes in 17 of 32 games (rifles) and 15 of 32 (mix), either side.
+  What holds the late one: not parts (6.1-6.8 free at once against 5.2-5.8 men on build_part, more men than parts 31-33% of the time), but the leader's raids once its stair is whole (2.7 cuts, 80 blocks lost a game with the mix; the late stair stays near 60%); after a cut 77% of its builder-time goes to the new stair a leader orders (stairs_wanted), 15% to the cut one.
+  Trial without that order (the cut stair repaired instead): the late stair ends at 70-72% instead of 61-65%, but captures -0.59 +-0.25 (rifles) and -1.00 +-0.27 (mix) a game, cuts +0.53 and +0.75: the order stays. (babelgames: by team, builders, repairs; master 5f6cda2.)
 - 2026-12-08 (extension agent, item 46): Teams and Scores, extension 0x37.
   catalog/extensions/teams_and_scores (lib_teams_and_scores): sub-packet
   0 Teams before the first Existing Player (send_connected_players), the
