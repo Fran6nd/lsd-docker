@@ -217,6 +217,13 @@ took it and by what) and `up high` (man-minutes 12 voxels or more over
 the ground). Set falls against the last: a change that puts more men up
 there has more of them fall, and that is no new defect.
 
+`by team` sets the two teams against each other in the games where one
+had a whole stair and the other not: builders at once, blocks laid on its
+stairs and lost from them, its stairs cut, its men dead, its best stair a
+minute at a time (with `-v`, each game's two teams). The tests' hills are
+not mirrored (bw_hills: team 1's stair is 38 steps, team 2's 33), so a
+side that wins more often may be the ground, not the bots.
+
 `back and forth` is what the owner sees and calls that: the share of the
 time lived spent walking back over one's own ground of the last 30 s,
 having been 5 voxels or more from it, on the stair, on the platform and on

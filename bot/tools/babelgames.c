@@ -45,6 +45,11 @@
  *             says what that is and what it misses);
  *   while a team's stair is not whole, what its living men ran: the action
  *             with the tree it is written in;
+ *   by team   in the games where one team had a whole stair and the other
+ *             not, the one against the other: builders at once (men alive
+ *             running build_part or brace), blocks laid on its stairs and
+ *             lost from them, its stairs cut, its men dead, its best stair
+ *             a minute at a time (-v: each game's two teams);
  *   raiders   lives of the men who run dig_weakest: how long, how near the
  *             other stair's weakest step they came, how they ended. */
 #include "../tests/babel_world.h"
@@ -155,6 +160,32 @@ static const taken *took_near(double now, double secs, float x, float y)
 	return best;
 }
 
+/* BY TEAM, a game: [team] */
+typedef struct { double builders, dead, laid, lost, cuts, kills; double step[6]; } team_game;
+enum { TG_ONE_WHOLE, TG_OTHER, TG_SIDES };
+static team_game tg_sum[TG_SIDES];          /* the one with a whole stair, the other: one-whole games */
+static int tg_games, tg_left_won;
+
+static void tg_add(team_game *a, const team_game *b)
+{
+	int k;
+
+	a->builders += b->builders; a->dead += b->dead; a->laid += b->laid; a->lost += b->lost; a->cuts += b->cuts; a->kills += b->kills;
+	for (k = 0; k < 6; k++) a->step[k] += b->step[k];
+}
+
+static void tg_print(const char *who, const team_game *g, double n, double secs)
+{
+	printf("  %-24s builders at once %.1f; blocks laid %.0f, lost %.0f; stairs cut %.1f; men dead %.1f at once; kills %.0f; best stair at 1..5 min:",
+	       who, g->builders / n / secs, g->laid / n, g->lost / n, g->cuts / n, g->dead / n / secs, g->kills / n);
+	{
+		int k;
+
+		for (k = 1; k <= 5; k++) printf(" %.0f%%", 100 * g->step[k] / n);
+	}
+	printf("\n");
+}
+
 /* the guns a team carries, over and over */
 static const uint8_t *guns;
 static int nguns;
@@ -176,11 +207,13 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 {
 	bs_sim *s = bs_new(BW_G, 2 * team_size);
 	bw_stairs st;
-	int i, k, t, had[2][2] = { { 0, 0 }, { 0, 0 } }, cut = 0, fell = 0, stale = 0, alive = 0;
+	int i, k, t, had[2][2] = { { 0, 0 }, { 0, 0 } }, cut = 0, fell = 0, stale = 0, alive = 0, cells[2] = { -1, -1 };
+	team_game tg[2];
 	double whole[2] = { -1, -1 }, first_up[2] = { -1, -1 }, pick = -1, end[2], lng = 0;
 	static struct { int alive, raider, nades, floor[4][3], floors, high; double from, air; float near; bc_v3 at; const taken *lost; int kept; taken lost_to; } m[MEN];
 
 	memset(m, 0, sizeof m);
+	memset(tg, 0, sizeof tg);
 	for (i = 0; i < MEN; i++) bf_lose(&trail[i]);
 	memset(threw_raiding, 0, sizeof threw_raiding);
 	tooks = 0;
@@ -293,6 +326,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 				int n = bw_built(s, t + 1, w, &st);
 
 				if (had[t][w] - n >= 5) {
+					tg[t].cuts++;
 					const taken *by = took_near(s->time, 0.05, t == 0 ? 180.0f : 331.0f, (float)bw_row(w));
 
 					cut++;
@@ -303,6 +337,30 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 			}
 		}
 		if (k % 60 != 0) continue;
+		/* by team, each second: the blocks of its stairs (both, the
+		 * widening row too), its builders, its dead */
+		for (t = 0; t < 2; t++) {
+			int w, c = 0, x, z, y;
+
+			for (w = 0; w < 2; w++)
+				for (x = 0; x < 512; x++)
+					for (y = bw_row(w) - (w == 0); y <= bw_row(w) + 0; y++)
+						for (z = 0; z < 64; z++)
+							c += (y == bw_row(w) || y == BW_WIDE) && bw_cell(&st, t + 1, w, x, y, z) && bw_solid(s, x, y, z);
+			if (cells[t] >= 0) { if (c > cells[t]) tg[t].laid += c - cells[t]; else tg[t].lost += cells[t] - c; }
+			cells[t] = c;
+			if (k % 3600 == 0 && k / 3600 <= 5) tg[t].step[k / 3600] = (double)bw_built(s, t + 1, bw_best(s, t + 1, &st), &st) / st.n[t][bw_best(s, t + 1, &st)];
+		}
+		for (i = 0; i < 2 * team_size; i++) {
+			const bs_player *p = &s->p[i];
+			const bc_bot *b = bc_engine_bot(s->e, i);
+			char r[96];
+
+			if (!p->alive) { tg[p->team - 1].dead += 1.0; continue; }
+			if (!b) continue;
+			runs(b, r, sizeof r);
+			tg[p->team - 1].builders += strstr(r, "do build_part") || strstr(r, "do brace");
+		}
 		for (t = 0; t < 2; t++) {
 			if (whole[t] < 0 && (bw_whole(s, t + 1, 0, &st) || bw_whole(s, t + 1, 1, &st))) whole[t] = now;
 		}
@@ -340,6 +398,21 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 		if (first_up[t] >= 0) { up_n++; up_s += first_up[t]; }
 	}
 	pick_n += pick >= 0;
+	tg[0].kills = s->kills[1]; tg[1].kills = s->kills[2];
+	if (secs >= 300) for (t = 0; t < 2; t++) tg[t].step[5] = end[t];
+	if ((whole[0] >= 0) != (whole[1] >= 0)) {
+		int one = whole[0] >= 0 ? 0 : 1;
+
+		tg_add(&tg_sum[TG_ONE_WHOLE], &tg[one]);
+		tg_add(&tg_sum[TG_OTHER], &tg[1 - one]);
+		tg_games++;
+		tg_left_won += one == 0;
+	}
+	if (verbose)
+		for (t = 0; t < 2; t++) {
+			printf("seed %u team %d%s:", seed, t + 1, whole[t] >= 0 ? " (whole)" : "");
+			tg_print("", &tg[t], 1.0, secs);
+		}
 	caps += s->caps[1] + s->caps[2]; cap_g[game] = s->caps[1] + s->caps[2];
 	kills += s->kills[1] + s->kills[2];
 	kills_by[0] += s->kills[1]; kills_by[1] += s->kills[2];
@@ -412,6 +485,11 @@ int main(int argc, char **argv)
 	bf_print((const char *const[BF_GROUNDS]){ "the stair", "the platform", "the ground" }, 16);
 	printf("raiders: %d lives, mean %.0f s; came within 7 of the stair's weakest step in %d, 20 in %d, 60 in %d; shot %d, fell %d\n",
 	       lives, lives ? life_s / lives : 0.0, life_near[0], life_near[1], life_near[2], life_shot, life_fell);
+	if (tg_games) {
+		printf("by team, in the %d games of %d with one whole stair (the team 1 side in %d of them):\n", tg_games, n, tg_left_won);
+		tg_print("the one with it:", &tg_sum[TG_ONE_WHOLE], tg_games, secs);
+		tg_print("the other:", &tg_sum[TG_OTHER], tg_games, secs);
+	}
 	if (what_all) {
 		printf("while a team's stair was not whole (%.0f%% of its living men's time), they ran:\n", alive_s > 0 ? 100 * unfinished_s / alive_s : 0.0);
 		for (i = 0; i < whats && i < 24; i++) printf("  %5.1f%%  %s\n", 100.0 * what[i].n / what_all, what[i].name);
