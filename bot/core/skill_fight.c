@@ -202,6 +202,7 @@ static void strafe(bc_bot *b, bl_vec3 at, float flat, float hold, int melee, con
 	if (melee) { radial = 1.0f; side = 0.0f; }
 	if (stand) radial = f->orbit_bias;     /* neither nearer nor farther */
 
+	mx = my = 0.0f;                        /* still, unless a way is found below */
 	back = stand ? sqrtf((stand->x - me->pos.x) * (stand->x - me->pos.x) + (stand->y - me->pos.y) * (stand->y - me->pos.y)) : 0.0f;
 	if (back > STAND_R) {
 		/* off its stand: back over it, or (no floor that way) still */
