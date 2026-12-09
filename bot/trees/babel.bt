@@ -56,6 +56,8 @@ pick every=1 sticky=0.2 noise=0
 		do carry_home
 	option none stranded x20                  # no way from here: hold and watch, shoot from there
 		tree babel_stranded
+	option none far_shooter 2 x11             # a man shooting the team from afar, and it is one of the two sent after him: at him, by cover (the owner: "team-mates ... should clear me out")
+		tree babel_clear
 	option none under_fire x10                # being shot at
 		tree babel_under_fire
 	option none leader_ordered x6             # its leader (a person's build ping, a bot leader's order) wants a stair to a spot: a part of it each; none free for this one: by him. Over the fight in sight: in babel somebody is nearly always in sight, and an enemy in sight is shot at whatever it does (the building waits while he is)
@@ -325,6 +327,16 @@ pick every=1.5 sticky=0.3 noise=0.15
 		do throw_grenade
 	option none enemy_in_reach 3 x0.5         # he has just gone behind something: here, watching for him
 		do hold self 3
+
+# A man shooting the team from afar: by cover toward where his shots come
+# from, and at him -- him, and whoever it meets that it can hit.
+tree babel_clear:
+select
+	seq
+		if enemy_visible
+		do fight
+	do advance_by_cover far_shooter 12
+	do go_to far_shooter 4
 
 tree babel_stranded:
 select

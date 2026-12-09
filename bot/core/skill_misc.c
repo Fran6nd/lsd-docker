@@ -121,7 +121,7 @@ int bc_enemy_group(bc_bot *b, int n, float radius, bl_vec3 *out)
 enum { PL_SELF, PL_ENEMY, PL_GROUP, PL_LAST_SEEN, PL_NOISE, PL_THREAT, PL_SEARCH, PL_PING, PL_CALLER,
        PL_ORDER, PL_MATE, PL_LEADER, PL_COVER, PL_HOT, PL_ENEMY_AREA, PL_RUMOUR, PL_VANTAGE,
        PL_OWN_BASE, PL_ENEMY_BASE, PL_OWN_INTEL, PL_ENEMY_INTEL, PL_THIEF, PL_CARRIER, PL_INTERCEPT,
-       PL_COUNT };
+       PL_FAR_SHOOTER, PL_COUNT };
 
 static const struct { const char *name, *alias, *doc; } PLACES[PL_COUNT] = {
 	{ "self", NULL, "where it stands" },
@@ -148,6 +148,7 @@ static const struct { const char *name, *alias, *doc; } PLACES[PL_COUNT] = {
 	{ "thief", NULL, "the enemy who carries this team's intel (the world shows a carrier to everybody)" },
 	{ "carrier", NULL, "the team-mate who carries the other team's intel" },
 	{ "intercept", NULL, "where to cut the thief off on his way home" },
+	{ "far_shooter", NULL, "the man who lately shot one of its team from afar: where he is, if it sees him; else where the shots came from" },
 };
 /* and, beside those, any place a server script named: written `@name`
  * in a tree, set with place.<name>= (engine.c, THE BRIDGE) */
@@ -257,6 +258,13 @@ int bc_place_of(bc_bot *b, const char *name, bl_vec3 *out)
 	if (team < 1 || team > 2)
 		return 0;
 	switch (pl) {
+	case PL_FAR_SHOOTER: {
+		int p = bc_far_shooter(b, out);
+
+		if (p < 0) return 0;
+		if (b->senses.k[p].visible) *out = b->senses.k[p].pos;
+		return 1;
+	}
 	case PL_HOT:
 		if (e->now - e->hot_at[team - 1] > 60.0) return 0;
 		*out = e->hot[team - 1];

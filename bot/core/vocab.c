@@ -636,6 +636,14 @@ static float s_enemy_in_reach(void *bot, const bt_args *a)
 	/* (as enemy_visible: a while after he went behind something) */
 	return b->fight.reach_at > 0.0 && b->senses.n_visible == 0 && t < secs ? 1.0f - t / secs : 0.0f;
 }
+/* the man shooting its team from afar, and this bot one of the few after
+ * him (the duty `far_shooter`, claimed as `slot` claims one) */
+static float s_far_shooter(void *bot, const bt_args *a)
+{
+	bc_bot *b = bot;
+
+	return bc_far_shooter(b, NULL) >= 0 && bc_claim(b, "far_shooter", (int)(arg(a, 0, 2.0f) + 0.5f), 1) ? 1.0f : 0.0f;
+}
 static float s_harmful_water(void *bot, const bt_args *a) { (void)a; return bc_in_harmful_water(bot) ? 1.0f : 0.0f; }
 static float s_flank_open(void *bot, const bt_args *a) { (void)a; return bc_flank_open(bot) ? 1.0f : 0.0f; }
 static float s_rumour(void *bot, const bt_args *a) { bc_bot *b = bot; (void)a; return b->e->now < b->hunt.cd_until ? 0.0f : bc_rumour(b, NULL); }
@@ -1017,6 +1025,7 @@ static const word WORDS[] = {
 	{ VK_S, "under_fire", 1, { NOPT("secs", 4.0f) }, "1 just shot at (see the condition), falling to 0 over that many seconds (default 4)", NULL, s_under_fire, NULL, NULL, NULL },
 	{ VK_S, "pressed", NOARGS, "how hard pressed in a fight: 1 with no round left; else the health lost, times 1 when more enemies are in sight than itself and the team-mates within 20 (0 when not: hurt alone, or outnumbered alone, is a fight to face); 0 with nobody in sight and no round for 4 s", NULL, s_pressed, NULL, NULL, NULL },
 	{ VK_S, "enemy_in_reach", 1, { NOPT("secs", 0.0f) }, "1 with the enemy it would fight in sight and within its gun's opening range, a round left: one it can fire at from where it stands (`fight here`); with secs, for that long after he left its sight, fading to 0; else 0", NULL, s_enemy_in_reach, NULL, NULL, NULL },
+	{ VK_S, "far_shooter", 1, { NOPT("n", 2.0f) }, "1 while a man has lately shot one of its team from farther than 50 (the place far_shooter) and this bot is one of the n of the team (default 2) sent after him: a duty, claimed as `slot` claims one -- the first to ask keep it; else 0", NULL, s_far_shooter, NULL, NULL, NULL },
 	{ VK_S, "standoff", NOARGS, "1 when the nearest enemy in sight is within half its gun's opening range and farther than it would close to: one to stand and shoot at", NULL, s_standoff, NULL, NULL, NULL },
 	{ VK_S, "enemy_far", 1, { NOPT("voxels", 60.0f) }, "0 with an enemy in sight at arm's length, rising to 1 at that distance (default 60); 0 with none in sight", NULL, s_enemy_far, NULL, NULL, NULL },
 	{ VK_S, "mate_near", 1, { NOPT("voxels", 40.0f) }, "1 beside a team-mate, falling to 0.2 at that distance (default 40); 0 with none alive or one it just gave up following", NULL, s_mate_near, NULL, NULL, NULL },

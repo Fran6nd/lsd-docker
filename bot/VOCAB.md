@@ -163,6 +163,8 @@ For `option <trait> <score>`: 0 to 1, how much the situation calls for the optio
 - **`pressed`** -- how hard pressed in a fight: 1 with no round left; else the health lost, times 1 when more enemies are in sight than itself and the team-mates within 20 (0 when not: hurt alone, or outnumbered alone, is a fight to face); 0 with nobody in sight and no round for 4 s
 - **`enemy_in_reach [secs]`** -- 1 with the enemy it would fight in sight and within its gun's opening range, a round left: one it can fire at from where it stands (`fight here`); with secs, for that long after he left its sight, fading to 0; else 0
   - `secs`: a number; left out: 0
+- **`far_shooter [n]`** -- 1 while a man has lately shot one of its team from farther than 50 (the place far_shooter) and this bot is one of the n of the team (default 2) sent after him: a duty, claimed as `slot` claims one -- the first to ask keep it; else 0
+  - `n`: a number; left out: 2
 - **`standoff`** -- 1 when the nearest enemy in sight is within half its gun's opening range and farther than it would close to: one to stand and shoot at
 - **`enemy_far [voxels]`** -- 0 with an enemy in sight at arm's length, rising to 1 at that distance (default 60); 0 with none in sight
   - `voxels`: a number; left out: 60
@@ -393,3 +395,4 @@ on this map): the word that was given it then says so by its answer.
 - **`thief`** -- the enemy who carries this team's intel (the world shows a carrier to everybody)
 - **`carrier`** -- the team-mate who carries the other team's intel
 - **`intercept`** -- where to cut the thief off on his way home
+- **`far_shooter`** -- the man who lately shot one of its team from afar: where he is, if it sees him; else where the shots came from

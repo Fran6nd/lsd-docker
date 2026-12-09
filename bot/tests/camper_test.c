@@ -1,4 +1,5 @@
-/* camper_test.c -- a man camping far off, shooting a team down: answered.
+/* camper_test.c -- a man camping far off, shooting a team down: answered,
+ * called, cleared out.
  *
  * The owner, live (2026-12-09, babel): "when I camp 90 meters away from the
  * enemy tower they never fire back at me or try to attack me. But I can
@@ -7,38 +8,40 @@
  *
  * The world: babel_world.h, both stairs built. TEAM bots of team 1 play
  * babel; of team 2 there is one man, not a bot: on a tower CAMP voxels
- * from team 1's stair, a rifle, who shoots whoever of team 1 he sees,
- * as a good player does (on the body, a round every half second, never
- * out of rounds). Over SECS, measured: when he died, how many he killed,
- * the rounds fired at him, the pings put where he is, how many of team 1
- * came at him (within NEAR of his tower). What is held:
- *   - he is answered: ANSWERED rounds or more fired at him (2026-12-09,
- *     before the fix: 18 here, 7 to 10 at 100 to 105; a head with nothing to look at looked along
- *     its way, and a man past its opening range was not fired at);
- *   - he is called: a ping within 12 of him.
- * Said, not held yet: when he died, how many of team 1 came at him (the
- * team clearing him out is the next step). */
+ * from team 1's stair, a rifle, who shoots whoever of team 1 he sees, as
+ * a good player does (at the head, a round every half second, never out
+ * of rounds; HEAD=0 in the environment: at the chest). GAMES games, each
+ * with its own bots (CAMP=<voxels> moves him). In each, over SECS:
+ * when he died, how many he killed, the rounds fired at him, the pings put
+ * where he is, how many of team 1 came at him (within NEAR of his tower).
+ * What is held, over the games:
+ *   - he is answered: ANSWERED rounds or more fired at him a minute he
+ *     lives, over the games (before 2026-12-09: 3 a minute; a head looked
+ *     along its way, and a man past its opening range was not fired at);
+ *   - he is called: a ping within 12 of him, in every game;
+ *   - he is cleared out: dead within SECS in DEAD_MIN of the games or more;
+ *   - not by the whole team: GOERS_MAX at most came at him, in any game. */
 #include "babel_world.h"
 
 static int checks, failed;
 #define CHECK(c) do { checks++; if (!(c)) { failed++; printf("  FAILED %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
 
-enum { TEAM = 10, CAMPER = 40, SECS = 150, ANSWERED = 30 };
+enum { TEAM = 10, CAMPER = 40, SECS = 150, GAMES = 4, ANSWERED = 8, DEAD_MIN = 3, GOERS_MAX = 4 };
 static float CAMP = 90.0f;
 static const float NEAR = 30.0f;
 
-int main(void)
+typedef struct { double dead_at; int kills, answered, called, goers; } camp_game;
+
+static camp_game play(uint32_t seed, int head)
 {
 	bs_sim *s = bs_new(BW_G, CAMPER + 1);
 	bw_stairs st;
-	int i, k, kills = 0, answered = 0, called = 0, came[TEAM] = { 0 }, goers = 0, was[TEAM], shots[TEAM];
-	float cx, cy;
-	double dead_at = -1.0;
-	int top;
+	camp_game g;
+	int i, k, came[TEAM] = { 0 }, was[TEAM], shots[TEAM], top;
+	float cx = 186.5f, cy = 255.5f + CAMP;
 
-	if (getenv("CAMP")) CAMP = (float)atof(getenv("CAMP"));
-	printf("babel: a man camping %.0f voxels from team 1's stair, shooting them\n", (double)CAMP);
-	cx = 186.5f; cy = 255.5f + CAMP;
+	memset(&g, 0, sizeof g);
+	g.dead_at = -1.0;
 	bw_hills(s);
 	bw_lay(s, 1, &st);
 	top = bw_ground(s, (int)cx, (int)cy) - 12;
@@ -48,7 +51,8 @@ int main(void)
 	bw_tell(s, &st);
 	s->respawn = 5.0;
 	for (i = 0; i < TEAM; i++) {
-		bs_add(s, i, 1, 1, 10, BL_GUN_RIFLE, 7300u + (uint32_t)i * 13u, 150.5f + (float)(i % 5) * 3.0f, 248.5f + (float)(i / 5) * 8.0f, 1.0f, 0.0f);
+		bs_add(s, i, 1, 1, 10, BL_GUN_RIFLE, seed * 1000u + (uint32_t)i * 13u, 150.5f + (float)(i % 5) * 3.0f,
+		       248.5f + (float)(i / 5) * 8.0f, 1.0f, 0.0f);
 		was[i] = 1;
 		shots[i] = 0;
 	}
@@ -61,7 +65,7 @@ int main(void)
 		if (k % 60 == 0) bw_tell(s, &st);
 		c->script_fire = 0;
 		if (c->alive) {
-			/* the camper: the nearest of them he sees, on the body */
+			/* the camper: the nearest of them he sees, aimed at */
 			float best = 128.0f;
 			int t = -1;
 
@@ -73,7 +77,7 @@ int main(void)
 			}
 			if (t >= 0) {
 				float dx = s->p[t].body.pos.x - c->body.pos.x, dy = s->p[t].body.pos.y - c->body.pos.y;
-				float dz = s->p[t].body.pos.z - c->body.pos.z, l = sqrtf(dx * dx + dy * dy + dz * dz);
+				float dz = s->p[t].body.pos.z + (head ? 0.0f : 1.0f) - c->body.pos.z, l = sqrtf(dx * dx + dy * dy + dz * dz);
 
 				c->ori.x = dx / l; c->ori.y = dy / l; c->ori.z = dz / l;
 				c->tool = BL_TOOL_GUN;
@@ -86,24 +90,49 @@ int main(void)
 			const bc_bot *b = bc_engine_bot(s->e, i);
 			float dx = s->p[i].body.pos.x - cx, dy = s->p[i].body.pos.y - cy;
 
-			if (b && b->wish.fire_pid == CAMPER) answered += s->p[i].shots - shots[i];
+			if (b && b->wish.fire_pid == CAMPER) g.answered += s->p[i].shots - shots[i];
 			shots[i] = s->p[i].shots;
-			if (was[i] && !s->p[i].alive && s->p[i].hit_by == CAMPER) kills++;
+			if (was[i] && !s->p[i].alive && s->p[i].hit_by == CAMPER) g.kills++;
 			was[i] = s->p[i].alive;
 			if (s->p[i].alive && dx * dx + dy * dy < NEAR * NEAR) came[i] = 1;
 		}
-		if (s->pings && fabsf(s->last_ping_at.x - cx) < 12.0f && fabsf(s->last_ping_at.y - cy) < 12.0f) called++;
-		if (dead_at < 0.0 && !s->p[CAMPER].alive) {
-			dead_at = s->time;
+		if (s->pings && fabsf(s->last_ping_at.x - cx) < 12.0f && fabsf(s->last_ping_at.y - cy) < 12.0f) g.called = 1;
+		if (g.dead_at < 0.0 && !s->p[CAMPER].alive) {
+			g.dead_at = s->time;
 			s->p[CAMPER].respawn_at = 1e9;      /* (and he stays dead) */
 		}
 	}
-	for (i = 0; i < TEAM; i++) goers += came[i];
-	printf("  dead at %.0f s (-1: alive); he killed %d; rounds fired at him %d; pings at him %s; came at him %d of %d\n",
-	       dead_at, kills, answered, called ? "yes" : "none", goers, TEAM);
-	CHECK(answered >= ANSWERED);
-	CHECK(called);
+	for (i = 0; i < TEAM; i++) g.goers += came[i];
 	bs_free(s);
+	return g;
+}
+
+int main(void)
+{
+	int k, head = !getenv("HEAD") || atoi(getenv("HEAD")) != 0, dead = 0, answered = 0, called = 0, goers = 0, kills = 0;
+	double lived = 0.0;
+
+	if (getenv("CAMP")) CAMP = (float)atof(getenv("CAMP"));
+	printf("babel: a man camping %.0f voxels from team 1's stair, shooting them at the %s, %d games\n", (double)CAMP,
+	       head ? "head" : "chest", GAMES);
+	for (k = 0; k < GAMES; k++) {
+		camp_game g = play(73u + (uint32_t)k, head);
+
+		printf("  game %d: dead at %.0f s (-1: alive); he killed %d; rounds fired at him %d; pings at him %s; came at him %d of %d\n",
+		       k, g.dead_at, g.kills, g.answered, g.called ? "yes" : "none", g.goers, TEAM);
+		dead += g.dead_at > 0.0;
+		answered += g.answered;
+		lived += g.dead_at > 0.0 ? g.dead_at : (double)SECS;
+		called += g.called;
+		kills += g.kills;
+		if (g.goers > goers) goers = g.goers;
+	}
+	printf("  dead in %d of %d games, %.1f of team 1 killed by him a game, %.1f rounds at him a minute he lived, called in %d, at most %d came at him\n",
+	       dead, GAMES, (double)kills / GAMES, 60.0 * answered / lived, called, goers);
+	CHECK(60.0 * answered / lived >= ANSWERED);
+	CHECK(called == GAMES);
+	CHECK(dead >= DEAD_MIN);
+	CHECK(goers <= GOERS_MAX);
 	printf("%d checks, %d failed\n", checks, failed);
 	return failed != 0;
 }
