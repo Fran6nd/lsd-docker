@@ -751,6 +751,17 @@ int bc_body_in(const bc_engine *e, const bc_bot *self, int x, int y, int z);
  * every build of a bot's goes out here, and none goes into another man.
  * 1 sent, 0 somebody stands there: asked again when he has gone. */
 int bc_send_build(bc_bot *b, int x0, int y0, int z0, int x1, int y1, int z1, int route);
+/* A DIG, and the spade's swing: every dig of a bot's goes out by
+ * bc_send_dig, and no edit of a bot's takes down the team's own structure
+ * (bc_parts_for) or a team-mate's floor (bc_dig_drops_team) -- but a word
+ * whose purpose is to take things down (BC_DIG_TAKE_DOWN: fell). 1 sent, 0
+ * held. bc_swing_ok: may a swing of the spade along `ori` go out -- it hits
+ * an enemy in reach, or digs what it meets, as the server swings
+ * (lib_botlink, trigger), and that dig would be sent (skill_move.c) */
+enum { BC_DIG_KEEP = 0, BC_DIG_TAKE_DOWN = 1 };
+int bc_dig_drops_team(bc_bot *b, int x, int y, int z);
+int bc_send_dig(bc_bot *b, int x, int y, int z, int route, int purpose);
+int bc_swing_ok(bc_bot *b, bl_vec3 ori);
 /* A LEADER's order: the blueprint "order<pid>" his squad builds. A
  * structure (a prefab) set on the solid voxel (x, y, z), its front toward
  * him (look: the way from him to it); "stairs", a stair from where he

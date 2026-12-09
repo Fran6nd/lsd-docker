@@ -839,3 +839,12 @@ these rules.
   another man; brain_sim counts those that do (`into_man`). Into the
   builder himself it does not look (2026-12-03: 1600 in 64 babel games,
   nearly all a shoulder's width of the step he is about to climb).
+- Every dig of a bot's goes out by `bc_send_dig` (skill_move.c): a route's,
+  a word's (edit_voxel), the one out of a notch (dig_out). It takes no voxel
+  whose fall would take the team's own structure (`bc_parts_for`) or a
+  team-mate's floor (`bc_dig_drops_team`, the server's collapse run on the
+  bot's map); only `fell`, whose purpose is to take things down, may. The
+  spade's swing, which digs what it meets when it meets no man, is held by
+  the same rule in engine.c's act() (`bc_swing_ok`, the server's swing ray).
+  babelgames lists, for falls under one's own team's dig, what the digger
+  ran (2026-12-09: all 28 of them were `fight here`'s swings).

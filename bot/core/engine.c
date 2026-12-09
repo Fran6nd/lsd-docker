@@ -2804,6 +2804,14 @@ static void act(bc_engine *e, bc_bot *b, float dt)
 		keys &= (uint8_t)~(15 | BL_K_JUMP | BL_K_SPRINT);
 	b->keys_prev = keys;
 
+	/* THE SPADE'S SWING: a swing that meets no man digs what it meets, and
+	 * that dig is the bot's as any other -- not one that takes down the
+	 * team's own structure or a team-mate's floor (brain.h, A DIG; babel,
+	 * 2026-12-09: a man fighting at the platform's edge swung at the voxel
+	 * that held it to the stair, and 13 of his own fell with it) */
+	if ((mouse & BL_M_PRIMARY) && tool == BL_TOOL_SPADE && me->tool == BL_TOOL_SPADE && !bc_swing_ok(b, ori))
+		mouse &= (uint8_t)~BL_M_PRIMARY;
+
 	b->out.life = me->life;
 	b->out.keys = keys;
 	b->out.mouse = mouse;

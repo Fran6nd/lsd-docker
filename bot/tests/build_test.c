@@ -1280,8 +1280,116 @@ static void test_no_dig_under_a_mate(void)
 	CHECK(through > 0.0);                                   /* and through all the same: another way, or once he has gone */
 }
 
+/* THE SPADE'S SWING digs what it meets when it meets no man (lib_botlink,
+ * trigger): not what holds up a team-mate or the team's own structure, as no
+ * dig of a bot's does (brain.h, A DIG) -- babel, 2026-12-09: a man fighting
+ * at the platform's edge swung at the voxel that held it to the stair, and
+ * 13 of his own fell. Still swung: at a man in reach, at a block of nobody's
+ * or of the enemy's. A wall across a lane, three high, a ledge on it held up
+ * by it alone; the bot before the wall, its spade out. */
+static bl_vec3 swing_at(const bs_sim *s, int pid, float x, float y, float z)
+{
+	bl_vec3 d;
+	float l;
+
+	d.x = x - s->p[pid].body.pos.x; d.y = y - s->p[pid].body.pos.y; d.z = z - s->p[pid].body.pos.z;
+	l = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+	d.x /= l; d.y /= l; d.z /= l;
+	return d;
+}
+
+static void test_swing_takes_nothing_of_its_own(void)
+{
+	bs_sim *s = bs_new(G, 4);
+	bc_bot *b;
+	bl_vec3 wall;
+	int on_ledge, alone, at_man, ours, theirs;
+
+	printf("the spade's swing takes nothing its own team stands on or built\n");
+	s->have_tents = 1;
+	s->tent[0].x = 160.5f; s->tent[0].y = 240.5f; s->tent[0].z = (float)G - 2.25f;
+	s->tent[1].x = 320.5f; s->tent[1].y = 240.5f; s->tent[1].z = (float)G - 2.25f;
+	bs_box(s, 185, 239, G - 3, 215, 239, G - 1, 1);
+	bs_box(s, 185, 241, G - 3, 215, 241, G - 1, 1);
+	bs_box(s, 200, 240, G - 3, 200, 240, G - 1, 1);         /* the wall */
+	bs_box(s, 200, 240, G - 4, 206, 240, G - 4, 1);         /* the ledge on it */
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nwait 60\n");
+	bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, 5, 198.5f, 240.5f, 1, 0);
+	bs_add(s, 1, 0, 1, 6, BL_GUN_RIFLE, 6, 204.5f, 240.5f, 1, 0);       /* a team-mate on the ledge */
+	bs_run(s, 1.0);
+	b = (bc_bot *)(uintptr_t)bc_engine_bot(s->e, 0);
+	wall = swing_at(s, 0, 200.5f, 240.5f, (float)G - 2.5f);     /* the wall's middle voxel */
+	on_ledge = bc_swing_ok(b, wall);
+	bs_add(s, 2, 0, 2, 6, BL_GUN_RIFLE, 7, 199.6f, 240.5f, -1, 0);      /* a man of theirs between */
+	bs_run(s, 0.2);
+	at_man = bc_swing_ok(b, swing_at(s, 0, 200.5f, 240.5f, (float)G - 2.5f));
+	s->p[1].hp = 0; s->p[2].hp = 0;
+	bs_hurt(s, 1, 200, BL_NO_PLAYER, wall, 0);
+	bs_hurt(s, 2, 200, BL_NO_PLAYER, wall, 0);
+	bs_run(s, 0.2);
+	alone = bc_swing_ok(b, swing_at(s, 0, 200.5f, 240.5f, (float)G - 2.5f));
+	bs_set(s, BL_NO_PLAYER, "blueprint.theirs@2=203 240 36; 204 240 36");
+	bs_run(s, 0.2);
+	theirs = bc_swing_ok(b, swing_at(s, 0, 200.5f, 240.5f, (float)G - 2.5f));
+	bs_set(s, BL_NO_PLAYER, "blueprint.ours@1=203 240 36; 204 240 36");
+	bs_run(s, 0.2);
+	ours = bc_swing_ok(b, swing_at(s, 0, 200.5f, 240.5f, (float)G - 2.5f));
+	printf("  at the wall: a team-mate on the ledge it holds %d, a man of theirs in reach %d, nobody on it %d, "
+	       "the ledge theirs %d, the ledge ours %d (1: swung)\n", on_ledge, at_man, alone, theirs, ours);
+	CHECK(!on_ledge);
+	CHECK(at_man);
+	CHECK(alone);
+	CHECK(theirs);
+	CHECK(!ours);
+	bs_free(s);
+}
+
+/* OUT FROM UNDER ITS OWN STAIR without cutting it: a man crouched in a
+ * notch two high whose ceiling is a part of his team's structure gets out
+ * by a route -- crouched, a step aside -- and digs nothing of it (babel,
+ * 2026-12-09: dig_out cut the step over a man's head; held by the rule of
+ * digs, it was left with no way out at all, 128 s). */
+static void test_out_from_under_its_stair(void)
+{
+	bs_sim *s = bs_new(G, 4);
+	int i, out = -1;
+
+	printf("out from under its own stair, nothing of it dug\n");
+	s->have_tents = 1;
+	s->tent[0].x = 160.5f; s->tent[0].y = 240.5f; s->tent[0].z = (float)G - 2.25f;
+	s->tent[1].x = 320.5f; s->tent[1].y = 240.5f; s->tent[1].z = (float)G - 2.25f;
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "edit=all");
+	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+	bs_set(s, BL_NO_PLAYER, "blueprint.ours@1=199 240 37; 200 240 37; 201 240 37");
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\ndo crouch 30\n");
+	bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, 5, 200.5f, 240.5f, 1, 0);
+	bs_run(s, 1.5);
+	bs_block(s, BL_NO_PLAYER, 200, 239, G - 1, BL_B_BUILD);  /* (something for the steps to stick to) */
+	for (i = 199; i <= 201; i++) {
+		bs_box(s, i, 239, G - 3, i, 239, G - 2, 1);
+		bs_block(s, BL_NO_PLAYER, i, 240, G - 3, BL_B_BUILD);  /* the stair's steps, over his head */
+	}
+	say_place(s, "far", 200.5f, 248.5f, (float)G - 2.25f);
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo go_to @far\n\twait 1\n");
+	for (i = 0; i < 60 * 30 && out < 0; i++) {
+		bs_step(s);
+		if (s->p[0].body.pos.y > 245.0f) out = i;
+	}
+	printf("  crouched under it: out %s %.1f s; the steps over him still there: %d %d %d\n", out >= 0 ? "after" : "not in",
+	       (out >= 0 ? out : i) / 60.0, bc_map_solid(s->truth, 199, 240, G - 3), bc_map_solid(s->truth, 200, 240, G - 3),
+	       bc_map_solid(s->truth, 201, 240, G - 3));
+	CHECK(out >= 0);
+	CHECK(bc_map_solid(s->truth, 199, 240, G - 3) && bc_map_solid(s->truth, 200, 240, G - 3) && bc_map_solid(s->truth, 201, 240, G - 3));
+	bs_free(s);
+}
+
 int main(void)
 {
+	test_out_from_under_its_stair();
+	test_swing_takes_nothing_of_its_own();
 	test_no_dig_under_a_mate();
 	test_no_block_into_a_man();
 	test_dig_at();

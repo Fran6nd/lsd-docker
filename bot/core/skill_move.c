@@ -57,6 +57,7 @@
 #include <string.h>
 
 #include "brain.h"
+#include "lsd_core.h"
 
 static const double FAIL_TTL = 30.0;
 static const double UNREACHABLE_SECS = 5.0;
@@ -275,21 +276,17 @@ static int dig_out(bc_bot *b)
 		eye[0] = me->pos.x; eye[1] = me->pos.y; eye[2] = me->pos.z;
 		if (!bc_nav_sees_edit_from(e->map, floor, eye, x, y, z, 0))
 			return 0;
+		/* not out through what holds the team's structure up (brain.h, A
+		 * DIG): the way out is then the routes' -- crouched, or a step
+		 * aside, as a player gets out from under his own stair */
+		if (bc_dig_drops_team(b, x, y, z))
+			return 0;
 		b->wish.move = BC_MOVE_NONE;
 		b->wish.tool = BL_TOOL_SPADE;
 		b->wish.look = BC_LOOK_POINT;
 		b->wish.look_at.x = (float)x + 0.5f; b->wish.look_at.y = (float)y + 0.5f; b->wish.look_at.z = (float)z + 0.5f;
-		if (me->tool == BL_TOOL_SPADE && e->now >= mv->edit_at) {
-			bl_ac_block ac;
-
-			memset(&ac, 0, sizeof ac);
-			ac.x = (int16_t)x; ac.y = (int16_t)y; ac.z = (int16_t)z;
-			ac.action = BL_B_DESTROY;
-			if (e->host.action)
-				e->host.action(e->host.ctx, BL_AC_BLOCK, b->pid, &ac, sizeof ac);
-			bc_edit_sent(b, x, y, z, x, y, z, 0, 1);
+		if (me->tool == BL_TOOL_SPADE && e->now >= mv->edit_at && bc_send_dig(b, x, y, z, 1, BC_DIG_KEEP))
 			mv->edit_at = e->now + 0.4;
-		}
 		return 1;
 	}
 	return 0;
@@ -962,7 +959,7 @@ int bc_send_build(bc_bot *b, int x0, int y0, int z0, int x1, int y1, int z1, int
 	return 1;
 }
 
-/* A DIG OF A ROUTE'S THAT TAKES APART WHAT THE TEAM BUILT: would taking
+/* A DIG THAT TAKES APART WHAT THE TEAM BUILT: would taking
  * (x, y, z) drop any of the team's structures (bc_parts_for: its
  * blueprints' voxels), or a team-mate's floor -- the voxel itself, or the
  * mass the server drops with it (cull.h)? The planner keeps routes off the
@@ -971,7 +968,7 @@ int bc_send_build(bc_bot *b, int x0, int y0, int z0, int x1, int y1, int z1, int
  * men on it with them (2026-12-09, babel: 6 falls in 128 games). A way
  * somewhere does not take apart what the team built. The bot's own floor
  * is not counted (its dig down takes it). */
-static int dig_drops_team(bc_bot *b, int x, int y, int z)
+int bc_dig_drops_team(bc_bot *b, int x, int y, int z)
 {
 	static int on[BC_FLOORS_MAX + BC_NAV_PROTECT_MAX][3];
 	bc_engine *e = b->e;
@@ -1011,16 +1008,62 @@ static int dig_drops_team(bc_bot *b, int x, int y, int z)
 	return hit;
 }
 
-static void send_dig(bc_bot *b, int x, int y, int z)
+/* (brain.h, A DIG) the one door every dig of a bot's goes out by: a
+ * route's, a word's, the one out of a notch */
+int bc_send_dig(bc_bot *b, int x, int y, int z, int route, int purpose)
 {
 	bl_ac_block a;
 
+	if (purpose != BC_DIG_TAKE_DOWN && bc_dig_drops_team(b, x, y, z))
+		return 0;
 	memset(&a, 0, sizeof a);
 	a.x = (int16_t)x; a.y = (int16_t)y; a.z = (int16_t)z;
 	a.action = BL_B_DESTROY;
 	if (b->e->host.action)
 		b->e->host.action(b->e->host.ctx, BL_AC_BLOCK, b->pid, &a, sizeof a);
-	bc_edit_sent(b, x, y, z, x, y, z, 0, 1);
+	bc_edit_sent(b, x, y, z, x, y, z, 0, route);
+	return 1;
+}
+
+/* Would a swing along `dir` from the eye hit man `i` (the server's melee,
+ * as brain_sim's bs_ray_hits measures a hit: the line within 0.45 of his
+ * axis, between his head and his soles, within `range` across)? */
+static int swing_hits(const bc_engine *e, bl_vec3 at, bl_vec3 dir, int i, float range)
+{
+	const bl_player *p = &e->w.players[i];
+	float h = dir.x * dir.x + dir.y * dir.y, t, cx, cy, cz, zrel;
+
+	if (h < 1e-9f)
+		return 0;
+	t = ((p->pos.x - at.x) * dir.x + (p->pos.y - at.y) * dir.y) / h;
+	if (t <= 0.0f || t > range)
+		return 0;
+	cx = at.x + dir.x * t; cy = at.y + dir.y * t; cz = at.z + dir.z * t;
+	zrel = cz - p->pos.z;
+	return (cx - p->pos.x) * (cx - p->pos.x) + (cy - p->pos.y) * (cy - p->pos.y) <= 0.45f * 0.45f &&
+	       zrel >= -0.45f && zrel <= ((p->flags & BL_F_CROUCH) ? 1.35f : 2.25f) &&
+	       bc_sight_clear(e->map, at, (bl_vec3){ cx, cy, cz });
+}
+
+int bc_swing_ok(bc_bot *b, bl_vec3 ori)
+{
+	bc_engine *e = b->e;
+	const bl_player *me = bc_me(b);
+	float a[3], to[3];
+	int i, hit[3];
+
+	if (!e->have_map)
+		return 1;
+	for (i = 0; i < BL_MAX_PLAYERS; i++)
+		if (i != b->pid && e->w.players[i].state == BL_ALIVE && e->w.players[i].team != me->team &&
+		    swing_hits(e, me->pos, ori, i, 3.0f))
+			return 1;                   /* a man: the swing is for him */
+	/* nobody: the server digs what the swing meets (lib_botlink, trigger) */
+	a[0] = me->pos.x; a[1] = me->pos.y; a[2] = me->pos.z;
+	to[0] = a[0] + ori.x * 3.5f; to[1] = a[1] + ori.y * 3.5f; to[2] = a[2] + ori.z * 3.5f;
+	if (!bc_lsd_cast_ray(e->map, a, to, hit) || hit[2] >= BC_MAP_GROUND_Z || !bc_map_in(hit[0], hit[1], hit[2]))
+		return 1;
+	return !bc_dig_drops_team(b, hit[0], hit[1], hit[2]);
 }
 
 /* A bridge's steps ahead that make one straight line from (x, y, z). */
@@ -1065,11 +1108,14 @@ static void do_edit(bc_bot *b, const bc_nav_cmd *cmd)
 
 	mv->edit_tool = (uint8_t)tool;
 	mv->tool_grace = e->now + 1.0;          /* aosbot kToolGraceSec */
-	mv->edit_held = (uint8_t)(cmd->edit == BC_NAV_EDIT_DIG && dig_drops_team(b, cmd->ex, cmd->ey, cmd->ez));
-	if (me->tool != tool || e->now < mv->edit_at || mv->edit_held)
-		return;                         /* (held: not while he is up there) */
+	if (cmd->edit != BC_NAV_EDIT_DIG)
+		mv->edit_held = 0;
+	if (me->tool != tool || e->now < mv->edit_at)
+		return;
 	if (cmd->edit == BC_NAV_EDIT_DIG) {
-		send_dig(b, cmd->ex, cmd->ey, cmd->ez);
+		mv->edit_held = (uint8_t)!bc_send_dig(b, cmd->ex, cmd->ey, cmd->ez, 1, BC_DIG_KEEP);
+		if (mv->edit_held)
+			return;                     /* (held: not while it takes down what the team built) */
 		mv->edit_at = e->now + (double)(mv->pol.dig_secs < 0.26f ? 0.26f : mv->pol.dig_secs);
 	} else if (try_line(b, cmd)) {
 		mv->edit_at = e->now + (double)(mv->pol.build_secs < 0.52f ? 0.52f : mv->pol.build_secs);

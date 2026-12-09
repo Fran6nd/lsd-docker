@@ -281,15 +281,8 @@ static bt_status edit_voxel(bc_bot *b, int x, int y, int z, int build, double se
 			}
 			if (!bc_send_build(b, x, y, z, to.x, to.y, to.z, 0))
 				return BT_RUNNING;      /* somebody in it: when he has gone */
-		} else {
-			bl_ac_block ac;
-
-			memset(&ac, 0, sizeof ac);
-			ac.x = (int16_t)x; ac.y = (int16_t)y; ac.z = (int16_t)z;
-			ac.action = BL_B_DESTROY;
-			if (e->host.action)
-				e->host.action(e->host.ctx, BL_AC_BLOCK, b->pid, &ac, sizeof ac);
-			bc_edit_sent(b, x, y, z, x, y, z, 0, 0);
+		} else if (!bc_send_dig(b, x, y, z, 0, b->bld.fell ? BC_DIG_TAKE_DOWN : BC_DIG_KEEP)) {
+			return BT_RUNNING;          /* (it would take down the team's own: held; fell's cut may) */
 		}
 		b->bld.edit_at = e->now + (build ? 0.5 : 0.4);
 	}
