@@ -241,6 +241,15 @@ function mod.late.on_tool_change(pid, tool)
 	end
 end
 
+-- no reward for a zombie, earned or free (lib_rewards asks this)
+function mod.rewards_for(pid)
+	if (is_zombie(pid)) then
+		return false;
+	end
+	local below = mod.next.rewards_for;
+	return below == nil or below(pid);
+end
+
 -- not chaining is the veto: no grenade of a zombie's is thrown
 function mod.on_grenade(pid, pos, vel, fuse)
 	if (is_zombie(pid)) then return; end

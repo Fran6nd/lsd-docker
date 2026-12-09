@@ -293,6 +293,20 @@ rewards_enabled = true;
 NOW = NOW + 2; mod.after.tick();
 check(inventory_kinds().rocket ~= nil, "on again: the items are back");
 
+print("\n8b2. a player a mode says may hold none (rewards_for: zombie's horde)");
+local own_for = rewards_for;
+rewards_for = function(pid) return pid ~= 0; end
+empty(0);
+for i = 1, 30 do kill(0, 2); end
+capture(0);
+check(total(0) == 0, "he earns nothing, by kills or captures");
+rewards_free = true;
+NOW = NOW + 2; mod.after.tick();
+check(total(0) == 0 and inventory_count(1, "rocket") ~= 0, "nor is given every reward when they are free; the others are");
+rewards_free = false;
+NOW = NOW + 2; mod.after.tick();
+rewards_for = own_for;
+
 print("\n8c. a gamemode that gives none (gamemode_rewards = false): off, the setting untouched");
 gamemode_rewards = false;
 NOW = NOW + 2; mod.after.tick();

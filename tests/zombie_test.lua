@@ -319,6 +319,7 @@ local function told_of(key, pid)
 	return v;
 end
 check(zombie_dig == true, "zombie_dig is on by default: a man out of their reach is not safe");
+check(mod.rewards_for(zp) == false and mod.rewards_for(0) == true, "a zombie holds no reward; a survivor may");
 check(may_edit_block(zp, at, 1) == true, "so by default a zombie digs");
 check(may_edit_block(zp, at, 0) == false, "and builds nothing, ever");
 check(may_edit_block(0, at, 0) == true and may_edit_block(0, at, 1) == true, "a person edits as the mode below says");

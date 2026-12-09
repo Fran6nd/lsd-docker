@@ -364,7 +364,7 @@ on a server set up before, by the next start after an update
 (`lsdctl init`). It stays applied, never required: a client without it
 plays as ever, both teams on its scoreboard.
 
-A zombie holds the spade and nothing else: the server gives it no round
+A zombie never holds a reward, earned or free (the mode answers lib_rewards' `rewards_for`). A zombie holds the spade and nothing else: the server gives it no round
 at every spawn, forces the spade whatever tool is asked for, stops its
 grenades, and refuses every block it would put. Its tree runs at the
 nearest man, seen or not, and hits him: `fight`

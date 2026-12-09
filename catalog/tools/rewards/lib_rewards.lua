@@ -238,9 +238,15 @@ local function draw()
 	return pool[#pool] and pool[#pool].e;
 end
 
+-- WHO MAY HOLD REWARDS: everybody, unless a mode says otherwise for a
+-- player (zombie: its horde). Asked before any is given, earned or free.
+function mod.impl.rewards_for(pid)
+	return true;
+end
+
 local function award(pid, n)
-	if (not enabled() or rewards_free) then
-		return false; -- off, or everybody holds everything already
+	if (not enabled() or rewards_free or not rewards_for(pid)) then
+		return false; -- off, everybody holds everything already, or not his to hold
 	end
 	local given = 0;
 	for _ = 1, n do
@@ -399,6 +405,9 @@ register_command(cmd, mod);
 -- joins too, within the second -- taken back when it is turned off
 local was_free = false;
 local function free_for(pid)
+	if (not rewards_for(pid)) then
+		return;
+	end
 	for _, e in ipairs(menu()) do
 		if (offered(e) and inventory_count(pid, e.key) ~= INFINITE) then
 			inventory_give(pid, e.key, INFINITE);
