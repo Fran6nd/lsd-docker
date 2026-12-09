@@ -1,6 +1,7 @@
 -- kraken.lua -- One crew against a kraken the server builds out of blocks
 -- Copyright (C) 2026 Fran6nd. GPL-3.0-or-later; see LICENSE.
--- A port of kraken_v2 (hompy; thepolm3, lecom, JohnRambozo, Monstarules; Night-Stalkers 2020, GPLv3)
+-- An adaptation of kraken(hompy; thepolm3, lecom, JohnRambozo, Monstarules, maybe others?)
+-- Based upon a reverse engineering of existing intances.
 --
 -- ctf underneath, for the one team the protocol can show and a tent to
 -- restock at; both intels are parked in corners and nobody picks one up.
