@@ -87,8 +87,9 @@
 -- and that is all there is to it for a player presented before he first
 -- spawns. Two cases are left: a player who is already standing when
 -- teams_show is called, and a client that agrees to the extension after
--- it was told of the players on their real teams, which is every
--- client's first map. Nothing is respawned for either. The client is
+-- it was told of the players on their real teams: one whose answer
+-- came after lib_ext stopped waiting for it (ext_negotiation_wait).
+-- Nothing is respawned for either. The client is
 -- OWED the player, and is given him at his next TELEPORT: set_position,
 -- the one way this server moves a player in place (bot_teleport, the
 -- range's swap, /tp, an elevator), which tells the others nothing but
@@ -876,10 +877,16 @@ function mod.after.send_state(pid)
 	sync(pid);
 end
 
--- And the other order, which is every client's first map: the version
--- request rides that map's StateData, so the client agrees after both
+-- And the other order: a client whose answer came after lib_ext
+-- stopped waiting for it (ext_negotiation_wait) agrees after both
 -- hooks above found it had not yet. Both packets go now.
 local function on_ready(pid)
+	-- lib_ext held this client's players and State Data for its answer
+	-- (NEGOTIATE FIRST) and has just sent them: the sequence above ran
+	-- with the extension agreed, in the spec's order, and owes nothing
+	if (synced[pid]) then
+		return;
+	end
 	send_teams(pid);
 	owe_everyone(pid);
 	give_owed(pid);
