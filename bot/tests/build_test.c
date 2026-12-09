@@ -1220,8 +1220,69 @@ static void test_no_block_into_a_man(void)
 	CHECK(!before && after);
 }
 
+/* NO DIG UNDER A TEAM-MATE: a route that digs its way through takes no
+ * voxel whose fall would take a team-mate down with it -- the server
+ * drops what a dig leaves hanging (cull.h), and he falls with it -- as
+ * dig_weakest takes none (2026-12-09, babel: 5 men in 64 games fell from
+ * their own stair when a route dug what held it). A lane walled on both
+ * sides, a wall three high across it, and on the wall a ledge over the lane
+ * a team-mate stands on, held up by the wall alone: the route takes none of
+ * it while he is up there -- another way, or the same once he has gone. */
+static void dig_under_a_mate(int mate, int *fell, double *through)
+{
+	bs_sim *s = bs_new(G, 4);
+	int i;
+
+	s->have_tents = 1;
+	s->tent[0].x = 160.5f; s->tent[0].y = 240.5f; s->tent[0].z = (float)G - 2.25f;
+	s->tent[1].x = 320.5f; s->tent[1].y = 240.5f; s->tent[1].z = (float)G - 2.25f;
+	bs_box(s, 185, 239, G - 3, 215, 239, G - 1, 1);         /* the lane's sides, three high */
+	bs_box(s, 185, 241, G - 3, 215, 241, G - 1, 1);
+	bs_box(s, 200, 240, G - 3, 200, 240, G - 1, 1);         /* the wall across it */
+	bs_box(s, 200, 240, G - 4, 206, 240, G - 4, 1);         /* the ledge on it, over the lane */
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "edit=dig");
+	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+	say_place(s, "far", 212.5f, 240.5f, (float)G - 2.25f);
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo go_to @far\n\twait 1\n");
+	bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, 5, 192.5f, 240.5f, 1, 0);
+	if (mate)
+		bs_add(s, 1, 0, 1, 6, BL_GUN_RIFLE, 6, 204.5f, 240.5f, 1, 0);       /* on the ledge (spawned onto its top) */
+	*fell = 0;
+	*through = -1.0;
+	for (i = 0; i < 60 * 60 && *through < 0.0; i++) {
+		if (mate && i == 60 * 20 && s->p[1].alive) {
+			bl_vec3 at = { 0.0f, 0.0f, 0.0f };
+
+			bs_hurt(s, 1, 200, BL_NO_PLAYER, at, 0);        /* he goes (shot elsewhere) */
+		}
+		bs_step(s);
+		if (mate && i < 60 * 20 && (!s->p[1].alive || bc_body_feet(&s->p[1].body) > (float)G - 4.0f + 0.5f))
+			*fell = 1;
+		if (s->p[0].body.pos.x > 205.0f)
+			*through = i / 60.0;
+	}
+	printf("  %s: %s; the bot through the wall after %.1f s\n", mate ? "a team-mate on the ledge for 20 s" : "nobody on it",
+	       *fell ? "he fell" : mate ? "he stayed up" : "-", *through);
+	bs_free(s);
+}
+
+static void test_no_dig_under_a_mate(void)
+{
+	int fell;
+	double through;
+
+	printf("a route digs through no wall a team-mate stands on\n");
+	dig_under_a_mate(0, &fell, &through);
+	CHECK(through > 0.0);                                   /* the scene: the way is dug */
+	dig_under_a_mate(1, &fell, &through);
+	CHECK(!fell);
+	CHECK(through > 0.0);                                   /* and through all the same: another way, or once he has gone */
+}
+
 int main(void)
 {
+	test_no_dig_under_a_mate();
 	test_no_block_into_a_man();
 	test_dig_at();
 	test_team_zone();

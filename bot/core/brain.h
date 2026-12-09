@@ -126,6 +126,7 @@ typedef struct bc_mover {
 	uint32_t expansions;    /* of the plan in progress */
 	int32_t last_status;    /* bc_nav_follow_status */
 	uint8_t edit_tool;      /* the tool the edit in hand needs */
+	uint8_t edit_held;      /* the dig in hand was held back: it drops the team's structure or a mate */
 	uint8_t solo;           /* this goal is searched alone: a join onto a
 	                           team-mate's route found no way (routes.h) */
 	int16_t join_step;      /* the search in hand is the way onto place

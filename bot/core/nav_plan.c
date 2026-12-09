@@ -90,6 +90,19 @@ int bc_nav_protect_has(const bc_nav_protect *p, int x, int y, int z)
 	return 0;
 }
 
+int bc_nav_protect_list(const bc_nav_protect *p, int (*out)[3], int most)
+{
+	uint32_t i, n = p->n < BC_NAV_PROTECT_MAX ? p->n : BC_NAV_PROTECT_MAX;
+	int k = 0;
+
+	for (i = 0; i < n && k < most; i++, k++) {
+		out[k][0] = (int)(p->vox[i] & 511u);
+		out[k][1] = (int)((p->vox[i] >> 9) & 511u);
+		out[k][2] = (int)((p->vox[i] >> 18) & 63u);
+	}
+	return k;
+}
+
 void bc_nav_fail_clear(bc_nav_fail *f)
 {
 	memset(f, 0, sizeof *f);
@@ -341,6 +354,24 @@ static int may_edit(const bc_nav_policy *pol, int x, int y, int z, int dig)
 	    !(x == pol->parts_but.x && y == pol->parts_but.y && z == pol->parts_but.z))
 		return 0;
 	return !bc_nav_protect_has(pol->protect, x, y, z);
+}
+
+/* Is one of the step's digs against a structure's part -- what holds the
+ * structure up (nav.h, policy.parts)? A voxel lookup or six a dig: asked
+ * of an edge only when the search would take it (try_edit). */
+static int digs_against_parts(const bc_nav_policy *pol, const bc_nav_node *vox, const uint8_t *op, int n)
+{
+	static const int8_t d[6][3] = { {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1} };
+	int k, i;
+
+	if (!pol || !pol->parts)
+		return 0;
+	for (k = 0; k < n; k++)
+		if (op[k] == BC_BLOCK_DESTROY)
+			for (i = 0; i < 6; i++)
+				if (bc_nav_protect_has(pol->parts, vox[k].x + d[i][0], vox[k].y + d[i][1], vox[k].z + d[i][2]))
+					return 1;
+	return 0;
 }
 
 /* Is (x, y, z) solid when the step from `from` is made? The map's word,
@@ -1157,7 +1188,7 @@ static void try_edit(bc_nav_search *s, uint32_t ci, bc_nav_node a, bc_nav_node t
 	 * the search would take. Asked first, of every edit, it was over half
 	 * of a search through land, where nearly every edge leads to a place
 	 * already reached for less. */
-	if (cheaper(s, ci, a, &e, &w) && edits_seen(s->m, a, to, vox, op, n, &at_edge))
+	if (cheaper(s, ci, a, &e, &w) && !digs_against_parts(pol, vox, op, n) && edits_seen(s->m, a, to, vox, op, n, &at_edge))
 		take(s, ci, &e, &w);
 }
 

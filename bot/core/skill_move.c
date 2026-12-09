@@ -946,6 +946,55 @@ int bc_send_build(bc_bot *b, int x0, int y0, int z0, int x1, int y1, int z1, int
 	return 1;
 }
 
+/* A DIG OF A ROUTE'S THAT TAKES APART WHAT THE TEAM BUILT: would taking
+ * (x, y, z) drop any of the team's structures (bc_parts_for: its
+ * blueprints' voxels), or a team-mate's floor -- the voxel itself, or the
+ * mass the server drops with it (cull.h)? The planner keeps routes off the
+ * parts themselves (nav.h, policy.parts), not off what holds them up: a
+ * dig through that took 30 to 77 voxels of a team's stair at once, and the
+ * men on it with them (2026-12-09, babel: 6 falls in 128 games). A way
+ * somewhere does not take apart what the team built. The bot's own floor
+ * is not counted (its dig down takes it). */
+static int dig_drops_team(bc_bot *b, int x, int y, int z)
+{
+	static int on[BC_FLOORS_MAX + BC_NAV_PROTECT_MAX][3];
+	bc_engine *e = b->e;
+	const bl_player *me = bc_me(b);
+	const bc_nav_protect *parts = bc_parts_for(e, me->team);
+	const int set[1][3] = { { x, y, z } };
+	int n, i, k, hit = 0;
+
+	if (!e->cull || !bc_map_solid(e->map, x, y, z))
+		return 0;
+	n = bc_team_floors(b, on);
+	{
+		/* its own floors out: four to a man, his the group of its own
+		 * four corners (bc_team_floors) */
+		bc_body body;
+		int fz;
+
+		bc_body_of(me, &body);
+		fz = (int)floorf(bc_body_feet(&body) + 0.5f);
+		for (i = 0; i + 4 <= n; i += 4) {
+			for (k = 0; k < 4; k++)
+				if (on[i + k][0] != (int)floorf(me->pos.x + (k & 1 ? 0.45f : -0.45f)) ||
+				    on[i + k][1] != (int)floorf(me->pos.y + (k & 2 ? 0.45f : -0.45f)) || on[i + k][2] != fz)
+					break;
+			if (k == 4) {
+				memmove(on[i], on[i + 4], sizeof on[0] * (size_t)(n - i - 4));
+				n -= 4;
+				break;
+			}
+		}
+	}
+	if (parts)
+		n += bc_nav_protect_list(parts, on + n, BC_NAV_PROTECT_MAX);
+	if (!n)
+		return 0;
+	bc_cull_would_drop_set(e->map, e->cull, set, 1, on, n, &hit);
+	return hit;
+}
+
 static void send_dig(bc_bot *b, int x, int y, int z)
 {
 	bl_ac_block a;
@@ -1000,8 +1049,9 @@ static void do_edit(bc_bot *b, const bc_nav_cmd *cmd)
 
 	mv->edit_tool = (uint8_t)tool;
 	mv->tool_grace = e->now + 1.0;          /* aosbot kToolGraceSec */
-	if (me->tool != tool || e->now < mv->edit_at)
-		return;
+	mv->edit_held = (uint8_t)(cmd->edit == BC_NAV_EDIT_DIG && dig_drops_team(b, cmd->ex, cmd->ey, cmd->ez));
+	if (me->tool != tool || e->now < mv->edit_at || mv->edit_held)
+		return;                         /* (held: not while he is up there) */
 	if (cmd->edit == BC_NAV_EDIT_DIG) {
 		send_dig(b, cmd->ex, cmd->ey, cmd->ez);
 		mv->edit_at = e->now + (double)(mv->pol.dig_secs < 0.26f ? 0.26f : mv->pol.dig_secs);
@@ -1045,10 +1095,12 @@ int bc_mover_act(bc_bot *b, const bc_body *body, bc_nav_cmd *cmd)
 
 		if (bc_nav_follow_failed(&mv->follow, &mv->route, &from, &to, &kind))
 			bc_nav_fail_note(&e->fail, from, to, kind, e->now, FAIL_TTL);
-		/* (a block not put because somebody stood there was refused by
+		/* (a block not put because somebody stood there, or a dig not made
+		 * because a team-mate stood on what it takes, was refused by
 		 * nobody: another way for now, and the place is not closed) */
 		if (cmd->why == BC_NAV_WHY_EDIT_REFUSED &&
-		    !bc_body_in(e, b, mv->follow.edit_vox.x, mv->follow.edit_vox.y, mv->follow.edit_vox.z)) {
+		    !bc_body_in(e, b, mv->follow.edit_vox.x, mv->follow.edit_vox.y, mv->follow.edit_vox.z) &&
+		    !mv->edit_held) {
 			bc_nav_protect_add(&e->protect, mv->follow.edit_vox.x, mv->follow.edit_vox.y,
 			                   mv->follow.edit_vox.z);
 			if (++mv->refusals >= 2) {

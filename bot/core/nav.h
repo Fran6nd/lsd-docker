@@ -284,6 +284,8 @@ void bc_nav_protect_clear(bc_nav_protect *p);
  * may stay set: a false "maybe", never a false "no"). */
 void bc_nav_protect_add(bc_nav_protect *p, int x, int y, int z);
 int bc_nav_protect_has(const bc_nav_protect *p, int x, int y, int z);
+/* The voxels it holds, into out (most at most); how many. */
+int bc_nav_protect_list(const bc_nav_protect *p, int (*out)[3], int most);
 
 /* A place it is bad to be: every column entered within `radius` costs
  * weight * (1 - distance / radius) seconds more. */
@@ -341,7 +343,10 @@ typedef struct bc_nav_policy {
 	/* A STRUCTURE'S PARTS (or NULL): voxels a route neither builds nor
 	 * digs -- what the team is building, a part at a time, in its order
 	 * and colours (blueprint.h); but `parts_but`, the one part the route
-	 * is to lay itself (its exact goal's floor; x -1: none) */
+	 * is to lay itself (its exact goal's floor; x -1: none). Nor does it
+	 * dig a voxel against one of them: what holds a structure up is that,
+	 * and a dig through it takes the structure down (the bot's follower
+	 * makes no dig that would drop any of it: skill_move.c) */
 	const bc_nav_protect *parts;
 	bc_nav_node parts_but;
 	/* only `parts_but` may be built: a word that stands on a floor it
