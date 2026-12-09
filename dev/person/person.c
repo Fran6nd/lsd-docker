@@ -23,6 +23,10 @@
  *              server reports the aim it was given; lines go in order,
  *              --say-gap seconds apart (default 1.5).
  * --stay N     disconnect and exit after N seconds (default 30).
+ * --also ID    claim that extension too, at the version the server
+ *              offers, and ignore its packets: the server then takes the
+ *              path it takes for a client that has it (Teams and Scores:
+ *              --also 55). Up to 8.
  *
  * WHERE IT IS. LSd takes the client's PositionData, as 0.75 does, and
  * checks each one against the last it accepted -- not against time
@@ -64,11 +68,15 @@
  *                             the game (alive or not), their mean, the
  *                             lowest second, the tenth percentile, and the
  *                             longest wait between two (seconds)
- *   HEARD secs=S tools=N triggers=N blocks=N   at the end: what of the
+ *   HEARD secs=S tools=N triggers=N blocks=N players=N   at the end: what of the
  *                             others a client makes a sound of, since the
  *                             join: the tools they were said to draw (one
  *                             already in hand sounds too), their triggers
- *                             pulled and let go, the blocks put and broken
+ *                             pulled and let go, the blocks put and broken,
+ *                             and how many other players it was told of
+ *                             (an Existing Player or a Create Player), and
+ *                             of those how many by an Existing Player: the
+ *                             ones already there when it joined
  *   CHAT  type=T from=N: text every chat line received
  *   PING  from=N at X,Y,Z: reason   a Teamplay ping relayed to it
  *   SAID  text                a --say line, as it goes out
@@ -189,6 +197,8 @@ static struct {
 	int n_say;
 	double say_gap;
 	double stay;
+	uint8_t also[8];    /* --also: more extension ids to claim */
+	int n_also;
 } opt = {
 	.host = "127.0.0.1",
 	.port = 32887,
@@ -243,6 +253,7 @@ static struct {
 	double last_pos_sent, last_state_print;
 	unsigned wu_second;          /* World Updates since the last STATE line */
 	unsigned tools, triggers, blocks;    /* HEARD, since the join */
+	unsigned char known[256];    /* the others it was told of: 1 by an Existing Player, 2 a Create Player */
 	unsigned wu_per[4096];       /* each whole second's count, for the UPS line */
 	int wu_n;
 	double wu_last, wu_gap;      /* the last World Update's time, the longest wait */
@@ -660,7 +671,7 @@ static void send_pose(double t)
 
 static void on_ext_info(const uint8_t *d, size_t len)
 {
-	uint8_t reply[2 + 2 * N_OURS];
+	uint8_t reply[2 + 2 * (N_OURS + 8)];
 	size_t n = 0;
 
 	if (len < 2 || len != 2 + 2 * (size_t)d[1]) {
@@ -682,6 +693,19 @@ static void on_ext_info(const uint8_t *d, size_t len)
 				reply[2 + 2 * n] = OURS[k].id;
 				reply[3 + 2 * n] = OURS[k].version;
 				printf("INFO  claiming %s (%u)\n", OURS[k].title, OURS[k].id);
+				n++;
+				break;
+			}
+		}
+	}
+	/* --also: claimed at the version offered, its packets ignored: it
+	 * puts the server on the path a client with it is on */
+	for (int k = 0; k < opt.n_also; k++) {
+		for (unsigned i = 0; i < d[1]; i++) {
+			if (d[2 + 2 * i] == opt.also[k]) {
+				reply[2 + 2 * n] = d[2 + 2 * i];
+				reply[3 + 2 * n] = d[3 + 2 * i];
+				printf("INFO  claiming extension %u (--also)\n", d[2 + 2 * i]);
 				n++;
 				break;
 			}
@@ -817,6 +841,8 @@ static void on_packet(const uint8_t *d, size_t len)
 		on_world_update(d, len);
 		break;
 	case PKT_CREATE_PLAYER:
+		if (len >= 2 && d[1] != g.me)
+			g.known[d[1]] |= 2;
 		if (len >= 16 && d[1] == g.me) {
 			vec3 p = get_vec3(d + 4);
 			p.z -= CREATE_PLAYER_Z_OFFSET;
@@ -827,6 +853,8 @@ static void on_packet(const uint8_t *d, size_t len)
 	case PKT_EXISTING_PLAYER:
 		if (len >= 3 && d[1] == g.me && g.me >= 0)
 			g.team = d[2];
+		if (len >= 2 && d[1] != g.me)
+			g.known[d[1]] = 1;
 		break;
 	case PKT_KILL:
 		if (len >= 3 && d[1] == g.me) {
@@ -980,7 +1008,7 @@ static void usage(void)
 	fprintf(stderr,
 		"usage: person [--host H] [--port P] [--name N] [--team 0|1]\n"
 		"              [--weapon 0|1|2] [--at X Y Z] [--look X Y Z]\n"
-		"              [--say TEXT]... [--say-gap S] [--stay S]\n");
+		"              [--say TEXT]... [--say-gap S] [--stay S] [--also EXT_ID]...\n");
 	exit(2);
 }
 
@@ -1030,6 +1058,12 @@ static void parse_args(int argc, char **argv)
 			opt.say[opt.n_say++] = argv[++i];
 		} else if (!strcmp(a, "--say-gap")) {
 			NEED(1); opt.say_gap = num(argv[++i]);
+		} else if (!strcmp(a, "--also")) {
+			NEED(1);
+			if (opt.n_also < 8)
+				opt.also[opt.n_also++] = (uint8_t)num(argv[++i]);
+			else
+				++i;
 		} else if (!strcmp(a, "--stay")) {
 			NEED(1); opt.stay = num(argv[++i]);
 		} else {
@@ -1127,7 +1161,17 @@ int main(int argc, char **argv)
 	}
 
 	print_ups();
-	printf("HEARD secs=%d tools=%u triggers=%u blocks=%u\n", g.wu_n, g.tools, g.triggers, g.blocks);
+	{
+		int i, known = 0;
+
+		int existing = 0;
+
+		for (i = 0; i < 256; i++) {
+			known += g.known[i] != 0;
+			existing += (g.known[i] & 1) != 0;
+		}
+		printf("HEARD secs=%d tools=%u triggers=%u blocks=%u players=%d existing=%d\n", g.wu_n, g.tools, g.triggers, g.blocks, known, existing);
+	}
 	printf("INFO  leaving\n");
 	disconnect();
 	enet_host_destroy(g.host);
