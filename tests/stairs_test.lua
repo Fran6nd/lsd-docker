@@ -66,6 +66,12 @@ local function promises(name, st, spec)
 	check(support, name .. ": every voxel touches the ground or one put before it");
 	check(last.x == top.x and last.y == top.y and last.z == top.z, name .. ": its top where asked");
 	check(not refused, name .. ": nothing it may not use");
+	local step, floors = {}, true;
+	for _, p in ipairs(st.steps) do step[key(p.x, p.y, p.z)] = true; end
+	for _, c in ipairs(st.cells) do
+		if ((c.floor == true) ~= (step[key(c.x, c.y, c.z)] == true)) then floors = false; end
+	end
+	check(floors, name .. ": its steps said floors, nothing else");
 	check(f ~= nil and math.abs(f.x - b.x) + math.abs(f.y - b.y) == 1,
 		name .. ": its foot beside its lowest step");
 	check(f ~= nil and f.z == ground(f.x, f.y) and f.z - b.z <= 1,

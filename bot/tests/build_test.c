@@ -1068,6 +1068,84 @@ static void test_blueprint(void)
 	CHECK(ref1 + ref6 == 0);
 }
 
+/* A CORRIDOR STAIR (lib_stairs' corridor): the band, and with each step a
+ * wall on the row either side of it, from the step's level to three over
+ * it, each step's walls after it and before the next, its steps said
+ * floors -- the blueprint as babel_plus says it. Three builders on
+ * `build_part`: its walls put from the corridor, not stood on. Before the
+ * floors were said (skill_build.c, stood_on) the builders climbed onto
+ * each wall's foot as the stair's edge and pillared up the walls: on them
+ * 45% of the time (1635 of 3600 looks), 339 voxels of 377 in ten minutes;
+ * with them, 96 of 3600 (2026-12-09). Not yet built whole: a builder held
+ * on its way to a stand that is no floor any more (a step laid on the
+ * riser it was going to) is the next thing. */
+static int corridor_cell(int i, int *x, int *y, int *z, int *floor)
+{
+	int k, c, side, h, n = 0;
+
+	*floor = 0;
+	for (k = base_k(); k >= 0; k--) {
+		for (c = 1; c >= 0; c--)
+			if (step_z(k) + c < G && n++ == i) { *x = SX0 - k; *y = SY; *z = step_z(k) + c; *floor = !c; return 1; }
+		for (side = -1; side <= 1; side += 2)
+			for (h = 0; h <= 3; h++)
+				if (step_z(k) - h >= 0 && n++ == i) { *x = SX0 - k; *y = SY + side; *z = step_z(k) - h; return 1; }
+	}
+	return 0;
+}
+
+static int corridor_made(const bs_sim *s, int *n)
+{
+	int x, y, z, fl, made = 0;
+
+	for (*n = 0; corridor_cell(*n, &x, &y, &z, &fl); (*n)++) made += bc_map_solid(s->truth, x, y, z);
+	return made;
+}
+
+static void test_corridor(void)
+{
+	bs_sim *s = tower_field();
+	int i, pid, x, y, z, fl, n, made = 0, on_wall = 0, looks = 0, len = 0;
+	char *text = calloc(1, 1 << 16), *msg;
+
+	printf("a corridor stair: its walls put from the corridor, not stood on\n");
+	for (n = 0; corridor_cell(n, &x, &y, &z, &fl); n++)
+		len += snprintf(text + len, (1 << 16) - (size_t)len, "%s%d %d %d%s", n ? "; " : "", x, y, z, fl ? " floor" : "");
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "edit=all");
+	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+	msg = malloc((size_t)len + 32);
+	sprintf(msg, "blueprint.stair@1=%s", text);
+	bs_set(s, BL_NO_PLAYER, msg);
+	free(msg); free(text);
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo build_part stair\n\twait 1\n");
+	for (pid = 0; pid < 3; pid++)
+		bs_add(s, pid, 1, 1, 6, BL_GUN_RIFLE, 300u + (uint32_t)pid * 17u, (float)(SX0 - base_k()) - 4.5f,
+		       (float)SY - 1.5f + (float)pid * 1.5f, 1, 0);
+	for (i = 0; i < 60 * 600; i++) {
+		for (pid = 0; pid < 3; pid++) s->p[pid].blocks = 50;
+		bs_step(s);
+		if (i % 30 != 0) continue;
+		/* each half second: who stands beside the corridor, over the
+		 * ground (on a wall's column) */
+		for (pid = 0; pid < 3; pid++) {
+			const bs_player *p = &s->p[pid];
+			int px = (int)floorf(p->body.pos.x);
+
+			looks++;
+			on_wall += p->alive && !p->body.airborne && (int)floorf(p->body.pos.y) != SY && px <= SX0 && px >= SX0 - base_k() &&
+			           bc_body_feet(&p->body) + 3.0f < (float)G;
+		}
+		if ((made = corridor_made(s, &n)) == n) break;
+	}
+	made = corridor_made(s, &n);
+	printf("  %d of %d voxels in %.0f s; a builder standing on a wall %d of %d looks; refused for sight %d\n",
+	       made, n, i / 60.0, on_wall, looks, s->vis_refused);
+	CHECK(on_wall * 20 <= looks);
+	CHECK(s->vis_refused == 0);
+	bs_free(s);
+}
+
 /* Ours cut in the middle by the other team: what stood above fell. The
  * script names the next missing step from the ground, as babel_plus does,
  * and the builders lay it again. */
@@ -1404,6 +1482,7 @@ int main(void)
 	test_prop_face();
 	test_platform_men();
 	test_blueprint();
+	test_corridor();
 	test_focus();
 	test_far_man();
 	test_brace();

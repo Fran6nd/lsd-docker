@@ -9,7 +9,8 @@
  * babel.lua and babel_protect.lua:
  *   - the settings: routes that dig, the zones; each team's stairs as
  *     blueprints, step k at (205 - k, row, 2 + k) for team 1 and
- *     (306 + k, ...) for team 2, each step and its riser, bottom first: the
+ *     (306 + k, ...) for team 2, each step (said a floor) and its riser,
+ *     bottom first: the
  *     FIRST on row 255, the SECOND (a team of six bots or more) on 253.
  *     Straight (babel_stairs' default): what WIDENS the first on 256.
  *     Corridor (bw_lay_kind): with each step its walls on the rows either
@@ -44,7 +45,7 @@ enum { BW_G = 56, BW_ROW = 255, BW_WIDE = 256, BW_ROW2 = 253, BW_ROW2_CORRIDOR =
 typedef struct {
 	int corridor;                       /* the kind laid (babel_stairs): 0 straight, 1 corridor */
 	int n[2][2];                        /* steps: k = 0 the top .. n - 1 the lowest */
-	int16_t cell[2][3][BW_CELLS][3];    /* the blueprints, in lib_stairs' order; [2]: what widens the first */
+	int16_t cell[2][3][BW_CELLS][4];    /* the blueprints, in lib_stairs' order, x y z and 1 for a step (a floor); [2]: what widens the first */
 	int ncell[2][3];
 	int foot[2][2][3];                  /* where a body climbs on from: x, y, the ground's z */
 	uint8_t seen[2][2][BW_STEPS];       /* steps seen built */
@@ -167,11 +168,11 @@ static inline int bw_cell(const bw_stairs *st, int team, int w, int x, int y, in
 	return 0;
 }
 
-static inline void bw_put(bw_stairs *st, int team, int w, int x, int y, int z)
+static inline void bw_put(bw_stairs *st, int team, int w, int x, int y, int z, int floor)
 {
 	int16_t *c = st->cell[team - 1][w][st->ncell[team - 1][w]++];
 
-	c[0] = (int16_t)x; c[1] = (int16_t)y; c[2] = (int16_t)z;
+	c[0] = (int16_t)x; c[1] = (int16_t)y; c[2] = (int16_t)z; c[3] = (int16_t)floor;
 }
 
 /* a voxel no stair may take (babel_plus, stair_spec's refuse): off the
@@ -209,17 +210,17 @@ static inline void bw_lay_one(const bs_sim *s, int team, int which, bw_stairs *s
 	for (k = st->n[t][which] - 1; k >= 0; k--) {
 		int x = bw_step_x(team, k), g = bw_ground(s, x, row), gw = bw_ground(s, x, BW_WIDE);
 
-		if (3 + k < g) bw_put(st, team, which, x, row, 3 + k);
-		if (2 + k < g) bw_put(st, team, which, x, row, 2 + k);
+		if (3 + k < g) bw_put(st, team, which, x, row, 3 + k, 0);
+		if (2 + k < g) bw_put(st, team, which, x, row, 2 + k, 1);
 		if (which == 0 && !st->corridor) {
-			if (3 + k < gw) bw_put(st, team, 2, x, BW_WIDE, 3 + k);
-			if (2 + k < gw) bw_put(st, team, 2, x, BW_WIDE, 2 + k);
+			if (3 + k < gw) bw_put(st, team, 2, x, BW_WIDE, 3 + k, 0);
+			if (2 + k < gw) bw_put(st, team, 2, x, BW_WIDE, 2 + k, 0);
 		}
 		for (side = -1; st->corridor && side <= 1; side += 2)
 			for (z = 2 + k; z >= k - 1; z--)
 				if (z >= 0 && z < bw_ground(s, x, row + side) && !bw_refused(x, row + side, z) &&
 				    bw_rests(s, st, team, which, x, row + side, z))
-					bw_put(st, team, which, x, row + side, z);
+					bw_put(st, team, which, x, row + side, z, 0);
 	}
 	k = st->n[t][which];
 	bx = bw_step_x(team, k - 1); bz = 1 + k;
@@ -304,7 +305,8 @@ static inline void bw_lay(bs_sim *s, int built, bw_stairs *st)
 	bw_lay_kind(s, built, 0, st);
 }
 
-/* a blueprint as babel_plus says it: its voxels in their order */
+/* a blueprint as babel_plus says it: its voxels in their order, its steps
+ * said floors */
 static inline void bw_say_band(bs_sim *s, const char *name, int team, int which, const bw_stairs *st)
 {
 	static char t[16384];
@@ -313,7 +315,7 @@ static inline void bw_say_band(bs_sim *s, const char *name, int team, int which,
 	for (i = 0; i < st->ncell[team - 1][which] && len < (int)sizeof t - 40; i++) {
 		const int16_t *c = st->cell[team - 1][which][i];
 
-		len += snprintf(t + len, sizeof t - (size_t)len, "%s%d %d %d", i ? "; " : "", c[0], c[1], c[2]);
+		len += snprintf(t + len, sizeof t - (size_t)len, "%s%d %d %d%s", i ? "; " : "", c[0], c[1], c[2], c[3] ? " floor" : "");
 	}
 	bs_set(s, BL_NO_PLAYER, t);
 }

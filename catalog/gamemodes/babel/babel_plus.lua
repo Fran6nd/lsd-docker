@@ -544,13 +544,16 @@ local function tell_team(team, key, value)
 	botlink_set(key .. "@" .. team, value);
 end
 
--- a blueprint, "x y z; x y z; ...", said when it changed (a stair's band
--- is a kilobyte and more, a wedge ten: not again every second for
--- nothing); none, an empty text, which the engine takes as "forget it"
+-- a blueprint, "x y z; x y z floor; ...", said when it changed (a
+-- stair's band is a kilobyte and more, a wedge ten: not again every second
+-- for nothing); none, an empty text, which the engine takes as "forget
+-- it". Its steps said floors (lib_stairs): the bots stand on those alone,
+-- and on what each rests on, never on a corridor's walls (bot/core/
+-- blueprint.h)
 local told_blueprint = {};
 local function tell_blueprint(team, name, cells)
 	local parts = {};
-	for i, c in ipairs(cells) do parts[i] = string.format("%d %d %d", c.x, c.y, c.z); end
+	for i, c in ipairs(cells) do parts[i] = string.format("%d %d %d%s", c.x, c.y, c.z, c.floor and " floor" or ""); end
 	local key, text = "blueprint." .. name .. "@" .. team, table.concat(parts, "; ");
 	if (told_blueprint[key] ~= text) then
 		told_blueprint[key] = text;

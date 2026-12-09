@@ -33,6 +33,8 @@
 --                  put, touches by a face one put before it or the ground.
 --                  A straight run of them along one axis comes one after
 --                  the other, so that a builder can lay it as one line.
+--                  Those that are steps say so (`floor`): where a body
+--                  stands, and the rest -- a corridor's walls -- not.
 --     stair.widen  voxels that make it hold better, built after it, in the
 --                  same order (empty when the kind needs none)
 --     stair.foot   {x, y, z}: the ground a body climbs onto its lowest step
@@ -378,6 +380,9 @@ function stair_lay(kind, spec)
 	st.want = nil;
 	if (st.foot == nil) then return nil, "no way onto its lowest step"; end
 	st.kind, st.top = kind, st.steps[#st.steps];
+	local step = {};
+	for _, p in ipairs(st.steps) do step[key(p.x, p.y, p.z)] = true; end
+	for _, c in ipairs(st.cells) do c.floor = step[key(c.x, c.y, c.z)]; end
 	return st;
 end
 

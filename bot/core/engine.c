@@ -52,6 +52,7 @@
  *                            each set the whole list; zone=clear
  *   protect=x y z            a voxel the server will refuse to change
  *   blueprint.<name>=x y z; ...   a structure the team builds a part each
+ *                            ("x y z floor": where a body climbs it)
  *                            (blueprint.h; name@team for a team's)
  *   leaders.per=<n>          leaders: one for every n of a team (5; 0:
  *                            no squads); every person leads, bots make up the rest

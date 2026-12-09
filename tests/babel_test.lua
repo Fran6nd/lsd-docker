@@ -222,6 +222,8 @@ check(not may(0, {x = 50, y = 50, z = 40}, 1), "and what another script protects
 
 print("\nB. engine bots: each team's stair, told through the bridge -- only when there are bots");
 do
+	-- a blueprint as the bots read it, its floors' word left out
+	local function bare(t) return (string.gsub(t, " floor", "")); end
 	local SETS = {};
 	local BUILT = {};
 	local INTEL = {x = 256, y = 256, z = 1};
@@ -262,10 +264,11 @@ do
 	-- each team's, once for the team: the world's "<name>@<team>"
 	-- a stair is a blueprint: each step and the voxel under it, from the
 	-- ground up (the lowest step's riser is the ground)
-	eq(string.sub(last("blueprint.stair@1", nil), 1, 41), "158 255 49; 159 255 49; 159 255 48; 160 2",
+	eq(string.sub(bare(last("blueprint.stair@1", nil)), 1, 41), "158 255 49; 159 255 49; 159 255 48; 160 2",
 		"team 1's stair, from its lowest step (on the platform's middle row, clear)");
-	eq(string.sub(last("blueprint.stair@2", nil), 1, 23), "353 255 49; 352 255 49;", "team 2's: the mirror of it");
+	eq(string.sub(bare(last("blueprint.stair@2", nil)), 1, 23), "353 255 49; 352 255 49;", "team 2's: the mirror of it");
 	eq(select(2, string.gsub(last("blueprint.stair@1", nil), ";", "")), 2 * 48 - 2, "48 steps, each with its riser but the lowest");
+	eq(select(2, string.gsub(last("blueprint.stair@1", nil), " floor", "")), 48, "its 48 steps said floors (where a body stands), and nothing else");
 	eq(last("fact.stair_done@1", nil), "0", "not done");
 	eq(last("place.platform_edge@1", nil), "206.50 256.50 -1.25", "team 1's look-up on spawn: the platform's west edge, its tent's row");
 	eq(last("place.platform_edge@2", nil), "305.50 256.50 -1.25", "team 2's: the east edge");
@@ -304,8 +307,8 @@ do
 	BUILT[k3(180, 255, 25)] = true;          -- over the step at (180, 255, 27)
 	mod.before.finish_map_load();
 	run(20);
-	eq(string.sub(last("blueprint.stair@1", nil), 1, 11), "158 254 49;", "a tree on the middle row: the stair on the next row out, clear");
-	eq(string.sub(last("blueprint.stair@2", nil), 1, 11), "353 255 49;", "team 2's row is clear: its own as it was");
+	eq(string.sub(bare(last("blueprint.stair@1", nil)), 1, 11), "158 254 49;", "a tree on the middle row: the stair on the next row out, clear");
+	eq(string.sub(bare(last("blueprint.stair@2", nil)), 1, 11), "353 255 49;", "team 2's row is clear: its own as it was");
 	-- RAIDERS: team 1's stair built three steps up, then one cut by team
 	-- 2: it gets a second stair, apart from the first; the first stays as
 	-- it was (mended where cut)
@@ -347,8 +350,10 @@ do
 	end
 	new_map("corridor");
 	local c = last("blueprint.stair@1", nil);
-	eq(string.sub(c, 1, 70), "158 255 49; 158 254 49; 158 254 48; 158 254 47; 158 254 46; 158 256 49",
+	eq(string.sub(bare(c), 1, 70), "158 255 49; 158 254 49; 158 254 48; 158 254 47; 158 254 46; 158 256 49",
 		"a corridor: its lowest step, then the wall beside it on each side, from the step's level up");
+	check(select(2, string.gsub(c, " floor", "")) == 48 and not string.find(c, "254 %d+ floor") and not string.find(c, "256 %d+ floor"),
+		"a corridor's steps said floors, never its walls");
 	check(string.find(c, "; 205 254 2; 205 254 0", 1, true) ~= nil and string.find(c, "205 254 1;", 1, true) == nil
 		and string.find(c, "205 256 1", 1, true) == nil,
 		"nothing at the platform's level round it (babel refuses it there): beside the top, the wall goes without it");
@@ -366,12 +371,12 @@ do
 	check(apart and string.find(second, " 251 ", 1, true) ~= nil,
 		"its second a corridor too, a row apart from the first's walls (row 251: its walls on 250 and 252, 253 between)", second and string.sub(second, 1, 24));
 	new_map("spiral corridor straight");
-	eq(string.sub(last("blueprint.stair@1", nil), 1, 23), "158 255 49; 158 254 49;", "the first kind the bots finish: a corridor");
+	eq(string.sub(bare(last("blueprint.stair@1", nil)), 1, 23), "158 255 49; 158 254 49;", "the first kind the bots finish: a corridor");
 	check(said_log("spiral is no kind of stair the bots finish"), "a kind they do not finish: left out, and said");
 	new_map("spiral");
-	eq(string.sub(last("blueprint.stair@1", nil), 1, 23), "158 255 49; 159 255 49;", "none they finish: straight");
+	eq(string.sub(bare(last("blueprint.stair@1", nil)), 1, 23), "158 255 49; 159 255 49;", "none they finish: straight");
 	new_map("straight");
-	eq(string.sub(last("blueprint.stair@1", nil), 1, 23), "158 255 49; 159 255 49;", "straight: as before");
+	eq(string.sub(bare(last("blueprint.stair@1", nil)), 1, 23), "158 255 49; 159 255 49;", "straight: as before");
 	check(last("blueprint.widen@1", nil) ~= "", "and widened");
 end
 

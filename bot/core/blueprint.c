@@ -42,6 +42,8 @@ static int install(bc_blueprints *t, bc_blueprint *b, const char *name, bc_bp_ce
 	snprintf(b->name, sizeof b->name, "%s", name);
 	b->cells = cells;
 	b->n = n;
+	for (b->floors = 0; n > 0; n--)
+		b->floors += cells[n - 1].floor;
 	b->hash = h;
 	t->version++;
 	return 1;
@@ -89,9 +91,19 @@ int bc_blueprint_set(bc_blueprints *t, const char *name, const char *text, char 
 			return 0;
 		}
 		cells[k].x = (int16_t)x; cells[k].y = (int16_t)y; cells[k].z = (int16_t)z;
-		k++;
 		q += used;
-		while (*q && *q != ';') q++;
+		while (*q == ' ') q++;
+		if (!strncmp(q, "floor", 5) && (q[5] == ';' || q[5] == ' ' || !q[5])) {
+			cells[k].floor = 1;
+			q += 5;
+		}
+		while (*q == ' ') q++;
+		if (*q && *q != ';') {
+			snprintf(err, err_size, "voxel %d: not \"x y z\" or \"x y z floor\"", k + 1);
+			free(cells);
+			return 0;
+		}
+		k++;
 	}
 	return install(t, b, name, cells, k, h, err, err_size);
 }

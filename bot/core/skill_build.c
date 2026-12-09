@@ -173,13 +173,43 @@ static void no_way_noted(bc_bot *b, bc_nav_node n)
 	b->bld.nostand_until[k] = b->e->now + 30.0;
 }
 
+/* A PART OF A STRUCTURE STOOD ON (blueprint.h: a blueprint that says its
+ * floors): one of its floors, or the voxel a floor rests on (a step's
+ * riser: climbed onto, the step is laid from it, as a stair is climbed).
+ * The rest of it -- a corridor's walls -- is no floor, though the map has
+ * a floor on every top: a builder that climbed onto a wall's foot stood
+ * where the wall's next voxels go and pillared up it, and one sent to
+ * stand on a wall's top to put the next column walked the wall's tops;
+ * in a corridor of 38 steps, three builders were on its walls 45% of the
+ * time and put 339 voxels of 377 in ten minutes; 3% with its floors said
+ * (build_test, corridor). A blueprint that says no floor may be stood on
+ * anywhere, as before. */
+static int stood_on(const bc_blueprint *bp, int x, int y, int z)
+{
+	int i, part = 0;
+
+	if (!bp || !bp->floors)
+		return 1;
+	for (i = 0; i < bp->n; i++) {
+		const bc_bp_cell *c = &bp->cells[i];
+
+		if (c->x != x || c->y != y)
+			continue;
+		if (c->floor && (c->z == z || c->z == z - 1))
+			return 1;
+		part |= c->z == z;
+	}
+	return !part;
+}
+
 /* WHERE TO STAND for an edit of (x, y, z): the nearest floor (to the bot)
  * within the server's reach of it from which a player could make it --
  * a build against a solid neighbour's face on the voxel's side, a dig of
  * a face open to the air, in clear sight (bc_nav_sees_edit: lib_botlink's
- * rule) -- and, for a build, not where the body would stand in its way.
+ * rule) -- and, for a build, not where the body would stand in its way,
+ * nor, for a part of bp, on a part of it no body stands on (stood_on).
  * Into b->bld.from; 0 for none. */
-static int edit_stand(bc_bot *b, int x, int y, int z, int build)
+static int edit_stand(bc_bot *b, const bc_blueprint *bp, int x, int y, int z, int build)
 {
 	bc_engine *e = b->e;
 	const bl_player *me = bc_me(b);
@@ -205,7 +235,7 @@ static int edit_stand(bc_bot *b, int x, int y, int z, int build)
 				/* nor, for a dig, the floor it stands on */
 				if (!build && sx == x && sy == y && z == n.z)
 					continue;
-				if (!bc_nav_sees_edit(e->map, n, x, y, z, build) || no_way_to(b, n))
+				if (!stood_on(bp, sx, sy, n.z) || !bc_nav_sees_edit(e->map, n, x, y, z, build) || no_way_to(b, n))
 					continue;
 				dx = (float)sx + 0.5f - me->pos.x; dy = (float)sy + 0.5f - me->pos.y;
 				dz = (float)n.z - 2.25f - me->pos.z;
@@ -230,7 +260,7 @@ static int edit_stand(bc_bot *b, int x, int y, int z, int build)
  * a builder). The caller starts b->bld (started, until, from). */
 static const double EDIT_SECS = 15.0;   /* at the stand, and the edit not made: given up */
 
-static bt_status edit_voxel(bc_bot *b, int x, int y, int z, int build, double secs)
+static bt_status edit_voxel(bc_bot *b, const bc_blueprint *bp, int x, int y, int z, int build, double secs)
 {
 	bc_engine *e = b->e;
 	const bl_player *me = bc_me(b);
@@ -265,7 +295,7 @@ static bt_status edit_voxel(bc_bot *b, int x, int y, int z, int build, double se
 		float cx = (float)b->bld.from.x + 0.5f - me->pos.x, cy = (float)b->bld.from.y + 0.5f - me->pos.y;
 
 		if (!bc_nav_sees_edit(e->map, b->bld.from, x, y, z, build))
-			return edit_stand(b, x, y, z, build) ? BT_RUNNING : BT_FAILURE;
+			return edit_stand(b, bp, x, y, z, build) ? BT_RUNNING : BT_FAILURE;
 		b->wish.move = BC_MOVE_FREE;
 		b->wish.mx = cx; b->wish.my = cy;
 		return BT_RUNNING;
@@ -308,12 +338,12 @@ bt_status bc_do_dig_at(void *bot, const bt_args *a, float dt)
 		return BT_SUCCESS;
 	}
 	if (!b->bld.started) {
-		if (zoned(b, x, y, z, 1) || !edit_stand(b, x, y, z, 0))
+		if (zoned(b, x, y, z, 1) || !edit_stand(b, NULL, x, y, z, 0))
 			return BT_FAILURE;
 		b->bld.started = 1;
 		b->bld.until = e->now + EDIT_SECS;
 	}
-	r = edit_voxel(b, x, y, z, 0, EDIT_SECS);
+	r = edit_voxel(b, NULL, x, y, z, 0, EDIT_SECS);
 	if (r != BT_RUNNING)
 		b->bld.started = 0;
 	return r;
@@ -469,7 +499,7 @@ static int cuttable(bc_bot *b, int x, int y, int z, int with_item, int with_gren
 {
 	if ((with_item && in_sight(b, x, y, z)) || (with_grenade && grenade_takes(b, x, y, z, NULL)))
 		return 2;
-	return edit_stand(b, x, y, z, 0) ? 1 : 0;
+	return edit_stand(b, NULL, x, y, z, 0) ? 1 : 0;
 }
 
 /* THE TEAM'S FLOORS: the voxels its living team-mates, itself among
@@ -699,13 +729,13 @@ bt_status bc_do_dig_weakest(void *bot, const bt_args *a, float dt)
 		}
 		if (b->bld.dx != k) {
 			/* this voxel's own stand */
-			if (!edit_stand(b, v->x, v->y, v->z, 0)) {
+			if (!edit_stand(b, NULL, v->x, v->y, v->z, 0)) {
 				r = BT_FAILURE;
 				break;
 			}
 			b->bld.dx = (int8_t)k;
 		}
-		r = edit_voxel(b, v->x, v->y, v->z, 0, EDIT_SECS);
+		r = edit_voxel(b, NULL, v->x, v->y, v->z, 0, EDIT_SECS);
 		break;
 	}
 	if (r == BT_RUNNING)
@@ -787,7 +817,7 @@ static int fell_level(bc_bot *b, int (*on)[3], int n_on, int z, int (*v)[3])
  * no way) */
 static int fell_stand(bc_bot *b, const int v[3], int place_z)
 {
-	return open_face(b->e->map, v[0], v[1], v[2]) && edit_stand(b, v[0], v[1], v[2], 0) && b->bld.from.z > place_z;
+	return open_face(b->e->map, v[0], v[1], v[2]) && edit_stand(b, NULL, v[0], v[1], v[2], 0) && b->bld.from.z > place_z;
 }
 
 /* its voxel at the height: the nearest it can dig that nobody is at, else
@@ -863,7 +893,7 @@ bt_status bc_do_fell(void *bot, const bt_args *a, float dt)
 	if (n_on == 0)
 		return BT_FAILURE;
 	if (b->bld.fell) {
-		bt_status r = edit_voxel(b, c->x, c->y, c->z, 0, FELL_SECS);
+		bt_status r = edit_voxel(b, NULL, c->x, c->y, c->z, 0, FELL_SECS);
 
 		if (r == BT_RUNNING && !bc_nav_protect_has(&e->protect, c->x, c->y, c->z))
 			return r;
@@ -973,7 +1003,7 @@ bt_status bc_do_build_cover(void *bot, const bt_args *a, float dt)
 			b->bld.started = 0;
 			return BT_FAILURE;
 		}
-		r = edit_voxel(b, x, y, z, 1, 8.0);
+		r = edit_voxel(b, NULL, x, y, z, 1, 8.0);
 		if (r == BT_FAILURE) {
 			if (k < 2) { b->bld.started = 0; return BT_FAILURE; }
 			continue;
@@ -1196,8 +1226,10 @@ static int laid_from_beside(const bc_map *m, const bc_bp_cell *c)
 	return 0;
 }
 
-/* Start part i. The FIRST part left -- the structure's edge, that
- * nothing before it will make a floor for -- when it can be a floor laid
+/* Start part i. The FIRST part left that is stood on (stood_on) -- the
+ * structure's edge, that nothing before it will make a floor for; a
+ * corridor's walls are no edge, and the climb goes on past them, the
+ * team putting them from the corridor behind it -- when it can be a floor laid
  * with one block from a floor beside it (laid_from_beside) is made as
  * build_at makes one: stood on, the route building it as it climbs, the
  * quickest way up a stair. Any other part
@@ -1212,13 +1244,13 @@ static int part_start(bc_bot *b, bc_blueprint *bp, int i, int first)
 	bc_bp_cell *c = &bp->cells[i];
 
 	b->bld.until = e->now + EDIT_SECS;
-	if (first && !c->climb_failed && laid_from_beside(e->map, c)) {
+	if (first && !c->climb_failed && stood_on(bp, c->x, c->y, c->z) && laid_from_beside(e->map, c)) {
 		b->bld.started = 2;
 		return 1;
 	}
 	if (c->unseen == e->map->rev + 1u && !first)
 		return 0;
-	if (edit_stand(b, c->x, c->y, c->z, 1)) {
+	if (edit_stand(b, bp, c->x, c->y, c->z, 1)) {
 		c->unseen = 0;
 		b->bld.started = 1;
 		return 1;
@@ -1331,7 +1363,7 @@ static bt_status build_part_tick(bc_bot *b, const bt_args *a, float dt)
 		}
 		if (b->bld.started == 1) {
 			b->bld.line = (uint8_t)part_run(b, bp, cur, &b->bld.line_to);
-			r = edit_voxel(b, c->x, c->y, c->z, 1, EDIT_SECS);
+			r = edit_voxel(b, bp, c->x, c->y, c->z, 1, EDIT_SECS);
 			b->bld.line = 0;
 		} else {
 			bl_vec3 eye;
@@ -1355,7 +1387,7 @@ static bt_status build_part_tick(bc_bot *b, const bt_args *a, float dt)
 			bc_bp_cell *m = &bp->cells[cur];
 
 			no_way_noted(b, b->bld.from);
-			if (edit_stand(b, c->x, c->y, c->z, 1)) {
+			if (edit_stand(b, bp, c->x, c->y, c->z, 1)) {
 				b->bld.until = e->now + EDIT_SECS;
 				return BT_RUNNING;
 			}
@@ -2147,12 +2179,12 @@ bt_status bc_do_put_at(void *bot, const bt_args *a, float dt)
 		return bc_map_in(x, y, z) ? BT_SUCCESS : BT_FAILURE;
 	}
 	if (!b->bld.started) {
-		if (bc_me(b)->blocks == 0 || zoned(b, x, y, z, 0) || !edit_stand(b, x, y, z, 1))
+		if (bc_me(b)->blocks == 0 || zoned(b, x, y, z, 0) || !edit_stand(b, NULL, x, y, z, 1))
 			return BT_FAILURE;
 		b->bld.started = 1;
 		b->bld.until = e->now + EDIT_SECS;
 	}
-	r = edit_voxel(b, x, y, z, 1, EDIT_SECS);
+	r = edit_voxel(b, NULL, x, y, z, 1, EDIT_SECS);
 	if (r != BT_RUNNING)
 		b->bld.started = 0;
 	return r;
