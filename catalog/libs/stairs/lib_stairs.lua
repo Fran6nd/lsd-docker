@@ -15,8 +15,11 @@
 --                  beside it (y - 1 or y + 1), a switchback's second row
 --     spec.ground  function(x, y): the z of the top of the ground in that
 --                  column (63 where there is none)
---     spec.refuse  function(x, y): true for a column the stair may not use
---                  (optional; the map's edge is refused anyway)
+--     spec.refuse  function(x, y, z): true for a voxel the stair may not
+--                  use -- z nil asks for the whole column (its foot's) --
+--                  (optional; the map's edge is refused anyway). What a
+--                  stair needs to be climbed refused, it is not laid; a
+--                  corridor's wall goes without what is refused of it
 --     spec.wide    a straight stair's second row, to widen it (optional)
 --
 --     stair.kind   as asked
@@ -37,7 +40,7 @@
 --                  most a voxel under that step, with air for a body over
 --                  it. None: the stair is not laid.
 --
---   stair_kinds()  -> the kinds, {"straight", "tapered", ...}
+--   stair_kinds()  -> the kinds, {"straight", "corridor", ...}
 --
 -- The map's z grows DOWN: z 0 is the sky, 63 the bottom; a step one voxel
 -- up is one less z. A body is three voxels tall and climbs one voxel a
@@ -58,6 +61,29 @@
 --                                   ##
 --                                  ##
 --                                 ==
+--   corridor    the straight stair walled on both sides: beside each step,
+--               on the row either side of it, a column from the step's
+--               level up through the three voxels a body stands in over
+--               it -- climbing it is going up a corridor, shielded from the
+--               side. Four high: the three of the body (a man stands in
+--               three voxels; as he steps up, his head rises into the next
+--               column's, a voxel higher), and the one beside the step
+--               itself, face to face with it, on which the wall stands: no
+--               lower, as nothing over the step's level needs it. Each
+--               column is laid with its step, before the next step: the
+--               corridor rises shielded as it is built. Seen from the side,
+--               the wall hides the steps (# the wall, = the ground):
+--                                     #
+--                                    ##
+--                                   ###
+--                                  ####
+--                                  ###
+--                                  ##
+--                                  #
+--                                 ==
+--               What holds it: the walls join each step to the ones beside
+--               it on both sides, so a cut must go through the step and
+--               both walls; nothing to widen.
 --   tapered     the straight stair's floors with everything under them
 --               filled: a wedge, laid as one LINE a level, from the ground
 --               up -- the bottom line the stair's whole length, the top
@@ -95,14 +121,15 @@ local LEG = 4;
 -- place the stair leads to, (-1, 0); each the next round, face to face.
 local RING = {{-1, 0}, {-1, 1}, {0, 1}, {1, 1}, {1, 0}, {1, -1}, {0, -1}, {-1, -1}};
 
-local KINDS = {"straight", "tapered", "switchback", "spiral"};
+local KINDS = {"straight", "corridor", "tapered", "switchback", "spiral"};
+local FACES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
 local function on_map(x, y)
 	return x >= 0 and x < MAP_XY and y >= 0 and y < MAP_XY;
 end
 
-local function refused(spec, x, y)
-	return spec.refuse ~= nil and spec.refuse(x, y) == true;
+local function refused(spec, x, y, z)
+	return spec.refuse ~= nil and spec.refuse(x, y, z) == true;
 end
 
 local function key(x, y, z)
@@ -147,6 +174,42 @@ function LAY.straight(spec)
 		widen = spec.wide ~= nil and band(steps, ground, spec.wide) or {},
 		want = {x = b.x + dx, y = t.y},
 	};
+end
+
+-- the straight stair, and with each step's band its walls: on each side,
+-- from the step's level up through a body's height over it (BODY), from
+-- the bottom up -- the first face to face with the step, each next on the
+-- one under it. A voxel of a wall in the ground is left out (the ground
+-- is there), one off the map or refused too, and with it what would then
+-- rest on nothing put before it
+function LAY.corridor(spec)
+	local st, why = LAY.straight(spec);
+	if (st == nil) then return nil, why; end
+	local ground = spec.ground;
+	local cells, put = {}, {};
+	local function add(c)
+		cells[#cells + 1] = c;
+		put[key(c.x, c.y, c.z)] = true;
+	end
+	local function rests(x, y, z)
+		if (z + 1 >= ground(x, y)) then return true; end
+		for _, d in ipairs(FACES) do
+			if (put[key(x + d[1], y + d[2], z + d[3])]) then return true; end
+		end
+		return false;
+	end
+	for _, p in ipairs(st.steps) do
+		for _, c in ipairs(band({p}, ground)) do add(c); end
+		for _, y in ipairs({p.y - 1, p.y + 1}) do
+			for z = p.z, p.z - BODY, -1 do
+				if (on_map(p.x, y) and z >= 0 and z < ground(p.x, y) and not refused(spec, p.x, y, z)
+						and rests(p.x, y, z)) then
+					add({x = p.x, y = y, z = z});
+				end
+			end
+		end
+	end
+	return {steps = st.steps, cells = cells, widen = {}, want = st.want};
 end
 
 -- the straight stair's floors, and under them, level by level from the
@@ -271,7 +334,7 @@ local function foot_of(spec, bottom, want, taken)
 		{x = bottom.x, y = bottom.y + 1}, {x = bottom.x, y = bottom.y - 1},
 	};
 	for _, c in ipairs(around) do
-		if (on_map(c.x, c.y) and not refused(spec, c.x, c.y)) then
+		if (on_map(c.x, c.y) and not refused(spec, c.x, c.y, nil)) then
 			local g = spec.ground(c.x, c.y);
 			local clear = g - bottom.z <= 1;
 			for z = g - BODY, g - 1 do
@@ -288,8 +351,8 @@ local function allowed(spec, list)
 		if (not on_map(c.x, c.y) or c.z < 0 or c.z >= MAP_Z) then
 			return false, "it runs off the map";
 		end
-		if (refused(spec, c.x, c.y)) then
-			return false, string.format("column %d %d is refused to it", c.x, c.y);
+		if (refused(spec, c.x, c.y, c.z)) then
+			return false, string.format("voxel %d %d %d is refused to it", c.x, c.y, c.z);
 		end
 	end
 	return true;

@@ -5,11 +5,11 @@
 --
 -- What a stair is said to be (the header of lib_stairs.lua): floors each
 -- beside the last and at most a voxel up, air for a body over each, its
--- voxels support first, its top where asked, nothing in a refused column
+-- voxels support first, its top where asked, nothing it may not use
 -- -- and a FOOT a body can climb from: beside the lowest step, not
 -- refused, its ground at most a voxel under that step. babel_test lays
 -- each kind on flat ground; here the ground has a pit, a rise and a
--- refused strip where a stair would end.
+-- refused strip where a stair would end; and the corridor's walls (E).
 
 function init_mod() return {}; end
 dofile("catalog/libs/stairs/lib_stairs.lua");
@@ -57,7 +57,7 @@ local function promises(name, st, spec)
 	local refused = false;
 	for _, list in ipairs({st.steps, st.cells, st.widen}) do
 		for _, c in ipairs(list) do
-			if (spec.refuse ~= nil and spec.refuse(c.x, c.y)) then refused = true; end
+			if (spec.refuse ~= nil and spec.refuse(c.x, c.y, c.z)) then refused = true; end
 		end
 	end
 	local last, b, f = st.steps[#st.steps], st.steps[1], st.foot;
@@ -65,7 +65,7 @@ local function promises(name, st, spec)
 	check(room, name .. ": three voxels of air over every floor");
 	check(support, name .. ": every voxel touches the ground or one put before it");
 	check(last.x == top.x and last.y == top.y and last.z == top.z, name .. ": its top where asked");
-	check(not refused, name .. ": nothing in a refused column");
+	check(not refused, name .. ": nothing it may not use");
 	check(f ~= nil and math.abs(f.x - b.x) + math.abs(f.y - b.y) == 1,
 		name .. ": its foot beside its lowest step");
 	check(f ~= nil and f.z == ground(f.x, f.y) and f.z - b.z <= 1,
@@ -96,8 +96,14 @@ for _, kind in ipairs(stair_kinds()) do
 	local function pit(x, y) return (y == 255 and x == 190) and 60 or 50; end
 	local spec = {top = TOP, dx = -1, rows = {255, 256}, ground = pit};
 	local st, why = stair_lay(kind, spec);
-	check(st ~= nil, kind .. ": laid", why);
-	if (st ~= nil) then promises(kind .. " (pit)", st, spec); end
+	if (kind == "corridor") then
+		-- walled on both sides of its lowest step, and the next step's
+		-- riser behind it: its mouth is its only way in
+		check(st == nil and why ~= nil, "corridor: its mouth a pit, not laid, and why", why);
+	else
+		check(st ~= nil, kind .. ": laid", why);
+		if (st ~= nil) then promises(kind .. " (pit)", st, spec); end
+	end
 end
 
 -- (straight and tapered: a switchback's or a spiral's foot is a column of
@@ -125,6 +131,79 @@ do
 	check(why3 ~= nil, "a straight stair that runs off the map", why3);
 	local _, why4 = stair_lay("winding", {top = TOP, dx = -1, ground = function() return 50; end});
 	check(why4 ~= nil, "a kind there is none of", why4);
+end
+
+print("E. the corridor: the straight stair's steps, a wall each side of each, laid with its step");
+do
+	local flat = function() return 50; end
+	local spec = {top = TOP, dx = -1, rows = {255}, ground = flat};
+	local st = stair_lay("corridor", spec);
+	local straight = stair_lay("straight", spec);
+	local at = {};
+	for i, c in ipairs(st.cells) do at[key(c.x, c.y, c.z)] = i; end
+	local same = #st.steps == #straight.steps;
+	for i, p in ipairs(st.steps) do
+		local q = straight.steps[i];
+		same = same and q.x == p.x and q.y == p.y and q.z == p.z;
+	end
+	check(same, "corridor: the straight stair's steps");
+	-- each step: its riser and floor, then its walls, before the next step
+	local walled, ordered, n = true, true, 0;
+	for i, p in ipairs(st.steps) do
+		local floor, nxt = at[key(p.x, p.y, p.z)], st.steps[i + 1];
+		local next_riser = nxt and at[key(nxt.x, nxt.y, nxt.z + 1)];
+		for _, y in ipairs({p.y - 1, p.y + 1}) do
+			for z = p.z, p.z - 3, -1 do
+				local w = at[key(p.x, y, z)];
+				if (w == nil) then walled = false; end
+				if (w ~= nil and (w < floor or (next_riser ~= nil and w > next_riser))) then ordered = false; end
+				n = n + 1;
+			end
+		end
+	end
+	check(walled, "corridor: beside every step, on both sides, a wall from its level to 3 over it");
+	check(ordered, "corridor: each step's walls after its floor, before the next step");
+	check(#st.cells == #straight.cells + n, "corridor: nothing more", #st.cells .. " voxels");
+	check(#st.widen == 0, "corridor: nothing to widen (its walls tie each step to the next)");
+	-- nothing of it in the way from the top onto the place it leads to
+	local place = true;
+	for _, c in ipairs(st.cells) do
+		if (c.x == TOP.x + 1 and c.y == TOP.y) then place = false; end
+	end
+	check(place, "corridor: nothing of it past its top, where a body steps off");
+
+	-- at the top of the map: what would be over it left out, the rest holds
+	local high = {top = {x = 200, y = 255, z = 2}, dx = -1, rows = {255}, ground = flat};
+	local h = stair_lay("corridor", high);
+	check(h ~= nil, "corridor: laid up to the top of the map");
+	if (h ~= nil) then promises("corridor (top of the map)", h, high); end
+
+	-- a voxel refused (a server's own rule: babel's, at the platform's
+	-- level round it): left out, and what would rest on nothing without
+	-- it; the stair laid all the same
+	local b = st.steps[1];
+	local function no(x, y, z)
+		return z ~= nil and ((x == TOP.x and y == TOP.y + 1 and z == TOP.z - 1)
+			or (x == b.x and y == b.y - 1 and z == b.z));
+	end
+	local spec2 = {top = TOP, dx = -1, rows = {255}, ground = flat, refuse = no};
+	local r, why = stair_lay("corridor", spec2);
+	check(r ~= nil, "corridor: laid with voxels of its walls refused", why);
+	if (r ~= nil) then
+		promises("corridor (refused voxels)", r, spec2);
+		local rc = {};
+		for _, c in ipairs(r.cells) do rc[key(c.x, c.y, c.z)] = true; end
+		check(not rc[key(TOP.x, TOP.y + 1, TOP.z - 1)] and rc[key(TOP.x, TOP.y + 1, TOP.z - 2)],
+			"corridor: the refused voxel beside its top left out, the one over it kept (on the wall below)");
+		check(not rc[key(b.x, b.y - 1, b.z)] and not rc[key(b.x, b.y - 1, b.z - 1)] and rc[key(b.x, b.y + 1, b.z - 1)],
+			"corridor: the lowest wall's refused foot left out, with what stood on it");
+	end
+
+	-- its mouth refused: no other way in
+	local mouth = st.foot;
+	local _, why2 = stair_lay("corridor", {top = TOP, dx = -1, rows = {255}, ground = flat,
+		refuse = function(x, y) return x == mouth.x and y == mouth.y; end});
+	check(why2 ~= nil, "corridor: its mouth refused, not laid, and why", why2);
 end
 
 print(string.format("\n%d checks, %d failed", checks, failures));
