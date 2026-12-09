@@ -705,6 +705,8 @@ bc_engine *bc_engine_new(const bc_engine_host *host, int max_bots)
 	bc_rng_seed(&e->rng, 0x6c656164, 1);
 	memset(e->hurt_by, BL_NO_PLAYER, sizeof e->hurt_by);
 	e->hot_at[0] = e->hot_at[1] = -1e9;
+	e->far_shot[0].at = e->far_shot[1].at = -1e9;
+	e->far_shot[0].pid = e->far_shot[1].pid = -1;
 	for (i = 0; i < BC_DANGER_MAX; i++)
 		e->danger_at[0][i] = e->danger_at[1][i] = -1e9;
 	if (!bc_vocab_register(e->vocab))
@@ -787,6 +789,8 @@ int bc_engine_map(bc_engine *e, const uint8_t *vxl, size_t bytes, uint32_t map_s
 	bc_board_clear(&e->board);
 	bc_routes_clear(&e->routes);
 	e->hot_at[0] = e->hot_at[1] = -1e9;
+	e->far_shot[0].at = e->far_shot[1].at = -1e9;
+	e->far_shot[0].pid = e->far_shot[1].pid = -1;
 	memset(e->nades, 0, sizeof e->nades);
 	e->nnades = 0;
 	bc_tactics_map(e);
@@ -1862,9 +1866,21 @@ void bc_engine_event(bc_engine *e, const bl_record *rec)
 		bc_bot *b = bc_engine_bot(e, pid);
 
 		if (n >= sizeof ev && pid != BL_NO_PLAYER) {
+			const bl_player *v = &e->w.players[pid];
+			float dx, dy;
+
 			memcpy(&ev, pl, sizeof ev);
 			e->hurt_by[pid] = ev.by;
 			e->hurt_at[pid] = e->now;
+			/* one of a team hit from afar, by a man of the other: the team
+			 * knows where it came from (the dead man's mates saw it) */
+			dx = ev.from.x - v->pos.x; dy = ev.from.y - v->pos.y;
+			if (ev.by != BL_NO_PLAYER && v->team >= 1 && v->team <= 2 && e->w.players[ev.by].team != v->team &&
+			    dx * dx + dy * dy > BC_FAR_SHOT * BC_FAR_SHOT) {
+				e->far_shot[v->team - 1].pid = ev.by;
+				e->far_shot[v->team - 1].from = ev.from;
+				e->far_shot[v->team - 1].at = e->now;
+			}
 		}
 		if (n < sizeof ev || !b || !b->alive || !e->have_world) break;
 		memcpy(&ev, pl, sizeof ev);
@@ -2131,6 +2147,26 @@ static void decide(bc_engine *e, bc_bot *b, float dt)
 	if (b->wish.fire_pid < 0 && !b->wish.hold_fire && b->wish.tool != BL_TOOL_GRENADE && !e->hold_fire &&
 	    bc_grenade_threat(b, NULL) < 25.0f)
 		bc_fire_at_will(b);
+	{
+		/* A MAN SHOOTING THE TEAM FROM AFAR (the owner, babel, 2026-12-09:
+		 * "when I camp 90 meters away ... they never fire back at me"):
+		 * a head with nothing else to look at, with a clear line to where
+		 * his shots come from and he within its gun's reach, is on him --
+		 * so whoever of the team can see him does, and answers (his place
+		 * is the team's: a man of it was hit from there) */
+		bl_vec3 from;
+
+		if (b->wish.look == BC_LOOK_AHEAD && b->wish.fire_pid < 0 && !b->wish.hold_fire && !e->hold_fire &&
+		    !(e->w.night && e->sense.night_sight && !b->night_vision) &&      /* (by night it could not see that far) */
+		    bc_far_shooter(b, &from) >= 0 && e->have_map) {
+			float dx = from.x - me->pos.x, dy = from.y - me->pos.y;
+
+			if (dx * dx + dy * dy <= bc_gun_reach(b) * bc_gun_reach(b) && bc_sight_clear(e->map, me->pos, from)) {
+				b->wish.look = BC_LOOK_POINT;
+				b->wish.look_at = from;
+			}
+		}
+	}
 	e->stats.decisions++;
 }
 

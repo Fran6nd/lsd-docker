@@ -115,6 +115,7 @@ typedef struct bs_sim {
 	                               else's, made meanwhile, came between (not the bot's fault) */
 	int into_man;               /* blocks bots put into a man other than the builder */
 	char last_ping[64];
+	bl_vec3 last_ping_at;        /* where the last ping was put */
 	char log2[400];             /* the last level-2 line */
 	int log2_n, log1_n;
 	void (*on_command)(struct bs_sim *s, int pid, const char *text);
@@ -921,6 +922,7 @@ static inline int bs_do_action(bs_sim *s, const bs_action *a)
 		s->pings++;
 		s->ping_by[a->pid]++;
 		memcpy(s->last_ping, g.reason, 64);
+		s->last_ping_at = g.pos;
 		s->last_ping[63] = 0;
 		bs_ping(s, a->pid, g.pos.x, g.pos.y, g.pos.z, g.reason);
 		return 1;

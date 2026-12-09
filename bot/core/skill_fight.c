@@ -66,6 +66,39 @@ float bc_engage_range(const bc_bot *b)
 	return bc_gun_reach(b) * b->fight.engage_frac;
 }
 
+/* ANSWERED, NOT IGNORED (the owner, babel, 2026-12-09: "when I camp 90
+ * meters away from the enemy tower they never fire back at me ... But I can
+ * shoot them down"). The opening range is a whim: how far off a man is
+ * worth opening fire on. The man who has lately shot one of the team from
+ * afar is answered as far as the gun reaches. (Its own shooter, at any
+ * range, was tried too: in the camper's scene it changed nothing -- his
+ * men die of the first round -- and in a 6 against 6 by night it kept the
+ * two sides shooting at each other's lamps from afar, unresolved.) */
+static const double FAR_SHOT_SECS = 20.0;   /* the man who shot one of the team from afar */
+
+int bc_far_shooter(const bc_bot *b, bl_vec3 *from)
+{
+	const bc_engine *e = b->e;
+	int team = bc_me(b)->team, p;
+
+	if (team < 1 || team > 2 || e->now - e->far_shot[team - 1].at > FAR_SHOT_SECS)
+		return -1;
+	p = e->far_shot[team - 1].pid;
+	if (p < 0 || p >= BL_MAX_PLAYERS || e->w.players[p].state != BL_ALIVE || e->w.players[p].team == team)
+		return -1;
+	if (from) *from = e->far_shot[team - 1].from;
+	return p;
+}
+
+float bc_fire_range(const bc_bot *b)
+{
+	int t = b->fight.target;
+
+	if (t >= 0 && t == bc_far_shooter(b, NULL))
+		return bc_gun_reach(b);
+	return bc_engage_range(b);
+}
+
 float bc_hold_range(const bc_bot *b)
 {
 	float engage = bc_engage_range(b);
@@ -347,7 +380,7 @@ int bc_would_fire(const bc_bot *b)
 		return 0;
 	dx = b->senses.k[t].pos.x - me->pos.x;
 	dy = b->senses.k[t].pos.y - me->pos.y;
-	return sqrtf(dx * dx + dy * dy) <= bc_engage_range(b);
+	return sqrtf(dx * dx + dy * dy) <= bc_fire_range(b);
 }
 
 void bc_fire_at_will(bc_bot *b)
@@ -433,7 +466,7 @@ uint8_t bc_fight_trigger(bc_bot *b, int on_target, float dist)
 	if (b->wish.tool == BL_TOOL_SPADE)
 		return (me->tool == BL_TOOL_SPADE && dist < 3.3f) ? BL_M_PRIMARY : 0;
 	if (me->tool != BL_TOOL_GUN || me->mag == 0 || e->now < f->reloading_until ||
-	    e->now < f->fire_block_until || dist > bc_engage_range(b) || dist >= 126.0f)
+	    e->now < f->fire_block_until || dist > bc_fire_range(b) || dist >= 126.0f)
 		return 0;
 	if (e->now >= f->ff_until && mate_in_line(b, dist))
 		f->ff_until = e->now + 0.35;

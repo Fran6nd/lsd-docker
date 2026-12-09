@@ -491,6 +491,10 @@ struct bc_engine {
 	double danger_at[2][BC_DANGER_MAX];
 	bl_vec3 hot[2];             /* where a team last met the other */
 	double hot_at[2];
+	/* A MAN SHOOTING THE TEAM FROM AFAR: the last of its men hit from
+	 * farther than BC_FAR_SHOT, by whom, from where (the server's own
+	 * place of the shot: the team saw where it came from), when */
+	struct { int pid; bl_vec3 from; double at; } far_shot[2];
 	bc_nade nades[BC_GRENADES_MAX];
 	int32_t nnades;             /* nades[0 .. nnades): the slots ever filled since the map */
 	bc_objstate obj[2];         /* [team - 1]: that team's own */
@@ -621,6 +625,14 @@ int bc_fight_clear_line(const bc_bot *b, float dist, float *mx, float *my);
 /* ACT: reload discipline. 1 on the think the reload is asked. */
 int bc_reload_act(bc_bot *b);
 float bc_engage_range(const bc_bot *b);
+/* farther than this, a hit is from afar (bc_far_shooter) */
+#define BC_FAR_SHOT 50.0f
+/* how far it fires at its man: its opening range, or at the man who has
+ * lately shot one of its team from afar, as far as its gun reaches */
+float bc_fire_range(const bc_bot *b);
+/* the man who has lately shot one of its team from afar, alive: his pid,
+ * and where the shot came from in *from; -1 none */
+int bc_far_shooter(const bc_bot *b, bl_vec3 *from);
 /* the farthest this bot opens fire with its gun at its level, before the
  * whim of the man in hand (engage_range is this times that whim) */
 float bc_gun_reach(const bc_bot *b);
