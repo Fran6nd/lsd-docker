@@ -2661,6 +2661,17 @@ command("status", "status", "version, state, gamemode, scripts, maps",
 		print_addresses(doc);
 	end);
 
+-- People (not bots) connected now: what an update tells first, and
+-- waits for, only when somebody is there to read it (lsd-cluster's lsdc).
+command("people", "people", "how many people -- not bots -- are connected (0: none, or the server is not running)",
+	function()
+		local out = console({'exec do local n = 0; for p in piditer(PID_BROADCAST) do '
+			.. 'if is_connected(p) and not (bot_is_bot ~= nil and bot_is_bot(p)) then n = n + 1; end end; '
+			.. 'log("%s", "LSDCTL" .. "-PEOPLE|" .. n .. "|"); end'}, 1);
+		local got = replies(out, "LSDCTL-PEOPLE|");
+		print(got[1] and string.match(got[1], "^(%d+)|") or "0");
+	end);
+
 command("update-check", "update-check [--quiet]",
 	"is a newer image published? (the server asks every 6 hours; update_check = False stops it)",
 	function(args)
