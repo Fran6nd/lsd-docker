@@ -51,6 +51,7 @@ For `if` and `unless`: true or false. One marked *short for* a comparison of a [
 - **`has_order`** -- the server gave it an order that stands
 - **`is_night`** -- it is night
 - **`has_night_vision`** -- it sees by night as by day (the setting night_vision)
+- **`person_on_team`** -- a person -- not a bot -- plays on its team (in the game or waiting to spawn)
 - **`lamp_on`** -- its flashlight is lit
 - **`has_item <name>`** -- it holds at least one of that inventory item
   - `name`: a word; must be given
@@ -126,6 +127,7 @@ For `if` and `unless`: true or false. One marked *short for* a comparison of a [
 
 For `option <trait> <score>`: 0 to 1, how much the situation calls for the option. At 0 the option cannot be chosen. One marked *short for* a comparison is 1 when it holds and 0 when not.
 
+- **`person_on_team`** -- 1 while a person plays on its team
 - **`night_vision`** -- 1 by night for a bot that has night vision
 - **`hit_in_dark`** -- 1 by night for a bot with no night vision that was hit in the last 8 s
 - **`always`** -- 1

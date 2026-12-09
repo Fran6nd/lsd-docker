@@ -1468,6 +1468,10 @@ getcfg("night_far", 192,
 -- here is 0, so none of it does anything.
 local BOT_TREE = [[
 pick noise=0
+	option none person_on_team x20  # a bot on a person's side lights the way, whatever it is (the owner: "at night bots of the player's team should always turn on their flashlight")
+		seq
+			if is_night
+			do lamp on
 	option none night_vision x10    # it sees in the dark: stay dark
 		do lamp off
 	option none hit_in_dark x10     # shot at while blind: light up

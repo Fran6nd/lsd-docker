@@ -15,6 +15,10 @@ static const float EYE = (float)G - 2.25f;
  * this text for the server to use) */
 static const char NIGHT_EXTRA[] =
 	"extra.night.tree=pick noise=0\n"
+	"\toption none person_on_team x20\n"
+	"\t\tseq\n"
+	"\t\t\tif is_night\n"
+	"\t\t\tdo lamp on\n"
 	"\toption none night_vision x10\n"
 	"\t\tdo lamp off\n"
 	"\toption none hit_in_dark x10\n"
@@ -536,6 +540,30 @@ static void test_night(void)
 	CHECK(s->p[1].lamp == 1);
 	bs_run(s, 6.0);
 	CHECK(s->p[1].shots > 0 || !s->p[100].alive || !s->p[1].alive);
+	bs_free(s);
+
+	/* ON A PERSON'S SIDE, always lit at night (the owner: "at night bots of
+	 * the player's team should always turn on their flashlight. Only one
+	 * of them does it"): the stealthy one and the one with night vision
+	 * too; on the other side, as their characters say */
+	s = arena(6);
+	bs_start(s);
+	s->night = 1;
+	bs_add(s, 0, 1, 1, 5, 0, seed_with(BC_T_STEALTH, 1.6f, 3.0f, 1), 215.5f, 250.5f, 1, 0);
+	bs_add(s, 1, 1, 1, 5, 0, seed_with(BC_T_STEALTH, 0.2f, 0.8f, 7000), 215.5f, 256.5f, 1, 0);
+	bs_add(s, 2, 1, 2, 5, 0, seed_with(BC_T_STEALTH, 1.6f, 3.0f, 9000), 240.5f, 250.5f, -1, 0);
+	bs_add(s, 3, 0, 1, 5, 0, 1, 215.5f, 262.5f, 1, 0);          /* the person, on team 1 */
+	bs_set(s, BL_NO_PLAYER, "tree=tdm");
+	bs_set(s, 1, "night_vision=1");
+	bs_set(s, BL_NO_PLAYER, "night.sight=1");
+	bs_set(s, BL_NO_PLAYER, NIGHT_EXTRA);
+	bs_run(s, 2.0);
+	printf("  with a person on team 1: its stealthy %d, its night vision %d; team 2's stealthy %d\n",
+	       s->p[0].lamp, s->p[1].lamp, s->p[2].lamp);
+	CHECK(s->p[0].lamp == 1 && s->p[1].lamp == 1 && s->p[2].lamp == 0);
+	s->night = 0;
+	bs_run(s, 1.0);
+	CHECK(s->p[0].lamp == 0 && s->p[1].lamp == 0);      /* by day: no lamp */
 	bs_free(s);
 
 	/* the night script's part withdrawn: no more lamp decisions, lamps out;

@@ -537,6 +537,30 @@ static int c_has_night_vision(void *bot, const bt_args *a)
 	return b->night_vision != 0;
 }
 
+/* a person -- not one of the engine's bots -- plays on its team, in the
+ * game or waiting to spawn */
+static int c_person_on_team(void *bot, const bt_args *a)
+{
+	bc_bot *b = bot;
+	const bl_world *w = &b->e->w;
+	int team = bc_me(b)->team, i;
+
+	(void)a;
+	for (i = 0; i < BL_MAX_PLAYERS; i++) {
+		const bl_player *p = &w->players[i];
+
+		if (i != b->pid && p->team == team && !(p->flags & BL_F_BOT) &&
+		    (p->state == BL_ALIVE || p->state == BL_DEAD))
+			return 1;
+	}
+	return 0;
+}
+
+static float s_person_on_team(void *bot, const bt_args *a)
+{
+	return c_person_on_team(bot, a) ? 1.0f : 0.0f;
+}
+
 static float s_night_vision(void *bot, const bt_args *a)
 {
 	bc_bot *b = bot;
@@ -979,6 +1003,8 @@ static const word WORDS[] = {
 	{ VK_C, "has_order", NOARGS, "the server gave it an order that stands", c_has_order, NULL, NULL, NULL, NULL },
 	{ VK_C, "is_night", NOARGS, "it is night", c_is_night, NULL, NULL, NULL, NULL },
 	{ VK_C, "has_night_vision", NOARGS, "it sees by night as by day (the setting night_vision)", c_has_night_vision, NULL, NULL, NULL, NULL },
+	{ VK_C, "person_on_team", NOARGS, "a person -- not a bot -- plays on its team (in the game or waiting to spawn)", c_person_on_team, NULL, NULL, NULL, NULL },
+	{ VK_S, "person_on_team", NOARGS, "1 while a person plays on its team", NULL, s_person_on_team, NULL, NULL, NULL },
 	{ VK_S, "night_vision", NOARGS, "1 by night for a bot that has night vision", NULL, s_night_vision, NULL, NULL, NULL },
 	{ VK_S, "hit_in_dark", NOARGS, "1 by night for a bot with no night vision that was hit in the last 8 s", NULL, s_hit_in_dark, NULL, NULL, NULL },
 	{ VK_C, "lamp_on", NOARGS, "its flashlight is lit", c_lamp_on, NULL, NULL, NULL, NULL },

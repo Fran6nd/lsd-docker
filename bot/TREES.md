@@ -1426,6 +1426,10 @@ botlink_set("extra.night.tree", "");       -- taken back
 
 ```bt
 pick noise=0
+	option none person_on_team x20  # on a person's side: always lit at night
+		seq
+			if is_night
+			do lamp on
 	option none night_vision x10    # it sees in the dark: stay dark
 		do lamp off
 	option stealth night            # the stealthy stay dark and listen

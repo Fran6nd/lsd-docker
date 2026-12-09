@@ -676,6 +676,10 @@ botd: `--user-trees DIR` (default `$LSD_DATA/trees`, LSD_DATA: /data).
 
 ```
 pick noise=0
+	option none person_on_team x20
+		seq
+			if is_night
+			do lamp on
 	option none night_vision x10
 		do lamp off
 	option none hit_in_dark x10
