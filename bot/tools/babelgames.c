@@ -118,19 +118,6 @@ static void count(const char *name)
 	what[i].n++;
 }
 
-/* what he runs, for backforth.h: the action, and of a fight whether it walks
- * him to the man (or to where he was) or keeps him about where he is */
-static void does(const bc_bot *b, char *out, size_t n)
-{
-	int id[64], k = b->forest && b->bt ? bt_state_running(b->forest, b->bt, b->tree, id, 64) : 0;
-	bt_node nd;
-
-	snprintf(out, n, "(nothing)");
-	if (k <= 0 || !bt_forest_node(b->forest, id[k - 1], &nd)) return;
-	snprintf(out, n, "%s%s", nd.text,
-	         strncmp(nd.text, "do fight", 8) != 0 ? "" : b->wish.move == BC_MOVE_GOTO ? ": to him" : ": about here");
-}
-
 static int raiding(const bc_bot *b)
 {
 	char r[96];
@@ -280,7 +267,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 				float feet = bc_body_feet(&p->body);
 				char r[64];
 
-				does(b, r, sizeof r);
+				bf_does(b, r, sizeof r);
 				bf_see(&trail[i], i, now, p->body.pos.x, p->body.pos.y, feet,
 				       feet < 1.5f ? 1 : (float)bw_ground(s, (int)p->body.pos.x, (int)p->body.pos.y) - feet >= 3.0f ? 0 : 2, r);
 			}

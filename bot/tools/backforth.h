@@ -57,6 +57,19 @@ static inline float bf_d2(const bf_at *a, const bf_at *b)
 	return (a->x - b->x) * (a->x - b->x) + (a->y - b->y) * (a->y - b->y) + (a->z - b->z) * (a->z - b->z);
 }
 
+/* what an engine's bot runs (core/brain.h included before this): the action, and of a fight whether it walks
+ * him to the man (or to where he was) or keeps him about where he is */
+static inline void bf_does(const bc_bot *b, char *out, size_t n)
+{
+	int id[64], k = b->forest && b->bt ? bt_state_running(b->forest, b->bt, b->tree, id, 64) : 0;
+	bt_node nd;
+
+	snprintf(out, n, "(nothing)");
+	if (k <= 0 || !bt_forest_node(b->forest, id[k - 1], &nd)) return;
+	snprintf(out, n, "%s%s", nd.text,
+	         strncmp(nd.text, "do fight", 8) != 0 ? "" : b->wish.move == BC_MOVE_GOTO ? ": to him" : ": about here");
+}
+
 /* the way out from `from` on, as he comes back to where he was then: what he
  * ran, one after the other, and from where to where */
 static inline void bf_story(const bf_man *m, int from, int who, double now)
@@ -204,13 +217,14 @@ static inline void bf_print(const char *const ground[BF_GROUNDS], int rows)
 	for (i = 0; i < bf.names; i++) bf_order[i] = i;
 	qsort(bf_order, (size_t)bf.names, sizeof bf_order[0], bf_by_count);
 	printf("  of the time walking back, what he runs then, and (what he ran at all on the way out or back):\n   ");
-	for (g = 0; g < BF_GROUNDS; g++) printf("  %-13s", ground[g]);
+	for (g = 0; g < BF_GROUNDS; g++) if (bf.seen[g]) printf("  %-13s", ground[g]);     /* (a ground nobody was on: no column) */
 	printf("\n");
 	for (i = 0; i < bf.names && i < rows; i++) {
 		printf("   ");
 		for (g = 0; g < BF_GROUNDS; g++) {
 			double all = bf.back[g] ? (double)bf.back[g] : 1.0;
 
+			if (!bf.seen[g]) continue;
 			printf("  %4.1f%% (%4.1f%%)", 100.0 * (double)bf.then[bf_order[i]][g] / all, 100.0 * (double)bf.ever[bf_order[i]][g] / all);
 		}
 		printf("  %s\n", bf.name[bf_order[i]]);

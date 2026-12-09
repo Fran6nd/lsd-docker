@@ -229,7 +229,6 @@ is read in his story (`-w`).
     build/bin/babelgames -n 32                        # from nothing, 300 s each, some 12 minutes
     BC_TREES=/tmp/trees build/bin/babelgames -n 32    # the same games with other trees
     build/bin/babelgames -n 16 -t 180 -u              # each first stair up at the start
-    build/bin/babelgames -n 32 -g mix                 # guns: rifle (the default), smg, shotgun, or two rifles, two SMGs and a shotgun of five
     build/bin/babelgames -n 8 -m some.vxl -v          # a real map, a line a game
     build/bin/babelgames -n 1 -w "do fight" | grep ^back:   # each turn back with a fight in it: what he ran, from where to where
 
@@ -237,6 +236,21 @@ Compare over the SAME seeds, and give the difference with its standard
 error. Over 32 games that error is about half a capture a game, so a
 difference under one capture a game says nothing; nor do five whole
 stairs more or less of 64.
+
+THE OTHER MODES, THE SAME WAY: `bot/tools/modegames.c` plays ctf, tdm or any
+tree (`-g`) on a town of walls on low hills, 10 a side by default, a gun of
+each kind in turn, and prints captures and kills by team, rounds fired and
+hit, stale time, and the same back and forth (one ground, the field). Some
+3 s a game, so 48 games take minutes. A change to a word every mode uses
+(`fight`, `pick`) is judged here too, over the same seeds.
+
+    build/bin/modegames -g tdm -n 48                  # tdm, 48 games of 300 s
+    build/bin/modegames -g ctf -n 48 -v               # ctf, a line a game
+    build/bin/modegames -g ctf -n 1 -w "guard" | grep ^back:   # each turn back with a guard in it
+
+What it said on master (2026-12-09, 48 games each): back and forth 6.4% of
+the time in ctf (guards and fetchers, little of it fights), 1.4% in tdm,
+1.6% in default.
 
 HOW LONG A MAN OUT OF REACH LASTS AGAINST ZOMBIES is `bot/tools/hordegames.c`
 (same use): 20 zombies, the man on each of the scenes of
