@@ -39,7 +39,11 @@
  *             took it and by what; of those with the floor still there,
  *             what he ran as he left it and how: by a route's step (which
  *             kind), by the skill's own walk (a fight's dodging, a cover's
- *             last step), a jump, or standing (pushed: a hit, a body);
+ *             last step), a jump, or standing (pushed: a hit, a body); of
+ *             those whose floor his own team took, what the man who took it
+ *             ran then (its tree and leaf) -- "a route's dig" is any dig of
+ *             a man with a route in hand, whatever made it (a spade's
+ *             swing in a fight too);
  *   up high   man-minutes 12 voxels or more over the ground, for falls to be
  *             set against: more men up there fall more;
  *   stale     the engine's own count (TREES' stale: engine.c), its mean,
@@ -75,7 +79,7 @@ static double high_s, plat_s, lived_s;
 /* WHO TOOK A VOXEL, and with what */
 enum { H_SPADE, H_NADE, H_OTHER_NADE, H_ROUTE, H_OTHER, HOWS };
 static const char *const HOW[HOWS] = { "a raider's spade", "a raider's grenade", "another's grenade", "a route's dig", "another dig" };
-typedef struct { double at; int by, how, x, y; } taken;
+typedef struct { double at; int by, how, x, y; char ran[80]; } taken;     /* ran: what the bot that took it ran then */
 enum { TAKEN = 16 };
 static taken took[TAKEN];                   /* the last ones, a ring */
 static int tooks;
@@ -86,6 +90,7 @@ static int fell_kept, fell_gone[3][HOWS], fell_unknown;     /* [himself, a mate,
 
 typedef struct { char name[72][100]; int n[72], count; } tallies;
 static tallies left_how;            /* falls with the floor still there: what he ran as he left it, how */
+static tallies own_how;             /* falls whose floor his own team took: what that man ran as he took it */
 
 static void tally_add(tallies *t, const char *name)
 {
@@ -158,6 +163,8 @@ static void on_take(bs_sim *s, int by, int x, int y, int z, int action)
 
 	(void)z;
 	t->at = s->time; t->by = by; t->x = x; t->y = y;
+	if (b) runs(b, t->ran, sizeof t->ran);
+	else snprintf(t->ran, sizeof t->ran, "(not a bot)");
 	if (action == BL_B_GRENADE) t->how = b && threw_raiding[by] ? H_NADE : H_OTHER_NADE;
 	else t->how = !b ? H_OTHER : b->mv.has_route ? H_ROUTE : raiding(b) ? H_SPADE : H_OTHER;
 }
@@ -340,7 +347,16 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 					fell++;
 					if (m[i].kept) { fell_kept++; tally_add(&left_how, m[i].left); }
 					else if (!l) fell_unknown++;
-					else fell_gone[l->by == i ? 0 : l->by >= 0 && l->by < MEN && s->p[l->by].team == p->team ? 1 : 2][l->how]++;
+					else {
+						int c = l->by == i ? 0 : l->by >= 0 && l->by < MEN && s->p[l->by].team == p->team ? 1 : 2;
+						char r[100];
+
+						fell_gone[c][l->how]++;
+						if (c < 2) {
+							snprintf(r, sizeof r, "%s: %s", c ? "a mate" : "himself", l->ran);
+							tally_add(&own_how, r);
+						}
+					}
 				}
 				if (m[i].raider) { lives++; life_s += now - m[i].from; life_near[0] += m[i].near < 7; life_near[1] += m[i].near < 20; life_near[2] += m[i].near < 60; life_fell += p->hit_by == BL_NO_PLAYER; life_shot += p->hit_by != BL_NO_PLAYER; }
 			}
@@ -523,6 +539,16 @@ int main(int argc, char **argv)
 			for (j = i; j > 0 && left_how.n[order[j]] > left_how.n[order[j - 1]]; j--) { c = order[j]; order[j] = order[j - 1]; order[j - 1] = c; }
 		printf("  the floor still there, what he ran as he left it and how:\n");
 		for (i = 0; i < left_how.count && i < 14; i++) printf("    %4d  %s\n", left_how.n[order[i]], left_how.name[order[i]]);
+	}
+	if (own_how.count) {
+		/* the floor taken by his own team: what the man who took it ran then */
+		int order[72], j;
+
+		for (i = 0; i < own_how.count; i++) order[i] = i;
+		for (i = 1; i < own_how.count; i++)
+			for (j = i; j > 0 && own_how.n[order[j]] > own_how.n[order[j - 1]]; j--) { c = order[j]; order[j] = order[j - 1]; order[j - 1] = c; }
+		printf("  the floor taken by his own team, what the man who took it ran:\n");
+		for (i = 0; i < own_how.count && i < 14; i++) printf("    %4d  %s\n", own_how.n[order[i]], own_how.name[order[i]]);
 	}
 	printf("up high: %.0f man-minutes of %.0f lived (%.0f on the platform), %.2f falls a minute of them\n", high_s / 60, lived_s / 60, plat_s / 60,
 	       high_s > 0 ? 60 * falls / high_s : 0.0);
