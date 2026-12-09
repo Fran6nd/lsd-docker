@@ -848,3 +848,8 @@ these rules.
   the same rule in engine.c's act() (`bc_swing_ok`, the server's swing ray).
   babelgames lists, for falls under one's own team's dig, what the digger
   ran (2026-12-09: all 28 of them were `fight here`'s swings).
+- A dig the rule of digs holds is a way that is not there (skill_move.c, A
+  HELD DIG): the route's step fails at once, it counts as a no-way toward
+  shut in, and the team's routes keep off that voxel for 20 s
+  (`policy.held`, e->held). Without it a man whose every route began with
+  such a dig re-planned it as often as his tree asked (babel: 30 s).

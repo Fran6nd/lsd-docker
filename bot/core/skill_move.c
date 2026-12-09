@@ -452,6 +452,40 @@ void bc_move_replan(bc_bot *b)
 
 /* --- PLAN -------------------------------------------------------------- */
 
+/* A HELD DIG: a dig of a route's the rule of digs held (bc_send_dig: it
+ * would take down what the team built, or a team-mate's floor) is a way
+ * that is not there. The step fails at once, and the team's routes keep
+ * off that voxel for a while (policy.held): with no other way the search
+ * finds none, and the no-ways count to shut in, as for any (2026-12-09,
+ * babel: a man whose every route began with such a dig, his tree asking
+ * again every half second, re-planned it for 30 s -- the follower's count
+ * of a refused edit, 180 ticks, never reached, and the voxel kept out of
+ * e->protect on purpose). The structure changes: what is held is forgotten
+ * HELD_SECS after the first of it, all at once. */
+#define HELD_SECS 20.0
+
+static const bc_nav_protect *held_digs(bc_engine *e, int team)
+{
+	if (e->held_at[team - 1] > 0.0 && e->now - e->held_at[team - 1] > HELD_SECS) {
+		bc_nav_protect_clear(&e->held[team - 1]);
+		e->held_at[team - 1] = 0.0;
+	}
+	return &e->held[team - 1];
+}
+
+static void dig_held(bc_bot *b, int x, int y, int z)
+{
+	bc_engine *e = b->e;
+	int team = bc_me(b)->team;
+
+	if (team < 1 || team > 2)
+		return;
+	held_digs(e, team);
+	if (e->held_at[team - 1] <= 0.0)
+		e->held_at[team - 1] = e->now;
+	bc_nav_protect_add(&e->held[team - 1], x, y, z);
+}
+
 /* The policy a search for b would be made under, its dangers in `danger`.
  * Returns how many of them are the team's (the first ones; any after are
  * the bot's own). */
@@ -530,6 +564,7 @@ static int fill_policy(bc_bot *b, bc_nav_policy *p, bc_nav_danger *danger)
 	p->nzones = e->nzones;
 	p->team = (uint8_t)(team >= 1 && team <= 2 ? team : 0);
 	p->protect = &e->protect;
+	p->held = team >= 1 && team <= 2 ? held_digs(e, team) : NULL;
 	if (team >= 1 && team <= 2) {
 		/* the team's structures are built a part at a time, in order:
 		 * routes do not lay them, nor dig them -- but the one part this
@@ -1141,6 +1176,20 @@ int bc_mover_act(bc_bot *b, const bc_body *body, bc_nav_cmd *cmd)
 	case BC_NAV_FOLLOWING:
 		if (cmd->edit != BC_NAV_EDIT_NONE)
 			do_edit(b, cmd);
+		if (mv->edit_held) {
+			/* A HELD DIG: the step fails now, and the way through it is no
+			 * way for a while (above) */
+			bc_nav_node from, to;
+			int kind;
+
+			dig_held(b, cmd->ex, cmd->ey, cmd->ez);
+			no_way_counted(b);          /* a way that is not there */
+			if (bc_nav_follow_failed(&mv->follow, &mv->route, &from, &to, &kind))
+				bc_nav_fail_note(&e->fail, from, to, kind, e->now, FAIL_TTL);
+			mv->edit_held = 0;
+			replan(b, 1);
+			return 0;
+		}
 		return 1;
 	case BC_NAV_ARRIVED:
 		mv->has_route = 0;

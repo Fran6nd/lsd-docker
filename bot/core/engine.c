@@ -789,6 +789,9 @@ int bc_engine_map(bc_engine *e, const uint8_t *vxl, size_t bytes, uint32_t map_s
 	/* what was learned of the last map goes */
 	bc_nav_fail_clear(&e->fail);
 	bc_nav_protect_clear(&e->protect);
+	bc_nav_protect_clear(&e->held[0]);
+	bc_nav_protect_clear(&e->held[1]);
+	e->held_at[0] = e->held_at[1] = 0.0;
 	bc_board_clear(&e->board);
 	bc_routes_clear(&e->routes);
 	e->hot_at[0] = e->hot_at[1] = -1e9;

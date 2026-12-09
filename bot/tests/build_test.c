@@ -1464,8 +1464,54 @@ static void test_out_from_under_its_stair(void)
 	bs_free(s);
 }
 
+/* A HELD DIG IS A WAY THAT IS NOT THERE: a man whose only way on starts
+ * with a dig the rule of digs holds (brain.h, A DIG: it would drop a
+ * team-mate) is told so at once, the planner keeps off it for a while, and
+ * with no other way he is shut in -- stranded, holding -- not re-planning
+ * the same held dig without end as his tree asks again every half second
+ * (babel, 2026-12-09: 30 s of `seek`, "route 0/153 DIG", the follower's
+ * count of a refused edit never reached). The lane's sides in a zone his
+ * team may not dig, a wall across it whose top holds a ledge a team-mate
+ * stands on. */
+static void test_held_dig_strands(void)
+{
+	bs_sim *s = bs_new(G, 4);
+	bc_bot *b;
+	int i, stranded = -1, fell = 0;
+
+	printf("a man whose only way is a held dig is stranded\n");
+	s->have_tents = 1;
+	s->tent[0].x = 160.5f; s->tent[0].y = 240.5f; s->tent[0].z = (float)G - 2.25f;
+	s->tent[1].x = 320.5f; s->tent[1].y = 240.5f; s->tent[1].z = (float)G - 2.25f;
+	bs_box(s, 185, 239, G - 3, 215, 239, G - 1, 1);         /* the lane's sides, three high */
+	bs_box(s, 185, 241, G - 3, 215, 241, G - 1, 1);
+	bs_box(s, 185, 240, G - 3, 185, 240, G - 1, 1);         /* its back */
+	bs_box(s, 200, 240, G - 3, 200, 240, G - 1, 1);         /* the wall across it */
+	bs_box(s, 200, 240, G - 4, 206, 240, G - 4, 1);         /* the ledge on it */
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "edit=dig");
+	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+	bs_set(s, BL_NO_PLAYER, "zone=180 235 220 239 nodig team 1; 180 241 220 245 nodig team 1; 180 240 199 240 nodig team 1");
+	say_place(s, "far", 212.5f, 240.5f, (float)G - 2.25f);
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo go_to @far\n\twait 0.5\n");
+	bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, 5, 192.5f, 240.5f, 1, 0);
+	bs_add(s, 1, 0, 1, 6, BL_GUN_RIFLE, 6, 204.5f, 240.5f, 1, 0);       /* on the ledge */
+	for (i = 0; i < 60 * 60 && stranded < 0; i++) {
+		bs_step(s);
+		b = (bc_bot *)(uintptr_t)bc_engine_bot(s->e, 0);
+		if (b && b->mv.stranded_until > s->e->now) stranded = i;
+		if (!s->p[1].alive || bc_body_feet(&s->p[1].body) > (float)G - 4.0f + 0.5f) fell = 1;
+	}
+	printf("  stranded %s %.1f s; the wall dug %d, the team-mate fell %d\n", stranded >= 0 ? "after" : "not in",
+	       (stranded >= 0 ? stranded : i) / 60.0, !bc_map_solid(s->truth, 200, 240, G - 3) || !bc_map_solid(s->truth, 200, 240, G - 1), fell);
+	CHECK(stranded >= 0 && stranded < 60 * 40);
+	CHECK(!fell && bc_map_solid(s->truth, 200, 240, G - 3));
+	bs_free(s);
+}
+
 int main(void)
 {
+	test_held_dig_strands();
 	test_out_from_under_its_stair();
 	test_swing_takes_nothing_of_its_own();
 	test_no_dig_under_a_mate();

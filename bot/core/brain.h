@@ -457,6 +457,8 @@ struct bc_engine {
 	bc_nav_fail fail;
 	bc_nav_protect protect;
 	bc_nav_protect parts[2];        /* each team's blueprints' voxels, for its routes (bc_parts_for) */
+	bc_nav_protect held[2];         /* each team's held digs (skill_move.c, A HELD DIG), forgotten together */
+	double held_at[2];              /* when the first of them was held; 0: none */
 	uint32_t parts_version;         /* the blueprints' version they were taken at, + 1 */
 	/* the edits sent this minute, by kind (BC_ED_*: logged each minute,
 	 * bc_edit_sent) */

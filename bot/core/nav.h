@@ -355,6 +355,10 @@ typedef struct bc_nav_policy {
 	uint8_t build_goal_only;
 	const bc_nav_fail *fail;            /* or NULL */
 	double now;                         /* for `fail`'s expiries */
+	/* HELD DIGS (or NULL): voxels a route digs not, for a while -- the
+	 * bot's own rule held a dig of them (it would take down what its team
+	 * built, or a team-mate's floor), and a way through them is no way */
+	const bc_nav_protect *held;
 	/* WATER THAT HURTS: health a second a wading body loses (the server's
 	 * "water.damage" setting; 0: none). Every second a route spends in
 	 * the water costs this many seconds more -- one hit point is priced as

@@ -353,6 +353,8 @@ static int may_edit(const bc_nav_policy *pol, int x, int y, int z, int dig)
 	if (pol->parts && bc_nav_protect_has(pol->parts, x, y, z) &&
 	    !(x == pol->parts_but.x && y == pol->parts_but.y && z == pol->parts_but.z))
 		return 0;
+	if (dig && pol->held && bc_nav_protect_has(pol->held, x, y, z))
+		return 0;
 	return !bc_nav_protect_has(pol->protect, x, y, z);
 }
 
