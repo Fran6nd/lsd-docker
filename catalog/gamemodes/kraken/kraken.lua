@@ -676,6 +676,15 @@ local function tentacle_think(t, dt)
 			t.growth_timer = 0.66;
 			t.growing, t.withdraw = false, true;
 		end
+	elseif (t.follow == nil and t.growing and t.follow_timer <= 0) then
+		-- born with nobody to go for (every pirate down, held or eaten):
+		-- it looks again until somebody stands up. Found once, as the
+		-- original did, it waited for good, grew nothing, never died, and
+		-- its phase never ended ("stuck: /next once nothing appears").
+		-- The wait has an end: one down stands up in kraken_respawn, all
+		-- eaten lose the game, all gone call it off.
+		t.follow_timer = FOLLOW_INTERVAL;
+		find_target(t);
 	elseif (t.follow ~= nil and t.follow_timer <= 0) then
 		t.follow_timer = FOLLOW_INTERVAL;
 		local at = get_position(t.follow);

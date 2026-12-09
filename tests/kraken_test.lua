@@ -975,6 +975,34 @@ for k, w in pairs(written) do if (w and math.floor(k / 262144) < 63) then standi
 check(standing == 0, "what stood of it is taken away", standing);
 leave(1);
 
+print("\n14b. a tentacle born with nobody to go for waits for somebody");
+-- (the original's "sometimes stuck: /next once nothing appears anymore":
+-- a tentacle rose while every pirate was down, followed nobody, and so
+-- never grew, withdrew nor died, and its phase never ended)
+new_map();
+heal(0);
+put(0, CAMP.x + 0.5, CAMP.y + 0.5, 40);
+run(12);
+kill(0, 4, 0);                          -- down late in the countdown, alone: still down when it rises
+boss = rise();
+local nobody = #boss.tentacles > 0;
+for _, t in ipairs(boss.tentacles) do nobody = nobody and t.follow == nil; end
+check(nobody, "(it rises while the only pirate is down: its tentacles have nobody)");
+-- watched through the wait: each one, once he is up, goes for him and
+-- grows (by the end some have him, and are taking him down)
+local went, most = {}, {};
+for _ = 1, math.floor((kraken_respawn + 3) * 60) do
+	step();
+	for i, t in ipairs(boss.tentacles) do
+		if (t.follow == 0) then went[i] = true; end
+		most[i] = math.max(most[i] or 0, #t.sections);
+	end
+end
+check(players[0].alive or kraken_boss() ~= nil, "(he stood up)");
+local all = #boss.tentacles > 0;
+for i = 1, #boss.tentacles do all = all and went[i] == true and most[i] > 0; end
+check(all, "once he is up, they go for him, and grow");
+
 print("\n15. the maps it was made for");
 local MAPS = require "kraken_maps";
 -- skullisland: an island round 256, 256; the sea elsewhere
