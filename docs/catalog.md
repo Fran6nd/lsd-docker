@@ -547,7 +547,7 @@ capture is nobody's.
 | Medkit | 1 | |
 | Ammo box | 1 | a full resupply on the spot |
 | Area heal | 1 | 20 s |
-| Night vision | 1 | at night only |
+| Night vision | 1 | at night only; given only at night, earned or free |
 
 The list is the `rewards_menu` setting, and only installed effects are
 offered (rewards installs the nine with it). With `rewards_exclusive`

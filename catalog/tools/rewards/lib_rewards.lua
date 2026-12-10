@@ -33,7 +33,9 @@
 --   {effect = "airstrike", cost = 2, trigger = true, aim = true}
 --                                     -- aim: takes the point aimed at
 --   {effect = "nightvision", cost = 1, night = true, secs = 60}
---                                     -- night: usable only at night
+--                                     -- night: usable only at night,
+--                                     -- and given only then: never
+--                                     -- drawn, nor held free, by day
 --
 -- BOTS earn and hold rewards like anybody. When one should USE what it
 -- holds is the reward's own to say: `bot` is the conditions, then the
@@ -177,6 +179,12 @@ local function offered(e)
 	return PlayerEffect.get(e.effect) ~= nil;
 end
 
+-- is it to be given now: offered, and a night one only at night (night
+-- vision earned by day was an item nobody could use until dark)
+local function given_now(e)
+	return offered(e) and not (e.night and not is_night());
+end
+
 local function say_what(pid, e)
 	return l10n_str(pid, e.label);
 end
@@ -224,7 +232,7 @@ end
 local function draw()
 	local pool, total = {}, 0;
 	for _, e in ipairs(menu()) do
-		if (offered(e)) then
+		if (given_now(e)) then
 			local w = 1 / math.max(1, tonumber(e.cost));
 			pool[#pool+1] = {e = e, w = w};
 			total = total + w;
@@ -402,15 +410,19 @@ register_command(cmd, mod);
 --============================== FREE ================================--
 
 -- rewards_free: everybody holds every reward, unlimited -- whoever
--- joins too, within the second -- taken back when it is turned off
+-- joins too, within the second -- taken back when it is turned off; a
+-- night one held from nightfall, taken back at daybreak
 local was_free = false;
 local function free_for(pid)
 	if (not rewards_for(pid)) then
 		return;
 	end
 	for _, e in ipairs(menu()) do
-		if (offered(e) and inventory_count(pid, e.key) ~= INFINITE) then
+		local held = inventory_count(pid, e.key);
+		if (given_now(e) and held ~= INFINITE) then
 			inventory_give(pid, e.key, INFINITE);
+		elseif (offered(e) and not given_now(e) and held == INFINITE) then
+			inventory_set(pid, e.key, 0);
 		end
 	end
 end

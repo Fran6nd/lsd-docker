@@ -208,6 +208,17 @@ end
 empty(1);
 check((seen.rocket or 0) > (seen.airstrike or 0) and (seen.airstrike or 0) > 0,
 	"cost 2 comes up, and less often than cost 1", (seen.rocket or 0) .. " vs " .. (seen.airstrike or 0));
+check((seen.nightvision or 0) == 0, "by day, never night vision", seen.nightvision);
+night = true;
+seen.nightvision = 0;
+for _ = 1, 200 do
+	empty(1);
+	capture(1);
+	if (inventory_count(1, "nightvision") > 0) then seen.nightvision = seen.nightvision + 1; end
+end
+empty(1);
+night = false;
+check(seen.nightvision > 0, "at night, night vision comes up", seen.nightvision);
 
 --============================== USING ===============================--
 print("\n6. used from the inventory, each gives its effect");
@@ -266,6 +277,13 @@ print("\n8. rewards_free: everybody holds every reward, unlimited");
 rewards_free = true;
 NOW = NOW + 2; mod.after.tick();
 check(inventory_count(1, "rocket") == math.huge and inventory_count(2, "airstrike") == math.huge, "x\226\136\158 for everyone");
+check(inventory_count(1, "nightvision") == 0, "but no night vision by day");
+night = true;
+NOW = NOW + 2; mod.after.tick();
+check(inventory_count(1, "nightvision") == math.huge, "held from nightfall");
+night = false;
+NOW = NOW + 2; mod.after.tick();
+check(inventory_count(1, "nightvision") == 0, "taken back at daybreak");
 triggered.rocket = nil;
 cmds.inv.func(1, {"rocket"});
 check(triggered.rocket ~= nil and inventory_count(1, "rocket") == math.huge, "used, never used up");
