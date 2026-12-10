@@ -582,7 +582,8 @@ player and uses it up, unless the command kept it (`inventory_keep()`).
 Players use theirs with `/inv` -- "1) Rocket x3  2) Medkit x1", then
 `/inv <number|name>` -- or from the Inventory pie, each wedge labelled
 with how many (`x∞` for an unlimited one), an aimed item sent the point
-under the crosshair. The rewards are its first items.
+under the crosshair. The rewards are its first items. The Pie Menu
+extension comes with it, so the ring is there wherever items are.
 
 ## Voting the map on (/va)
 
