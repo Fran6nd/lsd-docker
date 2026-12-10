@@ -994,28 +994,28 @@ int bc_send_build(bc_bot *b, int x0, int y0, int z0, int x1, int y1, int z1, int
 	return 1;
 }
 
-/* A DIG THAT TAKES APART WHAT THE TEAM BUILT: would taking
- * (x, y, z) drop any of the team's structures (bc_parts_for: its
- * blueprints' voxels), or a team-mate's floor -- the voxel itself, or the
- * mass the server drops with it (cull.h)? The planner keeps routes off the
- * parts themselves (nav.h, policy.parts), not off what holds them up: a
- * dig through that took 30 to 77 voxels of a team's stair at once, and the
- * men on it with them (2026-12-09, babel: 6 falls in 128 games). A way
- * somewhere does not take apart what the team built. The bot's own floor
- * is not counted (its dig down takes it). */
-int bc_dig_drops_team(bc_bot *b, int x, int y, int z)
+/* WHAT A BOT TAKES OUT, ONE RULE (brain.h): would taking the voxels of
+ * `set` drop any of the team's structures (bc_parts_for: its blueprints'
+ * voxels), or a team-mate's floor -- a voxel of the set itself, or the
+ * mass the server drops with it (cull.h)? `own`: the bot's own floor
+ * counts (a blast's crater under it is a fall; its dig down is not). The
+ * planner keeps routes off the parts themselves (nav.h, policy.parts), not
+ * off what holds them up: a dig through that took 30 to 77 voxels of a
+ * team's stair at once, and the men on it with them (2026-12-09, babel: 6
+ * falls in 128 games). A way somewhere does not take apart what the team
+ * built, nor does a blast. */
+int bc_take_drops_team(bc_bot *b, const int (*set)[3], int n_set, int own)
 {
 	static int on[BC_FLOORS_MAX + BC_NAV_PROTECT_MAX][3];
 	bc_engine *e = b->e;
 	const bl_player *me = bc_me(b);
 	const bc_nav_protect *parts = bc_parts_for(e, me->team);
-	const int set[1][3] = { { x, y, z } };
 	int n, i, k, hit = 0;
 
-	if (!e->cull || !bc_map_solid(e->map, x, y, z))
+	if (!e->cull || n_set <= 0)
 		return 0;
 	n = bc_team_floors(b, on);
-	{
+	if (!own) {
 		/* its own floors out: four to a man, his the group of its own
 		 * four corners (bc_team_floors) */
 		bc_body body;
@@ -1039,8 +1039,58 @@ int bc_dig_drops_team(bc_bot *b, int x, int y, int z)
 		n += bc_nav_protect_list(parts, on + n, BC_NAV_PROTECT_MAX);
 	if (!n)
 		return 0;
-	bc_cull_would_drop_set(e->map, e->cull, set, 1, on, n, &hit);
+	bc_cull_would_drop_set(e->map, e->cull, set, n_set, on, n, &hit);
 	return hit;
+}
+
+/* a dig: the voxel, its own floor left out (its dig down takes it) */
+int bc_dig_drops_team(bc_bot *b, int x, int y, int z)
+{
+	const int set[1][3] = { { x, y, z } };
+
+	if (!bc_map_solid(b->e->map, x, y, z))
+		return 0;
+	return bc_take_drops_team(b, set, 1, 0);
+}
+
+/* A BLAST's crater as the server makes it (lib_blast, crater): of the
+ * points two apart within `reach` of the voxel at `at`, each one's 3x3x3
+ * (a grenade's: reach 1, its own 3x3x3 alone); its own floor counts */
+enum { BLAST_REACH_MAX = 16, BLAST_SIDE = 2 * BLAST_REACH_MAX + 3 };
+
+int bc_blast_drops_team(bc_bot *b, bl_vec3 at, float reach)
+{
+	static uint8_t mark[BLAST_SIDE * BLAST_SIDE * BLAST_SIDE];
+	static int set[BLAST_SIDE * BLAST_SIDE * BLAST_SIDE][3];
+	int cx = (int)floorf(at.x), cy = (int)floorf(at.y), cz = (int)floorf(at.z), r, dx, dy, dz, ox, oy, oz, n = 0;
+	float rr;
+
+	if (reach <= 0.0f)
+		return 0;
+	if (reach > (float)BLAST_REACH_MAX)
+		reach = (float)BLAST_REACH_MAX;
+	rr = reach * reach;
+	r = (int)(reach / 2.0f) * 2;
+	memset(mark, 0, sizeof mark);
+	for (dz = -r; dz <= r; dz += 2)
+		for (dy = -r; dy <= r; dy += 2)
+			for (dx = -r; dx <= r; dx += 2) {
+				if ((float)(dx * dx + dy * dy + dz * dz) > rr)
+					continue;
+				for (oz = -1; oz <= 1; oz++)
+					for (oy = -1; oy <= 1; oy++)
+						for (ox = -1; ox <= 1; ox++) {
+							int ix = dx + ox + BLAST_REACH_MAX + 1, iy = dy + oy + BLAST_REACH_MAX + 1, iz = dz + oz + BLAST_REACH_MAX + 1;
+							uint8_t *m = &mark[(iz * BLAST_SIDE + iy) * BLAST_SIDE + ix];
+
+							if (*m)
+								continue;
+							*m = 1;
+							set[n][0] = cx + dx + ox; set[n][1] = cy + dy + oy; set[n][2] = cz + dz + oz;
+							n++;
+						}
+			}
+	return bc_take_drops_team(b, (const int (*)[3])set, n, 1);
 }
 
 /* (brain.h, A DIG) the one door every dig of a bot's goes out by: a

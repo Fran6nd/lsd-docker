@@ -144,6 +144,20 @@ test that pings a voxel's middle does not test what a client sends.
 `map_rotation` is a string (`lsdctl set map_rotation <name>`): a list
 there is ignored and the map folder's name order plays instead.
 
+WHAT A CLIENT IS SHOWN. `--watch X1 Y1 Z1 X2 Y2 Z2` has the person keep
+its map as a client does -- every BlockAction and BlockLine applied, and
+after each destroy the client's own collapse (a mass that no longer
+reaches z 62 falls, as OpenSpades and ZeroSpades drop it) -- and print
+`DROP n=N ... after type=T at X,Y,Z from=P` for any packet that cost the
+box voxels, `WATCH had=N now=M` at the end. `--fire N` draws the gun and
+pulls the trigger N times once there, so an effect a shot sets off runs
+as a real client sets it off (on a server where the effect is handed
+out, give it to the person: `lsdctl exec 'exec PlayerEffect.get("railgun"):give(0)'`).
+Babel's platform is `--watch 206 240 1 305 271 1`; a client that loses it
+while the server keeps it is a block shown to clients only next to it
+(2026-12-09: the railgun's tracer; lib_player_effect's show_fits is the
+rule, tests/client_map_test.lua holds it).
+
 ### 4c. Performance gates (the owner: such a bug must fail testing)
 
 Three gates, each failing the run:

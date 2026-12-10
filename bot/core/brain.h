@@ -763,6 +763,11 @@ int bc_send_build(bc_bot *b, int x0, int y0, int z0, int x1, int y1, int z1, int
  * (lib_botlink, trigger), and that dig would be sent (skill_move.c) */
 enum { BC_DIG_KEEP = 0, BC_DIG_TAKE_DOWN = 1 };
 int bc_dig_drops_team(bc_bot *b, int x, int y, int z);
+/* the one rule under them, for any set of voxels taken out at once (own:
+ * the bot's own floor counts), and a blast's crater as the server makes it
+ * within `reach` of a point (lib_blast; a grenade's is reach 1) */
+int bc_take_drops_team(bc_bot *b, const int (*set)[3], int n_set, int own);
+int bc_blast_drops_team(bc_bot *b, bl_vec3 at, float reach);
 int bc_send_dig(bc_bot *b, int x, int y, int z, int route, int purpose);
 int bc_swing_ok(bc_bot *b, bl_vec3 ori);
 /* A LEADER's order: the blueprint "order<pid>" his squad builds. A

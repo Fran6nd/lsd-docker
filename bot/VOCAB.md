@@ -264,7 +264,7 @@ For `do`. Each says what it answers: RUNNING while it goes on, SUCCESS or FAILUR
 - **`ping <place> <label>...`** -- ping the place for the team with one of the mode's labels ("Enemy", "Need help", "Sniper"). A call of an enemy is of a man it sees, where he is: the one in sight nearest the place. SUCCESS sent; FAILURE when the team has such a ping there, it pinged lately, it is not one to say (teamwork), or an enemy call with no enemy in sight
   - `place`: a [place](#places); must be given
   - `label`: a word; may be given several times; must be given
-- **`use <item> [place] [guide_secs]`** -- use an inventory item, on itself or aimed at a point (the server's "inv <item> [x y z]"). With `enemy` and a guide time the head stays on that man for it. SUCCESS asked; FAILURE none held, just used, nothing to aim at
+- **`use <item> [place] [guide_secs]`** -- use an inventory item, on itself or aimed at a point (the server's "inv <item> [x y z]"). With `enemy` and a guide time the head stays on that man for it. Never aimed where its blast (item.<name>.blast, from the point aimed at) takes the team's own structure or a team-mate's floor, or what falls with it. SUCCESS asked; FAILURE none held, just used, nothing to aim at, its blast would take the team's
   - `item`: a word; must be given
   - `place`: a [place](#places); left out: `self`
   - `guide_secs`: a number; left out: the item's own guide time (the setting item.<name>.guide), else none

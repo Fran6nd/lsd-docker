@@ -381,6 +381,59 @@ static void test_throwing_stand(void)
 	bs_free(s);
 }
 
+/* AN ITEM'S BLAST TAKES NO TEAM-MATE (what a bot takes out, one rule): their
+ * stair, propped, a rocket, and a man of the raider's own team on a thin
+ * pillar two voxels beside it, its top within the rocket's crater (reach
+ * 3: item.rocket.blast). No rocket goes; told nothing of its blast, it
+ * goes, as before. */
+static int item_blast_pass(int blast, int *mate_up)
+{
+	bs_sim *s = tower_field();
+	int P = base_k() / 2, px = SX0 - P, pz = step_z(P) + 2, i, k, rockets = 0;
+	char t[128];
+
+	lay_band(s, SY);
+	bs_box(s, px, SY, pz, px, SY, G - 1, 1);                   /* the prop */
+	bs_box(s, px, SY + 2, pz - 2, px, SY + 2, G - 1, 1);       /* the team-mate's pillar */
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "edit=dig");
+	snprintf(t, sizeof t, "place.breach=%d.5 %d.5 %d.5", px, SY, pz);
+	bs_set(s, BL_NO_PLAYER, t);
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo dig_weakest @breach 6 rocket\n\twait 60\n");
+	if (blast) bs_set(s, BL_NO_PLAYER, "item.rocket.blast=3");
+	bs_add(s, 1, 0, 2, 5, BL_GUN_RIFLE, 43, (float)px + 0.5f, (float)SY + 2.5f, -1, 0);
+	s->p[1].body.pos.z = (float)(pz - 2) - 2.25f;              /* on its top */
+	bs_run(s, 1.0);
+	bs_add(s, 0, 1, 2, 8, BL_GUN_RIFLE, 41, (float)px - 40.5f, (float)SY + 6.5f, -1, 0);
+	s->p[0].grenades = 0;
+	s->p[0].reserve = 0;
+	bs_set(s, 0, "item.rocket=1");
+	k = s->p[0].cmds;
+	for (i = 0; i < 60 * 20; i++) {
+		s->p[1].hp = 100;
+		bs_step(s);
+		if (s->p[0].cmds != k) {
+			k = s->p[0].cmds;
+			rockets += !strncmp(s->p[0].last_cmd, "inv rocket", 10);
+		}
+	}
+	*mate_up = bc_body_feet(&s->p[1].body) < (float)(pz - 2) + 0.5f;
+	bs_free(s);
+	return rockets;
+}
+
+static void test_item_blast(void)
+{
+	int up, told, untold, up2;
+
+	printf("an item's blast takes no team-mate: a rocket at their stair, a man of its own beside it\n");
+	told = item_blast_pass(1, &up);
+	untold = item_blast_pass(0, &up2);
+	printf("  its blast told (3): %d rockets, he is %s; told nothing: %d rockets\n", told, up ? "up there" : "down", untold);
+	CHECK(told == 0 && up);
+	CHECK(untold >= 1);
+}
+
 static void test_ranged_cut(void)
 {
 	int fell, climbed, digs, px = SX0 - base_k() / 2;
@@ -1527,6 +1580,7 @@ int main(void)
 	test_dig_weakest();
 	test_throwing_stand();
 	test_ranged_cut();
+	test_item_blast();
 	test_widen();
 	test_pillar();
 	test_prop_face();

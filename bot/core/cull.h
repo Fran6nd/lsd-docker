@@ -66,10 +66,11 @@ int bc_cull_would_drop(bc_map *m, bc_cull *c, int x, int y, int z, int also_x, i
 int bc_cull_would_drop_on(bc_map *m, bc_cull *c, int x, int y, int z, int also_x, int also_y, int also_z,
                           int (*on)[3], int n_on, int *on_dropped);
 
-/* ... and of any set of voxels taken out at once (at most BC_CULL_SET_MAX
- * of them solid; those not solid, or the map's ground, left out): a
- * blast's crater. A body's floor in the set itself counts as dropped. */
-enum { BC_CULL_SET_MAX = 128 };
+/* ... and of any set of voxels taken out at once (those not solid, or the
+ * map's ground, left out): a blast's crater. A body's floor in the set
+ * itself counts as dropped. More than BC_CULL_SET_MAX of them solid: taken
+ * as dropping a floor (*on_dropped 1), and the count is of the first ones. */
+enum { BC_CULL_SET_MAX = 4096, BC_FLOORS_SET_MAX = 8192 };     /* (the floors asked about: at most) */
 int bc_cull_would_drop_set(bc_map *m, bc_cull *c, const int (*set)[3], int n_set, int (*on)[3], int n_on, int *on_dropped);
 
 /* WHAT HOLDS IT UP AT A LEVEL: the voxels at height z that the mass over

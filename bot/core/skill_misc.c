@@ -782,8 +782,22 @@ bt_status bc_do_ping(void *bot, const bt_args *a, float dt)
 
 /* --- use <name> [self|enemy|group|<place>] [guide secs] ------------------ */
 
+/* how far from the point aimed at an item's use takes blocks out
+ * (item.<name>.blast; 0: none, or not said) */
+static float item_blast(const bc_engine *e, const char *name)
+{
+	int i;
+
+	for (i = 0; i < e->nidefs; i++)
+		if (!e->idefs[i].extra && !strcmp(e->idefs[i].name, name))
+			return e->idefs[i].blast;
+	return 0.0f;
+}
+
 /* An item held, used at a point: the server's "inv <item> x y z". 1 sent;
- * 0 none held, or not again yet. (dig_weakest's blast, `use`'s aim.) */
+ * 0 none held, not again yet, or its blast would take the team's
+ * structure or a team-mate's floor (bc_blast_drops_team: what a bot takes
+ * out, one rule). (dig_weakest's blast, `use`'s aim.) */
 int bc_item_use_at(void *bot, const char *name, bl_vec3 p)
 {
 	bc_bot *b = bot;
@@ -792,7 +806,8 @@ int bc_item_use_at(void *bot, const char *name, bl_vec3 p)
 	bc_item *it = bc_item_find(b, name, 0);
 	char cmd[96];
 
-	if (!it || it->count == 0 || e->now < it->cd_until || e->now < b->use_at)
+	if (!it || it->count == 0 || e->now < it->cd_until || e->now < b->use_at ||
+	    bc_blast_drops_team(b, p, item_blast(e, it->name)))
 		return 0;
 	snprintf(cmd, sizeof cmd, "inv %s %.1f %.1f %.1f", it->name, (double)p.x, (double)p.y, (double)p.z);
 	if (e->host.action)
@@ -833,6 +848,9 @@ bt_status bc_do_use(void *bot, const bt_args *a, float dt)
 		} else if (!bc_place_of(b, where, &p)) {
 			return BT_FAILURE;
 		}
+		/* not where its blast takes the team's structure or a team-mate's floor */
+		if (bc_blast_drops_team(b, p, item_blast(e, it->name)))
+			return BT_FAILURE;
 		snprintf(cmd, sizeof cmd, "inv %s %.1f %.1f %.1f", it->name, (double)p.x, (double)p.y, (double)p.z);
 	} else {
 		snprintf(cmd, sizeof cmd, "inv %s", it->name);

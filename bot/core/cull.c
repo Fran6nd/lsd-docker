@@ -239,25 +239,37 @@ int bc_cull_would_drop_on(bc_map *m, bc_cull *c, int x, int y, int z, int also_x
 int bc_cull_would_drop_set(bc_map *m, bc_cull *c, const int (*set)[3], int n_set, int (*on)[3], int n_on, int *on_dropped)
 {
 	static const int8_t d[6][3] = { {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1} };
-	int cut[BC_CULL_SET_MAX][3], at[6 * BC_CULL_SET_MAX][3], n_cut = 0, n_at = 0, k, i, q, dropped = 0;
+	/* (one map, one mind at a time: the scratch is the caller's cull's) */
+	static int cut[BC_CULL_SET_MAX][3], at[6 * BC_CULL_SET_MAX][3];
+	static uint8_t was[BC_FLOORS_SET_MAX];
+	int n_cut = 0, n_at = 0, k, i, q, dropped = 0, over = 0;
 
 	if (on_dropped)
 		*on_dropped = 0;
+	/* which floors are there before */
+	for (q = 0; q < n_on && q < BC_FLOORS_SET_MAX; q++)
+		was[q] = bc_map_in(on[q][0], on[q][1], on[q][2]) &&
+		         ((m->col[on[q][1] * BC_MAP_X + on[q][0]] >> on[q][2]) & 1);
 	/* the cut: its solid voxels (not the map's ground) taken out of the
 	 * map, put back at the end */
-	for (k = 0; k < n_set && n_cut < BC_CULL_SET_MAX; k++) {
+	for (k = 0; k < n_set; k++) {
 		if (!bc_map_in(set[k][0], set[k][1], set[k][2]) || set[k][2] >= BC_MAP_GROUND_Z ||
 		    !(m->col[set[k][1] * BC_MAP_X + set[k][0]] & ((uint64_t)1 << set[k][2])))
 			continue;
+		if (n_cut == BC_CULL_SET_MAX) {
+			over = 1;
+			break;
+		}
 		m->col[set[k][1] * BC_MAP_X + set[k][0]] &= ~((uint64_t)1 << set[k][2]);
 		cut[n_cut][0] = set[k][0]; cut[n_cut][1] = set[k][1]; cut[n_cut][2] = set[k][2];
 		n_cut++;
 	}
-	/* a body's floor taken by the cut itself */
-	for (q = 0; q < n_on && on_dropped; q++)
-		for (k = 0; k < n_cut; k++)
-			if (on[q][0] == cut[k][0] && on[q][1] == cut[k][1] && on[q][2] == cut[k][2])
-				*on_dropped = 1;
+	/* a body's floor taken by the cut itself: there before, not now */
+	for (q = 0; q < n_on && q < BC_FLOORS_SET_MAX && on_dropped; q++)
+		if (was[q] && !((m->col[on[q][1] * BC_MAP_X + on[q][0]] >> on[q][2]) & 1))
+			*on_dropped = 1;
+	if (over && on_dropped)
+		*on_dropped = 1;
 	/* what stands beside it */
 	for (k = 0; k < n_cut; k++)
 		for (i = 0; i < 6; i++) {
