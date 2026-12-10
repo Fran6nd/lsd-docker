@@ -66,8 +66,8 @@ getcfg("babel_camp_secs", 20, "Seconds barely moving in the enemy's tower area b
 getcfg("babel_spawn_secs", 15, "Seconds barely moving in the enemy's spawn before being marked.");
 getcfg("babel_camp_move", 2, "Blocks a player must move to count as not camping.");
 getcfg("tentspawns_radius", 20);
-getcfg("babel_stairs", "straight",
-	"The kinds of stair the engine bots build up to the platform, in the order preferred: straight, corridor (walled on both sides).");
+getcfg("babel_stairs", "random",
+	"The kinds of stair the engine bots build up to the platform, in the order preferred: straight, corridor (walled on both sides); or random: each stair one of them drawn at random.");
 
 local camp_msg = {en = "Camping by your tower"};
 local spawn_msg = {en = "In your spawn"};
@@ -186,10 +186,12 @@ local BOT_EVERY = 1;        -- seconds
 local SECOND_STAIR_BOTS = 6;
 
 -- WHICH KIND: the setting babel_stairs, the kinds a team's stairs may be,
--- in the order preferred -- "straight" (the default), "corridor" (the
--- straight stair walled on both sides: climbed shielded from the side),
--- "corridor straight" (a corridor where one has a clear place, else a
--- straight stair). lib_stairs lays others too, but the bots build only
+-- in the order preferred -- "straight", "corridor" (the straight stair
+-- walled on both sides: climbed shielded from the side), "corridor
+-- straight" (a corridor where one has a clear place, else a straight
+-- stair) -- or "random" (the default): for each stair laid, the kinds the
+-- bots finish in an order drawn at random, so a map's stairs are now of
+-- one kind, now of another. lib_stairs lays others too, but the bots build only
 -- these to the top yet: in the babel harness (blueresortbabel, 10 a side,
 -- 2 seeds, 10 minutes) no tapered stair was whole (a wedge of 381 voxels
 -- stalls at a level whose stand the builders cannot reach), nor a spiral,
@@ -202,9 +204,16 @@ local SECOND_STAIR_BOTS = 6;
 local BOTS_FINISH = {straight = true, corridor = true};
 
 -- the kinds of the setting, in its order: those the bots finish (one
--- named that they do not is said in the log); none of them: straight
+-- named that they do not is said in the log); none of them: straight.
+-- "random": all the bots finish, and `random` true (stair_order)
 local function stair_kinds_wanted()
 	local out, seen = {}, {};
+	if (tostring(babel_stairs) == "random") then
+		for kind in pairs(BOTS_FINISH) do out[#out + 1] = kind; end
+		table.sort(out);
+		out.random = true;
+		return out;
+	end
 	for kind in string.gmatch(tostring(babel_stairs), "[%w_]+") do
 		if (not BOTS_FINISH[kind]) then
 			log("babel: babel_stairs: %s is no kind of stair the bots finish: left out", kind);
@@ -392,23 +401,37 @@ local function lay(team, which, st, why)
 		which == 1 and "first" or "second", st.kind, st.top.y, #st.cells, why);
 end
 
+-- the kinds in the order one stair prefers them: the setting's, or
+-- (random) drawn for this stair
+local function stair_order()
+	if (not kinds.random) then return kinds; end
+	local out = {};
+	for i, kind in ipairs(kinds) do
+		local j = math.random(i);
+		out[i] = out[j];
+		out[j] = kind;
+	end
+	return out;
+end
+
 local function first_stair(team)
-	local st, n = find(team, kinds);
+	local order = stair_order();
+	local st, n = find(team, order);
 	if (st == nil) then
 		log("babel: team %d: no room for a stair of any kind", team);
 		return;
 	end
 	if (st.kind == "straight") then st = widened(team, st); end
 	lay(team, 1, st, n > 0 and string.format("no place is clear, the least in its way (%d voxels)", n)
-		or st.kind == kinds[1] and "its row is clear"
-		or string.format("no clear place for a kind preferred to it (%s)", table.concat(kinds, ", ")));
+		or st.kind == order[1] and (kinds.random and "drawn at random, its row is clear" or "its row is clear")
+		or string.format("no clear place for a kind preferred to it (%s)", table.concat(order, ", ")));
 end
 
 -- looked for once a map: the room for it does not grow
 local function second_stair(team, why)
 	local t = stairs[team];
 	t.second_tried = true;
-	local st, n = find(team, kinds, t[1]);
+	local st, n = find(team, stair_order(), t[1]);
 	if (st == nil) then
 		log("babel: team %d: no room for a second stair (%s)", team, why);
 		return;

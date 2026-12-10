@@ -13,7 +13,7 @@
 -- babel_world.h follows it; a change of babel_world.h fails its own
 -- (babel_parity_test) until the fixture is written again, and then this.
 -- The fixture says WORLDS: the mode on the same ground with each kind of
--- stair the sim lays (babel_stairs: straight, its default, then
+-- stair the sim lays (babel_stairs: straight, then
 -- corridor), each laid from nothing by the scripts loaded anew.
 
 local failures, checks = 0, 0;

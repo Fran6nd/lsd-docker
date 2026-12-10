@@ -12,7 +12,7 @@
  *     (306 + k, ...) for team 2, each step (said a floor) and its riser,
  *     bottom first: the
  *     FIRST on row 255, the SECOND (a team of six bots or more) on 253.
- *     Straight (babel_stairs' default): what WIDENS the first on 256.
+ *     Straight (babel_stairs=straight): what WIDENS the first on 256.
  *     Corridor (bw_lay_kind): with each step its walls on the rows either
  *     side, from its level to three over it, and nothing to widen; the
  *     second on 251, a row apart from the first's walls. And once a second

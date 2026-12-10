@@ -73,6 +73,8 @@ local LOGGED = {};
 function log(fmt, ...) LOGGED[#LOGGED+1] = string.format(fmt, ...); end
 
 dofile("catalog/libs/stairs/lib_stairs.lua");          -- its stairs (the gamemode requires it)
+-- the sections below lay the straight stair (the default is random: B2)
+babel_stairs = "straight";
 local mod = dofile("catalog/gamemodes/babel/babel_plus.lua");
 mod.on_load();
 
@@ -378,6 +380,17 @@ do
 	new_map("straight");
 	eq(string.sub(bare(last("blueprint.stair@1", nil)), 1, 23), "158 255 49; 159 255 49;", "straight: as before");
 	check(last("blueprint.widen@1", nil) ~= "", "and widened");
+	-- random: each map's stair a kind the bots finish, drawn
+	local drawn, other = {}, false;
+	for _ = 1, 40 do
+		new_map("random");
+		local head = string.sub(bare(last("blueprint.stair@1", nil)), 1, 23);
+		if (head == "158 255 49; 158 254 49;") then drawn.corridor = true;
+		elseif (head == "158 255 49; 159 255 49;") then drawn.straight = true;
+		else other = true; end
+	end
+	check(drawn.corridor and drawn.straight and not other, "random: over 40 maps, now a corridor, now a straight stair, nothing else");
+	check(said_log("drawn at random"), "and said in the log");
 end
 
 print("\nC. the kinds of stair (lib_stairs): each climbable, built support first, its top where asked");
