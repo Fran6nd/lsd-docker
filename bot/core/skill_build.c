@@ -272,6 +272,14 @@ static bt_status edit_voxel(bc_bot *b, const bc_blueprint *bp, int x, int y, int
 		return BT_SUCCESS;
 	if (e->now >= b->bld.until)
 		return BT_FAILURE;
+	/* the stand no floor any more -- a block put on it since, a
+	 * team-mate's: the riser of a step laid on it --: another, or none.
+	 * One on its way there was sent on to a floor that was gone, for ever
+	 * (build_test, corridor: two builders crouched nine minutes under the
+	 * stair whose riser they were going to) */
+	if (!(bc_map_stand_mask(e->map, b->bld.from.x, b->bld.from.y) >> b->bld.from.z & 1u) &&
+	    !edit_stand(b, bp, x, y, z, build))
+		return BT_FAILURE;
 	stand.x = (float)b->bld.from.x + 0.5f; stand.y = (float)b->bld.from.y + 0.5f;
 	stand.z = (float)b->bld.from.z - 2.25f;
 	st = bc_move_to_raw(b, stand, 0.0f);
@@ -1226,10 +1234,9 @@ static int laid_from_beside(const bc_map *m, const bc_bp_cell *c)
 	return 0;
 }
 
-/* Start part i. The FIRST part left that is stood on (stood_on) -- the
- * structure's edge, that nothing before it will make a floor for; a
- * corridor's walls are no edge, and the climb goes on past them, the
- * team putting them from the corridor behind it -- when it can be a floor laid
+/* Start part i. The FIRST part left -- the structure's edge, that
+ * nothing before it will make a floor for -- when it is stood on
+ * (stood_on) and can be a floor laid
  * with one block from a floor beside it (laid_from_beside) is made as
  * build_at makes one: stood on, the route building it as it climbs, the
  * quickest way up a stair. Any other part

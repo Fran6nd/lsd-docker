@@ -1076,9 +1076,11 @@ static void test_blueprint(void)
  * floors were said (skill_build.c, stood_on) the builders climbed onto
  * each wall's foot as the stair's edge and pillared up the walls: on them
  * 45% of the time (1635 of 3600 looks), 339 voxels of 377 in ten minutes;
- * with them, 96 of 3600 (2026-12-09). Not yet built whole: a builder held
- * on its way to a stand that is no floor any more (a step laid on the
- * riser it was going to) is the next thing. */
+ * with them, 96 of 3600, and 116 of 377 voxels: two builders were held
+ * for good on their way to a stand that was no floor any more (a step
+ * laid on the riser they were going to), crouched under the stair; going
+ * to another stand then (skill_build.c, edit_voxel), the whole of it
+ * (2026-12-09: 377 in 140 s, 0 of 846 looks). */
 static int corridor_cell(int i, int *x, int *y, int *z, int *floor)
 {
 	int k, c, side, h, n = 0;
@@ -1108,7 +1110,7 @@ static void test_corridor(void)
 	int i, pid, x, y, z, fl, n, made = 0, on_wall = 0, looks = 0, len = 0;
 	char *text = calloc(1, 1 << 16), *msg;
 
-	printf("a corridor stair: its walls put from the corridor, not stood on\n");
+	printf("a corridor stair: built whole, its walls put from the corridor, not stood on\n");
 	for (n = 0; corridor_cell(n, &x, &y, &z, &fl); n++)
 		len += snprintf(text + len, (1 << 16) - (size_t)len, "%s%d %d %d%s", n ? "; " : "", x, y, z, fl ? " floor" : "");
 	bs_start(s);
@@ -1141,6 +1143,8 @@ static void test_corridor(void)
 	made = corridor_made(s, &n);
 	printf("  %d of %d voxels in %.0f s; a builder standing on a wall %d of %d looks; refused for sight %d\n",
 	       made, n, i / 60.0, on_wall, looks, s->vis_refused);
+	CHECK(made == n);
+	CHECK(i < 60 * 300);
 	CHECK(on_wall * 20 <= looks);
 	CHECK(s->vis_refused == 0);
 	bs_free(s);
