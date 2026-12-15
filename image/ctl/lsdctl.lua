@@ -126,7 +126,7 @@ end
 
 -- What a new server runs: every protocol extension -- each at its own
 -- policy, which is never "required", so no client is turned away -- and
--- votekick, time_limit, rewards, vote_map and vote_peace.
+-- votekick, time_limit, rewards, vote_map, vote_peace and map_bans.
 local function default_scripts()
 	local ids = {};
 	for _, e in ipairs(cat():of_class(catalog.Extension)) do
@@ -137,13 +137,14 @@ local function default_scripts()
 	ids[#ids+1] = "rewards";
 	ids[#ids+1] = "vote_map";
 	ids[#ids+1] = "vote_peace";
+	ids[#ids+1] = "map_bans";
 	return ids;
 end
 
 -- The defaults that came after servers existed: a settings file that
 -- never heard of one is given it, once (init), then its owner's removing
 -- it is final. A new file is written knowing them all.
-local NEWER_DEFAULTS = {"vote_peace"};
+local NEWER_DEFAULTS = {"vote_peace", "map_bans"};
 
 -- Those of them this settings file was never offered.
 local function not_offered(doc)

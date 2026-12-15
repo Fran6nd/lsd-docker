@@ -1,0 +1,43 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: lsd-docker\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#: catalog/tools/map_bans/map_bans.lua
+msgid "%(map) kills whoever spawns on it: it is banned from this server. On to the next map."
+msgstr "%(map) убивает всех, кто на ней появляется: она запрещена на этом сервере. Переходим к следующей карте."
+
+#: catalog/tools/map_bans/map_bans.lua
+msgid "No map is banned."
+msgstr "Запрещённых карт нет."
+
+#: catalog/tools/map_bans/map_bans.lua
+msgid "%(map) is banned."
+msgstr "%(map) запрещена."
+
+#: catalog/tools/map_bans/map_bans.lua
+msgid "%(map) is no longer banned."
+msgstr "%(map) больше не запрещена."
+
+#: catalog/tools/map_bans/map_bans.lua
+msgid "%(map) is not banned."
+msgstr "%(map) не запрещена."
+
+#: catalog/tools/map_bans/map_bans.lua
+msgctxt "command"
+msgid "List the maps banned from this server, and why."
+msgstr "Показать карты, запрещённые на этом сервере, и причины."
+
+#: catalog/tools/map_bans/map_bans.lua
+msgctxt "command"
+msgid "Ban a map from this server: the one playing, with no name (and move on)."
+msgstr "Запретить карту на этом сервере: текущую, если имя не указано (и перейти к следующей)."
+
+#: catalog/tools/map_bans/map_bans.lua
+msgctxt "command"
+msgid "Take a map off the banned ones."
+msgstr "Убрать карту из запрещённых."

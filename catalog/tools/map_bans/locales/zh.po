@@ -1,0 +1,43 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: lsd-docker\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: zh\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: catalog/tools/map_bans/map_bans.lua
+msgid "%(map) kills whoever spawns on it: it is banned from this server. On to the next map."
+msgstr "%(map) 会杀死每个重生的玩家：已被本服务器禁用。切换到下一张地图。"
+
+#: catalog/tools/map_bans/map_bans.lua
+msgid "No map is banned."
+msgstr "没有被禁用的地图。"
+
+#: catalog/tools/map_bans/map_bans.lua
+msgid "%(map) is banned."
+msgstr "%(map) 已被禁用。"
+
+#: catalog/tools/map_bans/map_bans.lua
+msgid "%(map) is no longer banned."
+msgstr "%(map) 不再被禁用。"
+
+#: catalog/tools/map_bans/map_bans.lua
+msgid "%(map) is not banned."
+msgstr "%(map) 没有被禁用。"
+
+#: catalog/tools/map_bans/map_bans.lua
+msgctxt "command"
+msgid "List the maps banned from this server, and why."
+msgstr "列出本服务器禁用的地图及原因。"
+
+#: catalog/tools/map_bans/map_bans.lua
+msgctxt "command"
+msgid "Ban a map from this server: the one playing, with no name (and move on)."
+msgstr "在本服务器禁用一张地图：不给名称则为当前地图（并切换到下一张）。"
+
+#: catalog/tools/map_bans/map_bans.lua
+msgctxt "command"
+msgid "Take a map off the banned ones."
+msgstr "将一张地图从禁用列表中移除。"

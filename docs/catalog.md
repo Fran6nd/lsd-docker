@@ -7,7 +7,7 @@
 | effects/player | `PlayerEffect` | change what a player's own actions do, or what happens around them when triggered; meant to be required by gamemodes, or forced on in setup | railgun, grenade_shotgun, pinning_smg, area_heal, area_hurt, medkit, nightvision, rocket, missile, grenade_launcher, airstrike, ammo_box |
 | effects/world | `WorldEffect` | change the map or the match for everybody; same | the_fall |
 | bots | `Bot` | server-side players | guards, battle_bots |
-| tools | `Tool` | everything else | votekick, vote_map, vote_peace, rewards, inventory, esp_demo, headless, time_limit, ... |
+| tools | `Tool` | everything else | votekick, vote_map, vote_peace, map_bans, rewards, inventory, esp_demo, headless, time_limit, ... |
 | demos | `Demo` | set a server up to show something off, not to run for good | demo_reward (every reward free and unlimited) |
 | libs | `Library` | what the others need; installed with them, not listed | ext, ext_policy, bot, shot_detect, player_effect, map_layout, block_filter, stairs, callouts, blast, babel_protect, ask_player, vote, team_lock |
 
@@ -628,6 +628,39 @@ The bots know: while engine bots play, the server tells the engine
 `fact.peace` and the setting `fire=hold`; the shipped trees (tdm, ctf,
 default, babel) start no fight and throw no grenade at peace and go on
 with the game, and no bot fires a shot (bot/TREES.md).
+
+## Banned maps (map_bans)
+
+On by default, as `/votepeace` is (an older server is given it once, at
+its next start). Some maps cannot be played on a server: a water map
+whose metadata says the water hurts (`water_damage`) has every spawn in
+the water, and everybody dies where they stand until the map changes.
+
+Such a map is found by what happens on it. A spawn is KILLED BY THE MAP
+when it is hurt by the environment (water, a fall) within 3 s of
+spawning and dead of it within `map_bans_secs` (10). A team with
+`map_bans_deaths` (6) such spawns since the map loaded, and nobody who
+lived `map_bans_secs` past a spawn, cannot play it: the map is banned,
+everybody is told, and the next one is loaded. One survivor clears the
+team for that map -- water one can walk out of, a cliff by the spawn, a
+parkour fall are not the map killing everyone. Bots count as anybody,
+so a server of bots finds it out before a person joins.
+
+A banned map is never loaded again: the rotation, `/va`'s map from the
+web and an admin's `/loadmap` all take the rotation's next instead,
+and no script hears of the refused one. The list is kept on the data
+volume, in `rw/banned_maps` (a line a map: its name, a tab, why). When
+every map tried is banned -- a rotation of one, a game on its one
+generated map -- the map is loaded all the same, and the log says so.
+
+| Command | |
+|---|---|
+| `/bannedmaps` | the banned maps, each with why |
+| `/banmap [map]` | ban one; with no name the map playing, and move on |
+| `/unbanmap <map>` | take one back |
+
+They need the `map_queue` cap, as `/advance` does; from the host,
+`lsdctl exec bannedmaps`.
 
 ## Asking a player (ask_player)
 
