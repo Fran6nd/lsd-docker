@@ -107,7 +107,56 @@ static camp_game play(uint32_t seed, int head)
 	return g;
 }
 
+/* IN THE FIGHT, NOT A FAR SHOOTER (2026-12-09: with both teams playing,
+ * the riflemen of the open fight -- 50 and more from the man they hit --
+ * held the team's memory of a far shooter a quarter of the time, and the
+ * camper lost it). On flat ground a man of team 2, 65 from a bot of team
+ * 1, shoots it: with nobody of team 1 near him he is the far shooter; with
+ * a man of team 1 standing 8 from him he is in the fight, and is not. */
+static int far_from(int mate_near)
+{
+	bs_sim *s = bs_new(BW_G, CAMPER + 1);
+	const bc_bot *b;
+	int k, far = -2;
+
+	bs_box(s, 100, 200, 40, 300, 300, BW_G - 1, 1);
+	bs_start(s);
+	bs_add(s, 0, 1, 1, 10, BL_GUN_RIFLE, 7, 150.5f, 250.5f, 1.0f, 0.0f);
+	if (mate_near) bs_add(s, 1, 1, 1, 10, BL_GUN_RIFLE, 8, 207.5f, 250.5f, 1.0f, 0.0f);
+	bs_add(s, CAMPER, 0, 2, 10, BL_GUN_RIFLE, 1, 215.5f, 250.5f, -1.0f, 0.0f);
+	for (k = 0; k < 60 * 5 && far == -2; k++) {
+		bs_player *c = &s->p[CAMPER], *v = &s->p[0];
+		float dx = v->body.pos.x - c->body.pos.x, dy = v->body.pos.y - c->body.pos.y;
+		float dz = v->body.pos.z + 1.0f - c->body.pos.z, l = sqrtf(dx * dx + dy * dy + dz * dz);
+
+		c->ori.x = dx / l; c->ori.y = dy / l; c->ori.z = dz / l;
+		c->tool = BL_TOOL_GUN;
+		c->mag = 10;
+		c->script_fire = 1;
+		bs_step(s);
+		if (s->p[0].hit_by == CAMPER && (b = bc_engine_bot(s->e, 0)) != NULL)
+			far = bc_far_shooter(b, NULL);
+	}
+	bs_free(s);
+	return far;
+}
+
+static int camp(void);
+
 int main(void)
+{
+	int alone, in_fight;
+
+	printf("a man 65 off shooting a bot: a far shooter alone, not one in the fight\n");
+	alone = far_from(0);
+	in_fight = far_from(1);
+	printf("  alone: the team's far shooter %d; a man of the team 8 from him: %d\n", alone, in_fight);
+	CHECK(alone == CAMPER);
+	CHECK(in_fight == -1);
+	return camp();
+}
+
+static int camp(void)
 {
 	int k, head = !getenv("HEAD") || atoi(getenv("HEAD")) != 0, dead = 0, answered = 0, called = 0, goers = 0, kills = 0;
 	double lived = 0.0;

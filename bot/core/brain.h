@@ -495,7 +495,7 @@ struct bc_engine {
 	bl_vec3 hot[2];             /* where a team last met the other */
 	double hot_at[2];
 	/* A MAN SHOOTING THE TEAM FROM AFAR: the last of its men hit from
-	 * farther than BC_FAR_SHOT, by whom, from where (the server's own
+	 * beyond the fight (BC_FAR_SHOT), by whom, from where (the server's own
 	 * place of the shot: the team saw where it came from), when */
 	struct { int pid; bl_vec3 from; double at; } far_shot[2];
 	bc_nade nades[BC_GRENADES_MAX];
@@ -628,7 +628,8 @@ int bc_fight_clear_line(const bc_bot *b, float dist, float *mx, float *my);
 /* ACT: reload discipline. 1 on the think the reload is asked. */
 int bc_reload_act(bc_bot *b);
 float bc_engage_range(const bc_bot *b);
-/* farther than this, a hit is from afar (bc_far_shooter) */
+/* a hit is from beyond the fight, from afar, when no living man of the
+ * team stands within this of where it came from (bc_far_shooter) */
 #define BC_FAR_SHOT 50.0f
 /* how far it fires at its man: its opening range, or at the man who has
  * lately shot one of its team from afar, as far as its gun reaches */

@@ -1799,6 +1799,26 @@ static void ev_ping(bc_engine *e, int by, const bl_ev_ping *ev)
 	pg->takers = (uint8_t)taken;
 }
 
+/* A SHOT FROM BEYOND THE FIGHT: no living man of the team stands within
+ * BC_FAR_SHOT of where it came from. A rifleman in the open fight, however
+ * far from the man he hit, has the team's men about him; a man camping off
+ * on his own has none (2026-12-09, the camper's scenes with both teams
+ * playing: from the distance to the man hit alone, the riflemen of the
+ * fight held the team's memory of a far shooter a quarter of the time). */
+static int beyond_the_fight(const bc_engine *e, int team, bl_vec3 from)
+{
+	int i;
+
+	for (i = 0; i < BL_MAX_PLAYERS; i++) {
+		const bl_player *p = &e->w.players[i];
+		float dx = p->pos.x - from.x, dy = p->pos.y - from.y;
+
+		if (p->state == BL_ALIVE && p->team == team && dx * dx + dy * dy <= BC_FAR_SHOT * BC_FAR_SHOT)
+			return 0;
+	}
+	return 1;
+}
+
 void bc_engine_event(bc_engine *e, const bl_record *rec)
 {
 	const void *pl = rec + 1;
@@ -1875,16 +1895,15 @@ void bc_engine_event(bc_engine *e, const bl_record *rec)
 
 		if (n >= sizeof ev && pid != BL_NO_PLAYER) {
 			const bl_player *v = &e->w.players[pid];
-			float dx, dy;
 
 			memcpy(&ev, pl, sizeof ev);
 			e->hurt_by[pid] = ev.by;
 			e->hurt_at[pid] = e->now;
-			/* one of a team hit from afar, by a man of the other: the team
-			 * knows where it came from (the dead man's mates saw it) */
-			dx = ev.from.x - v->pos.x; dy = ev.from.y - v->pos.y;
+			/* one of a team hit by a man of the other from beyond the
+			 * fight: the team knows where it came from (the dead man's
+			 * mates saw it) */
 			if (ev.by != BL_NO_PLAYER && v->team >= 1 && v->team <= 2 && e->w.players[ev.by].team != v->team &&
-			    dx * dx + dy * dy > BC_FAR_SHOT * BC_FAR_SHOT) {
+			    beyond_the_fight(e, v->team, ev.from)) {
 				e->far_shot[v->team - 1].pid = ev.by;
 				e->far_shot[v->team - 1].from = ev.from;
 				e->far_shot[v->team - 1].at = e->now;
