@@ -72,6 +72,19 @@ the server process after a five-second in-game warning; `--now` skips
 the wait and `--no-restart` leaves it for later. The container itself
 stays up, and the map, bans and accounts survive.
 
+**Where the server is listed:** announced (`masterlist_enabled`, on by
+default), it shows on the three server lists ZeroSpades reads, and on
+the sites built on them:
+
+| List | Read by clients at | Fed by |
+|---|---|---|
+| LSd | `https://66.135.15.57/serverlist.json` | the server's announce to `66.135.15.57` |
+| Build and Shoot | `http://services.buildandshoot.com/serverlist.json` | its announce to `master.buildandshoot.com` |
+| [aos.coffee](https://aos.coffee) | `https://checkpoint.aos.coffee/serverlist.json` | a mirror of Build and Shoot's, over HTTPS: nothing to announce to |
+
+`masterlist_remotes` names the masters announced to (unset: both);
+`lsdctl masterlist off` takes the server off all three.
+
 **Finding maps:** [aos.party](https://aos.party) is a good place -- browse
 it, and paste a map's page into `lsdctl map add` (or into the setup
 wizard, which asks for maps after the gamemode). Its download links work

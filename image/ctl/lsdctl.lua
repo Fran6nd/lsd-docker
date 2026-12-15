@@ -2746,7 +2746,8 @@ port = 32887
 masterlist_enabled = True
 
 # Which server lists to announce to. Unset is every list the image
-# knows (LSD's own and Build and Shoot's), and follows image updates.
+# knows (LSD's own and Build and Shoot's, which aos.coffee mirrors:
+# the three lists ZeroSpades shows), and follows image updates.
 # masterlist_remotes = ["66.135.15.57", "master.buildandshoot.com"]
 
 # Every six hours the server asks ghcr.io whether a newer lsd-docker

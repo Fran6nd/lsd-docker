@@ -31,10 +31,21 @@ getcfg("masterlist_enabled", true,
 -- Every server list known to be live, so a server is found wherever
 -- players look. Kept here rather than written into each settings file,
 -- so an image that learns of another list announces to it on update.
+--
+-- WHERE PLAYERS LOOK is the lists a client reads: ZeroSpades knows three
+-- (kKnownServerLists, Sources/Gui/MainScreenHelper.cpp), and these two
+-- masters feed them all --
+--   "LSd"             https://66.135.15.57/serverlist.json    <- 66.135.15.57
+--   "Build and Shoot" http://services.buildandshoot.com/...   <- master.buildandshoot.com
+--   "aos.coffee"      https://checkpoint.aos.coffee/...       <- a mirror of Build and
+--       Shoot's: it takes no announcement of its own (no master.aos.coffee;
+--       looked at on 2026-12-15: its 39 servers all on Build and Shoot's 40)
+-- A list the client learns of: its master goes here, if it has one.
 getcfg("masterlist_remotes", {"66.135.15.57", "master.buildandshoot.com"},
 	"Server lists to announce to; default is every known one. "
 		.."66.135.15.57 is LSd's author's; master.buildandshoot.com is "
-		.."Build and Shoot's.");
+		.."Build and Shoot's, which aos.coffee mirrors: the three lists "
+		.."ZeroSpades shows.");
 getcfg("map_rotation", nil,
 	"Maps to play, space separated, in the order given. Empty plays "
 		.."every .vxl in the map folder, in name order.");
