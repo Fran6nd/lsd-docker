@@ -686,6 +686,8 @@ pick noise=0
 		do lamp on
 	option none quiet 25 x5
 		do lamp on
+	option none enemy_visible 5 x10
+		do lamp on
 	option stealth night
 		do lamp off
 	option none night x1.2
@@ -695,7 +697,13 @@ pick noise=0
 The `quiet 25` line is new and is in the server's script (the
 coordinator added it): without it two stealthy bots with no night vision
 stay blind for good and a night game may never end (seen: 240 s, 1
-against 5, nobody seeing anybody).
+against 5, nobody seeing anybody). The `enemy_visible 5` line keeps the
+lamp a quiet lit while it shows the bot a man, and 5 s after he leaves
+its sight; then the stealthy put it out again until the next quiet.
+Without it the quiet's lamp went out the moment it showed somebody (the
+quiet was over): three stealthy men 0.6 apart saw one another a moment
+at a time and never fired, 240 s (engine_test, night fight; the lamp
+kept: test_night_lamp_kept).
 
 ## (e) The vocabulary added (all neutral; vocab.h has every word)
 

@@ -11,24 +11,39 @@ static int checks, failed;
 enum { G = 40 };
 static const float EYE = (float)G - 2.25f;
 
-/* the lamp, as a server's night script sends it (BRAIN-STATUS.md has
- * this text for the server to use) */
-static const char NIGHT_EXTRA[] =
-	"extra.night.tree=pick noise=0\n"
-	"\toption none person_on_team x20\n"
-	"\t\tseq\n"
-	"\t\t\tif is_night\n"
-	"\t\t\tdo lamp on\n"
-	"\toption none night_vision x10\n"
-	"\t\tdo lamp off\n"
-	"\toption none hit_in_dark x10\n"
-	"\t\tdo lamp on\n"
-	"\toption none quiet 25 x5\n"
-	"\t\tdo lamp on\n"
-	"\toption stealth night\n"
-	"\t\tdo lamp off\n"
-	"\toption none night x1.2\n"
-	"\t\tdo lamp on\n";
+/* the lamp, as the server's night script sends it: its own text
+ * (catalog/extensions/night/lib_night.lua, BOT_TREE), its comments taken
+ * out as the script takes them (`[ \t]*#[^\n]*`) -- read from there, so
+ * the two cannot drift apart. Set in main. */
+static char *NIGHT_EXTRA;
+
+static char *night_extra(void)
+{
+	static const char KEY[] = "extra.night.tree=";
+	char *src = bs_slurp("../catalog/extensions/night/lib_night.lua"), *from, *to, *out, *o;
+	const char *i;
+
+	if (!src) return NULL;
+	from = strstr(src, "local BOT_TREE = [[\n");
+	to = from ? strstr(from, "]];") : NULL;
+	if (!to) { free(src); return NULL; }
+	from += strlen("local BOT_TREE = [[\n");
+	*to = 0;
+	out = malloc(strlen(KEY) + strlen(from) + 1);
+	strcpy(out, KEY);
+	for (i = from, o = out + strlen(KEY); *i; i++) {
+		if (*i == '#') {
+			/* the comment and the blanks before it */
+			while (o > out + strlen(KEY) && (o[-1] == ' ' || o[-1] == '\t')) o--;
+			while (*i && *i != '\n') i++;
+			if (!*i) break;
+		}
+		*o++ = *i;
+	}
+	*o = 0;
+	free(src);
+	return out;
+}
 
 static uint32_t seed_with(int trait, float lo, float hi, uint32_t from)
 {
@@ -482,6 +497,50 @@ static void night_pass(const char *lamp, int nv, int *shots, int *seen, float *c
 		if (bs_dist(s, 0, 1) < *closest) *closest = bs_dist(s, 0, 1);
 	}
 	*shots = s->p[0].shots + s->p[1].shots;
+	bs_free(s);
+}
+
+/* THE LAMP A STEALTHY MAN LIT IS KEPT WHILE IT SHOWS HIM A MAN. Lamp out
+ * and no night vision, he sees nothing (senses.h, row 3); after 25 s of
+ * nobody the night script lights it (`quiet 25`), and the man right in
+ * front of him is seen -- which ends the quiet, and the stealthy put it
+ * out again at once: blind, with the man in front of him (engine_test's
+ * night fight, 2026-12-16: the last three alive, all of them stealthy,
+ * 0.6 apart, saw one another a moment at a time and never fired, 240 s).
+ * The script keeps it lit while an enemy is in sight and for a moment
+ * after (`enemy_visible 5`). */
+static void test_night_lamp_kept(void)
+{
+	bs_sim *s = arena(4);
+	bc_bot *b;
+	int i, first = -1, lit = 0, after = 0;
+
+	printf("a stealthy man's lamp, lit after a quiet, is kept while it shows him a man\n");
+	bs_start(s);
+	s->night = 1;
+	bs_add(s, 1, 1, 1, 5, 0, seed_with(BC_T_STEALTH, 1.6f, 3.0f, 1), 215.5f, 256.5f, 1, 0);
+	bs_set(s, BL_NO_PLAYER, "tree=tdm");
+	bs_set(s, BL_NO_PLAYER, "night.sight=1");
+	bs_set(s, BL_NO_PLAYER, NIGHT_EXTRA);
+	bs_add(s, 100, 0, 2, 5, 0, 1, 240.5f, 256.5f, -1, 0);
+	b = bc_engine_bot(s->e, 1);
+	for (i = 0; i < 60 * 40; i++) {
+		bs_step(s);
+		s->p[100].hp = 100;
+		s->p[100].body.pos.x = s->p[1].body.pos.x + 6.0f;      /* keeps right in front of it */
+		s->p[100].body.pos.y = s->p[1].body.pos.y;
+		if (!b) b = bc_engine_bot(s->e, 1);
+		if (first < 0 && b && b->senses.n_visible > 0) first = i;
+		if (first >= 0) {
+			after++;
+			lit += s->p[1].lamp;
+		}
+	}
+	printf("  first saw him after %.1f s; from then on, lamp lit %d of %d ticks; rounds fired %d\n", first / 60.0, lit,
+	       after, s->p[1].shots);
+	CHECK(first > 0);
+	CHECK(lit * 10 >= after * 9);
+	CHECK(s->p[1].shots > 0);
 	bs_free(s);
 }
 
@@ -1805,6 +1864,13 @@ static void test_real_maps(void)
 
 int main(void)
 {
+	NIGHT_EXTRA = night_extra();
+	CHECK(NIGHT_EXTRA != NULL && strstr(NIGHT_EXTRA, "\toption none quiet 25 x5\n\t\tdo lamp on\n") &&
+	      !strchr(NIGHT_EXTRA, '#'));
+	if (!NIGHT_EXTRA) {
+		printf("%d checks, %d failed\n", checks, failed);
+		return 1;
+	}
 	test_vocab_and_trees();
 	test_team_fight(6, 0, "two teams of 6 fight to a result");
 	test_team_fight(6, 1, "the same at night (night.sight=1, the lamp fragment as an extra)");
@@ -1812,6 +1878,7 @@ int main(void)
 	test_ping_answered();
 	test_cautious_retreat();
 	test_night();
+	test_night_lamp_kept();
 	test_night_is_day_by_default();
 	test_persona_spread();
 	test_replay();
@@ -1831,5 +1898,6 @@ int main(void)
 	test_cost(20);
 	test_real_maps();
 	printf("%d checks, %d failed\n", checks, failed);
+	free(NIGHT_EXTRA);
 	return failed != 0;
 }

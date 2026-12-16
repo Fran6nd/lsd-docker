@@ -1478,6 +1478,8 @@ pick noise=0
 		do lamp on
 	option none quiet 25 x5         # nobody seen for 25 s: light up, or the stealthy stay blind for good
 		do lamp on
+	option none enemy_visible 5 x10 # it shows him a man: kept lit while he is in sight and 5 s after, then out again (the stealthy put out the lamp the quiet lit as soon as it showed them somebody, and fought blind)
+		do lamp on
 	option stealth night            # the stealthy stay dark and listen
 		do lamp off
 	option none night x1.2          # anybody else, at night: light up

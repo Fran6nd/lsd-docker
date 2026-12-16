@@ -190,6 +190,7 @@ local tree = told["extra.night.tree"];
 check(tree ~= nil and string.sub(tree, 1, 13) == "pick noise=0\n"
 	and string.find(tree, "\toption none night_vision x10\n\t\tdo lamp off\n", 1, true)
 	and string.find(tree, "\toption none hit_in_dark x10\n\t\tdo lamp on\n", 1, true)
+	and string.find(tree, "\toption none enemy_visible 5 x10\n\t\tdo lamp on\n", 1, true)
 	and string.find(tree, "\toption stealth night\n\t\tdo lamp off\n", 1, true)
 	and string.find(tree, "\toption none night x1.2\n\t\tdo lamp on\n", 1, true),
 	"the lamp behaviour, tab-indented", tree);

@@ -1432,6 +1432,12 @@ pick noise=0
 			do lamp on
 	option none night_vision x10    # it sees in the dark: stay dark
 		do lamp off
+	option none hit_in_dark x10     # shot at while blind: light up
+		do lamp on
+	option none quiet 25 x5         # nobody seen for 25 s: light up
+		do lamp on
+	option none enemy_visible 5 x10 # it shows him a man: kept lit till 5 s after
+		do lamp on
 	option stealth night            # the stealthy stay dark and listen
 		do lamp off
 	option none night x1.2          # anybody else, at night: light up
