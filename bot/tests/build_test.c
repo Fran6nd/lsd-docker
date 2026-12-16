@@ -1158,6 +1158,16 @@ static int corridor_cell(int i, int *x, int *y, int *z, int *floor)
 	return 0;
 }
 
+static int is_corridor_cell(int x, int y, int z)
+{
+	int n, cx, cy, cz, fl;
+
+	for (n = 0; corridor_cell(n, &cx, &cy, &cz, &fl); n++)
+		if (cx == x && cy == y && cz == z)
+			return 1;
+	return 0;
+}
+
 static int corridor_made(const bs_sim *s, int *n)
 {
 	int x, y, z, fl, made = 0;
@@ -1210,6 +1220,69 @@ static void test_corridor(void)
 	CHECK(on_wall * 20 <= looks);
 	CHECK(s->vis_refused == 0);
 	CHECK(s->into_self == 0);
+	bs_free(s);
+}
+
+/* THE CORRIDOR LAID BUT FOR ITS TOP (as build_test's corridor stood at
+ * 111 s, with "a jump taken is finished": 0b5cf8f), and a builder under
+ * its middle, on the ground beside it: the parts left are reached by the
+ * corridor that is there, its foot 17 columns behind him -- not by a
+ * pillar of his own beside it, put up a block at a time to the top (the
+ * search's price for a voxel climbed is a pillar's, and from under the
+ * stair the way round by its foot looked dearer than the straight way up:
+ * 29.8 s of pillar and bridge, 17 blocks, against 10.9 s by the stair;
+ * the corridor's builder stood on his pillar 33 looks of 36 "on a wall") */
+static void test_corridor_top(void)
+{
+	bs_sim *s = tower_field();
+	int i, x, y, z, fl, n, pid, len = 0, beside = 0, on_wall = 0, looks = 0, made0, made;
+	char *text = calloc(1, 1 << 16), *msg;
+
+	printf("a corridor laid but its top, a builder under it: up by the corridor, no pillar of his own\n");
+	for (n = 0; corridor_cell(n, &x, &y, &z, &fl); n++) {
+		len += snprintf(text + len, (1 << 16) - (size_t)len, "%s%d %d %d%s", n ? "; " : "", x, y, z, fl ? " floor" : "");
+		if (x <= SX0 - 7 || (x == SX0 - 6 && y == SY && z == step_z(6) + 1))
+			bs_box(s, x, y, z, x, y, z, 1);
+	}
+	made0 = corridor_made(s, &n);
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "edit=all");
+	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+	msg = malloc((size_t)len + 32);
+	sprintf(msg, "blueprint.stair@1=%s", text);
+	bs_set(s, BL_NO_PLAYER, msg);
+	free(msg); free(text);
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo build_part stair\n\twait 1\n");
+	/* two on its top, at the parts left; the third under its middle */
+	bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, 300u, (float)(SX0 - 7) + 0.9f, (float)SY + 0.45f, 1, 0);
+	bs_add(s, 1, 1, 1, 6, BL_GUN_RIFLE, 317u, (float)(SX0 - 6) + 0.6f, (float)SY + 0.5f, 1, 0);
+	bs_add(s, 2, 1, 1, 6, BL_GUN_RIFLE, 334u, 185.5f, (float)SY + 2.5f, 1, 0);
+	for (i = 0; i < 60 * 60; i++) {
+		for (pid = 0; pid < 3; pid++) s->p[pid].blocks = 50;
+		bs_step(s);
+		if (i % 30 != 0) continue;
+		for (pid = 0; pid < 3; pid++) {
+			const bs_player *p = &s->p[pid];
+			int px = (int)floorf(p->body.pos.x);
+
+			looks++;
+			on_wall += p->alive && !p->body.airborne && (int)floorf(p->body.pos.y) != SY && px <= SX0 && px >= SX0 - base_k() &&
+			           bc_body_feet(&p->body) + 3.0f < (float)G;
+		}
+	}
+	/* a block beside the corridor (off its row), over the ground (the
+	 * platform from SX0 + 1 on): none */
+	for (x = SX0 - base_k() - 2; x <= SX0; x++)
+		for (y = SY - 4; y <= SY + 4; y++)
+			for (z = 0; z < G; z++)
+				if (y != SY && bc_map_solid(s->truth, x, y, z) && !is_corridor_cell(x, y, z))
+					beside++;
+	made = corridor_made(s, &n);
+	printf("  %d voxels laid of %d left in 60 s; blocks beside the corridor %d; a builder standing on a wall %d of %d looks\n",
+	       made - made0, n - made0, beside, on_wall, looks);
+	CHECK(beside == 0);
+	CHECK(on_wall == 0);
+	CHECK(made == n);
 	bs_free(s);
 }
 
@@ -1598,6 +1671,7 @@ int main(void)
 	test_platform_men();
 	test_blueprint();
 	test_corridor();
+	test_corridor_top();
 	test_focus();
 	test_far_man();
 	test_brace();

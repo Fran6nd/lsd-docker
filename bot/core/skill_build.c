@@ -202,6 +202,23 @@ static int stood_on(const bc_blueprint *bp, int x, int y, int z)
 	return !part;
 }
 
+/* ...and a floor OF the structure: one of its floors, or a step's riser
+ * (not the ground beside it, which stood_on lets be stood on too) */
+static int on_structure(const bc_blueprint *bp, int x, int y, int z)
+{
+	int i;
+
+	if (!bp || !bp->floors)
+		return 0;
+	for (i = 0; i < bp->n; i++) {
+		const bc_bp_cell *c = &bp->cells[i];
+
+		if (c->x == x && c->y == y && c->floor && (c->z == z || c->z == z - 1))
+			return 1;
+	}
+	return 0;
+}
+
 /* WHERE TO STAND for an edit of (x, y, z): the nearest floor (to the bot)
  * within the server's reach of it from which a player could make it --
  * a build against a solid neighbour's face on the voxel's side, a dig of
@@ -282,7 +299,17 @@ static bt_status edit_voxel(bc_bot *b, const bc_blueprint *bp, int x, int y, int
 		return BT_FAILURE;
 	stand.x = (float)b->bld.from.x + 0.5f; stand.y = (float)b->bld.from.y + 0.5f;
 	stand.z = (float)b->bld.from.z - 2.25f;
-	st = bc_move_to_raw(b, stand, 0.0f);
+	/* A STAND ON THE STRUCTURE ITSELF is reached by the structure, as its
+	 * next floor is (bc_move_onto: nothing built on the way, whatever
+	 * `edit` allows) -- not by a pillar of the builder's own beside it.
+	 * The route's price for a voxel climbed is a pillar's (fill_policy,
+	 * ascent_secs), so from under a stair the way round by its foot
+	 * looked dearer than straight up: build_test's corridor, a builder 17
+	 * columns from its foot pillared 17 blocks up beside it (29.8 s
+	 * planned) where the corridor took 10.9 s. A stand off it (the
+	 * ground, a hill) is gone to as any place (`edit`). */
+	st = on_structure(bp, b->bld.from.x, b->bld.from.y, b->bld.from.z) ? bc_move_onto(b, stand)
+	                                                                    : bc_move_to_raw(b, stand, 0.0f);
 	bc_fire_at_will(b);
 	if (st == BC_MV_FAILED)
 		return BT_FAILURE;
