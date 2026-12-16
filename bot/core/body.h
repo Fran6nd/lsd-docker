@@ -94,6 +94,17 @@ static inline float bc_body_feet(const bc_body *b)
 	return b->pos.z + ((b->keys & BC_K_CROUCH) ? 1.35f : 2.25f);
 }
 
+/* Is the body in the voxel? The client's own box and its own test, by which
+ * it refuses a block into the player who puts it (OpenSpades, Player.cpp:
+ * GetBox, OverlapsWithBlock): 0.45 round the eye and over it, down to the
+ * soles; a box that only touches is not in. */
+static inline int bc_body_overlaps(const bc_body *b, int x, int y, int z)
+{
+	return b->pos.x - 0.45f < (float)x + 1.0f && b->pos.x + 0.45f > (float)x &&
+	       b->pos.y - 0.45f < (float)y + 1.0f && b->pos.y + 0.45f > (float)y &&
+	       b->pos.z - 0.45f < (float)z + 1.0f && bc_body_feet(b) > (float)z;
+}
+
 /* Could this (crouched, grounded) body stand up without its head entering
  * a block? Always 1 for an upright body. */
 int bc_body_can_stand(const bc_body *b, const bc_map *m);

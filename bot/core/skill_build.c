@@ -308,6 +308,23 @@ static bt_status edit_voxel(bc_bot *b, const bc_blueprint *bp, int x, int y, int
 		b->wish.mx = cx; b->wish.my = cy;
 		return BT_RUNNING;
 	}
+	if (build) {
+		/* its own body in the cell: back from it, to the far side of the
+		 * stand, as a player does whose client shows him no cursor there */
+		bc_body body;
+
+		bc_body_of(me, &body);
+		if (bc_body_overlaps(&body, x, y, z)) {
+			float bx = (float)b->bld.from.x + 0.5f + 0.2f * (float)((b->bld.from.x > x) - (b->bld.from.x < x)) - me->pos.x;
+			float by = (float)b->bld.from.y + 0.5f + 0.2f * (float)((b->bld.from.y > y) - (b->bld.from.y < y)) - me->pos.y;
+			float l = sqrtf(bx * bx + by * by);
+
+			b->wish.move = BC_MOVE_FREE;
+			b->wish.mx = l > 1e-3f ? bx / l : 0.0f;
+			b->wish.my = l > 1e-3f ? by / l : 0.0f;
+			return BT_RUNNING;
+		}
+	}
 	if (me->tool == (build ? BL_TOOL_BLOCK : BL_TOOL_SPADE) && e->now >= b->bld.edit_at) {
 		if (build) {
 			/* (a block line from here -- its start the placement a player
@@ -1102,18 +1119,19 @@ static void part_let_go(bc_bot *b)
 	b->bld.started = 0;
 }
 
-/* a body's box (as bc_body_in has it) at (x, y) with its eye at ez in a
- * part still to come */
+/* a body's box (bc_body_overlaps, as bc_body_in has it) standing at
+ * (x, y) with its eye at ez in a part still to come */
 static int box_in_parts(const bc_engine *e, const bc_blueprint *bp, float x, float y, float ez)
 {
+	bc_body body;
 	int i;
 
+	memset(&body, 0, sizeof body);
+	body.pos.x = x; body.pos.y = y; body.pos.z = ez;
 	for (i = 0; i < bp->n; i++) {
 		const bc_bp_cell *c = &bp->cells[i];
 
-		if (x + 0.45f > (float)c->x && x - 0.45f < (float)c->x + 1.0f && y + 0.45f > (float)c->y &&
-		    y - 0.45f < (float)c->y + 1.0f && (float)c->z + 1.0f > ez - 0.5f && (float)c->z < ez + 2.25f &&
-		    !bc_map_solid(e->map, c->x, c->y, c->z))
+		if (bc_body_overlaps(&body, c->x, c->y, c->z) && !bc_map_solid(e->map, c->x, c->y, c->z))
 			return 1;
 	}
 	return 0;
@@ -1157,6 +1175,20 @@ static int step_off_parts(bc_bot *b, const bc_blueprint *bp)
 		return 0;
 	p.x = (float)best.x + 0.5f; p.y = (float)best.y + 0.5f; p.z = (float)best.z - 2.25f;
 	mv = bc_move_to_raw(b, p, 0.0f);
+	if (mv == BC_MV_ARRIVED) {
+		/* on that floor, and the box still in a part (a floor is reached
+		 * within 0.75 of its middle, a part beside it within 0.05): the
+		 * rest of the way to its middle, as edit_voxel to its stand (two
+		 * idle a quarter of a voxel into the corridor's next step kept it
+		 * from each other for good: build_test, corridor) */
+		float dx = p.x - me->pos.x, dy = p.y - me->pos.y, l = sqrtf(dx * dx + dy * dy);
+
+		if (l < 1e-3f)
+			return 0;
+		b->wish.move = BC_MOVE_FREE;
+		b->wish.mx = dx / l; b->wish.my = dy / l;      /* (a way, not a distance: bc_keys_toward) */
+		return 1;
+	}
 	return mv == BC_MV_PLANNING || mv == BC_MV_FOLLOWING;
 }
 

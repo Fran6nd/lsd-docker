@@ -167,6 +167,7 @@ static void test_underside(void)
 	CHECK(r.done && r.made == r.n);
 	CHECK(bc_map_solid(s->truth, 249, 256, G - 12) && bc_map_solid(s->truth, 250, 256, G - 12));   /* joined, face to face */
 	CHECK(s->vis_refused == 0);
+	CHECK(s->into_self == 0);
 	CHECK(walks_up(s, 251, 256, G - 12, 230.5f, 258.5f));
 	bs_free(s);
 }

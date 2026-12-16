@@ -952,12 +952,12 @@ int bc_body_in(const bc_engine *e, const bc_bot *self, int x, int y, int z)
 
 	for (i = 0; i < BL_MAX_PLAYERS; i++) {
 		const bl_player *p = &e->w.players[i];
+		bc_body body;
 
 		if (p->state != BL_ALIVE || (self && i == self->pid))
 			continue;
-		if (p->pos.x + 0.45f > (float)x && p->pos.x - 0.45f < (float)x + 1.0f &&
-		    p->pos.y + 0.45f > (float)y && p->pos.y - 0.45f < (float)y + 1.0f &&
-		    (float)z + 1.0f > p->pos.z - 0.5f && (float)z < p->pos.z + 2.25f)
+		bc_body_of(p, &body);
+		if (bc_body_overlaps(&body, x, y, z))
 			return 1;
 	}
 	return 0;
@@ -966,7 +966,10 @@ int bc_body_in(const bc_engine *e, const bc_bot *self, int x, int y, int z)
 /* The server takes a block into a body as it takes any other (LSd,
  * BlockAction), and the man is held fast in it: he can neither walk nor
  * stand, his routes have no floor to start from, and his own team's stair
- * he may not dig. Players do not do that to one another; nor do bots. */
+ * he may not dig. Players do not do that to one another; nor do bots. And
+ * into himself no player's client puts one (body.h, bc_body_overlaps): nor
+ * does a bot -- it stands back from the cell first (edit_voxel; the
+ * follower, edit_tick). */
 int bc_send_build(bc_bot *b, int x0, int y0, int z0, int x1, int y1, int z1, int route)
 {
 	bc_engine *e = b->e;
@@ -974,7 +977,7 @@ int bc_send_build(bc_bot *b, int x0, int y0, int z0, int x1, int y1, int z1, int
 	int n = abs(x1 - x0) + abs(y1 - y0) + abs(z1 - z0), k;
 
 	for (k = 0; k <= n; k++)
-		if (bc_body_in(e, b, x0 + dx * k, y0 + dy * k, z0 + dz * k))
+		if (bc_body_in(e, NULL, x0 + dx * k, y0 + dy * k, z0 + dz * k))
 			return 0;
 	if (e->host.action && n) {
 		bl_ac_line a;
@@ -1260,7 +1263,7 @@ int bc_mover_act(bc_bot *b, const bc_body *body, bc_nav_cmd *cmd)
 		 * because a team-mate stood on what it takes, was refused by
 		 * nobody: another way for now, and the place is not closed) */
 		if (cmd->why == BC_NAV_WHY_EDIT_REFUSED &&
-		    !bc_body_in(e, b, mv->follow.edit_vox.x, mv->follow.edit_vox.y, mv->follow.edit_vox.z) &&
+		    !bc_body_in(e, NULL, mv->follow.edit_vox.x, mv->follow.edit_vox.y, mv->follow.edit_vox.z) &&
 		    !mv->edit_held) {
 			bc_nav_protect_add(&e->protect, mv->follow.edit_vox.x, mv->follow.edit_vox.y,
 			                   mv->follow.edit_vox.z);

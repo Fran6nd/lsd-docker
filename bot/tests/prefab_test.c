@@ -192,6 +192,7 @@ static void person_orders(const char *edit)
 	CHECK(made >= n * 9 / 10);
 	CHECK(wrong_colour == 0);
 	CHECK(s->vis_refused == 0);
+	CHECK(s->into_self == 0);
 	{
 		int y, z, built_in_zone = 0;
 
@@ -269,6 +270,7 @@ static void test_stair_to_here(void)
 	CHECK(n >= 20 && made == n);
 	CHECK(done_at >= 0);
 	CHECK(s->vis_refused == 0);
+	CHECK(s->into_self == 0);
 	CHECK(up);
 	bs_free(s);
 }

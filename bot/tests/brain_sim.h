@@ -113,7 +113,8 @@ typedef struct bs_sim {
 	                               where the bot's own map said so too */
 	int vis_raced;              /* ... where its map said there was a face: an edit of somebody
 	                               else's, made meanwhile, came between (not the bot's fault) */
-	int into_man;               /* blocks bots put into a man other than the builder */
+	int into_man;               /* blocks bots put into another man */
+	int into_self;              /* ... and into themselves: what no client lets its player */
 	char last_ping[64];
 	bl_vec3 last_ping_at;        /* where the last ping was put */
 	char log2[400];             /* the last level-2 line */
@@ -817,6 +818,7 @@ static inline int bs_do_action(bs_sim *s, const bs_action *a)
 			p->block_at = s->time + 0.1;
 			p->blocks--;
 			s->into_man += bs_man_in(s, a->pid, b.x, b.y, b.z);
+			s->into_self += bc_body_overlaps(&p->body, b.x, b.y, b.z);
 			if (s->on_build) s->on_build(s, a->pid, b.x, b.y, b.z, p->color);
 		} else {
 			if (p->tool != BL_TOOL_SPADE || !bc_map_solid(s->truth, b.x, b.y, b.z)) return 0;
@@ -866,8 +868,10 @@ static inline int bs_do_action(bs_sim *s, const bs_action *a)
 		{
 			int k, dx = (l.x2 > l.x1) - (l.x2 < l.x1), dy = (l.y2 > l.y1) - (l.y2 < l.y1), dz = (l.z2 > l.z1) - (l.z2 < l.z1);
 
-			for (k = 0; k < n; k++)
+			for (k = 0; k < n; k++) {
 				s->into_man += bs_man_in(s, a->pid, l.x1 + dx * k, l.y1 + dy * k, l.z1 + dz * k);
+				s->into_self += bc_body_overlaps(&p->body, l.x1 + dx * k, l.y1 + dy * k, l.z1 + dz * k);
+			}
 		}
 		if (s->on_build && (l.x1 != l.x2) + (l.y1 != l.y2) + (l.z1 != l.z2) <= 1) {
 			/* a straight line: each of its voxels, as a block put */

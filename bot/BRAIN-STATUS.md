@@ -848,9 +848,19 @@ these rules.
 - The server takes a block put into a body (LSd, BlockAction: a solid
   neighbour and no more), and the man is held fast in it. Every build of a
   bot's goes out by `bc_send_build` (skill_move.c), which puts none into
-  another man; brain_sim counts those that do (`into_man`). Into the
-  builder himself it does not look (2026-12-03: 1600 in 64 babel games,
-  nearly all a shoulder's width of the step he is about to climb).
+  a man -- another (`into_man` in brain_sim) nor himself (`into_self`),
+  by the client's own box and test (body.h, `bc_body_overlaps`: OpenSpades
+  refuses its player a block cursor in his own body). A builder whose
+  shoulder is in the cell stands back first: the follower 0.12 from the
+  floor's middle for a step up (`edit_tick`), the words to the stand's far
+  side (`edit_voxel`). Until 2026-12-10 bots put some 1700 blocks into
+  themselves in 64 babel games, nearly all a shoulder's width of the step
+  about to be climbed; 26 in their own column. A builder with no part to
+  put steps all the way off the parts (`step_off_parts`, skill_build.c: a
+  floor is reached within 0.75 of its middle, the part beside it is clear
+  only within 0.05 of it): two idle a quarter of a voxel into the next
+  step kept it from each other for good, once it was no longer put into
+  either of them (build_test, corridor).
 - Every dig of a bot's goes out by `bc_send_dig` (skill_move.c): a route's,
   a word's (edit_voxel), the one out of a notch (dig_out). It takes no voxel
   whose fall would take the team's own structure (`bc_parts_for`) or a

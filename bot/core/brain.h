@@ -754,8 +754,9 @@ void bc_edit_sent(bc_bot *b, int x0, int y0, int z0, int x1, int y1, int z1, int
  * there now (skill_move.c) */
 int bc_body_in(const bc_engine *e, const bc_bot *self, int x, int y, int z);
 /* A BLOCK PUT, or a line of them along one axis (both ends the same: one):
- * every build of a bot's goes out here, and none goes into another man.
- * 1 sent, 0 somebody stands there: asked again when he has gone. */
+ * every build of a bot's goes out here, and none goes into a man, himself
+ * or another. 1 sent, 0 somebody stands there: asked again when he has
+ * gone. */
 int bc_send_build(bc_bot *b, int x0, int y0, int z0, int x1, int y1, int z1, int route);
 /* A DIG, and the spade's swing: every dig of a bot's goes out by
  * bc_send_dig, and no edit of a bot's takes down the team's own structure

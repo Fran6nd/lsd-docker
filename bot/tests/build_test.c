@@ -95,6 +95,7 @@ static void test_stair(void)
 	printf("  edits the server refused for not being in the bot's sight: %d\n", s->vis_refused);
 	CHECK(done_at > 0.0 && done_at < 150.0);
 	CHECK(s->vis_refused == 0);
+	CHECK(s->into_self == 0);
 	CHECK(at > 0);
 	bs_free(s);
 }
@@ -190,6 +191,7 @@ static void test_perch(void)
 		       shots, s->p[0].hits, s->vis_refused);
 		CHECK(bc_body_feet(&s->p[0].body) < 0.5f);
 		CHECK(s->vis_refused == 0);
+		CHECK(s->into_self == 0);
 		if (k == 0) {
 			CHECK(far_x > (float)from_x + 5.0f && 50 - s->p[0].blocks > 5);
 			CHECK(shots > 0);
@@ -291,6 +293,7 @@ static void test_dig_weakest(void)
 	CHECK(best > 10);
 	CHECK(before - after - 1 == best);         /* it found the weakest block, and the server dropped the rest */
 	CHECK(s->vis_refused == 0);
+	CHECK(s->into_self == 0);
 	bs_free(s);
 }
 
@@ -506,6 +509,7 @@ static void test_widen(void)
 	printf("  a dig at the first row's weak point would drop %d one row wide, %d widened\n", alone, widened);
 	CHECK(made == total);
 	CHECK(s->vis_refused == 0);
+	CHECK(s->into_self == 0);
 	CHECK(alone > 2 * base_k() - 4);           /* all of it */
 	CHECK(widened == 0);
 	/* and dug: one block goes, the stair stands */
@@ -563,6 +567,7 @@ static void test_pillar(void)
 	(void)t;
 	CHECK(made == G - top);
 	CHECK(s->vis_refused == 0);
+	CHECK(s->into_self == 0);
 	CHECK(after_drop < before_drop / 2);
 	bs_free(s);
 }
@@ -744,6 +749,7 @@ static void test_brace(void)
 	CHECK(after <= before / 3);
 	CHECK(s->lines - lines0 >= 2);
 	CHECK(s->vis_refused == 0);
+	CHECK(s->into_self == 0);
 	CHECK(blocked == 0);
 	bs_free(s);
 }
@@ -1133,7 +1139,10 @@ static void test_blueprint(void)
  * for good on their way to a stand that was no floor any more (a step
  * laid on the riser they were going to), crouched under the stair; going
  * to another stand then (skill_build.c, edit_voxel), the whole of it
- * (2026-12-09: 377 in 140 s, 0 of 846 looks). */
+ * (2026-12-09: 377 in 140 s, 0 of 846 looks). With no block put into its
+ * own builder, two idle builders a quarter of a voxel into the next step
+ * (reached as their floor beside it) kept it from each other for good:
+ * 296 of 377; stepped all the way off it (step_off_parts), 377 in 167 s. */
 static int corridor_cell(int i, int *x, int *y, int *z, int *floor)
 {
 	int k, c, side, h, n = 0;
@@ -1194,12 +1203,13 @@ static void test_corridor(void)
 		if ((made = corridor_made(s, &n)) == n) break;
 	}
 	made = corridor_made(s, &n);
-	printf("  %d of %d voxels in %.0f s; a builder standing on a wall %d of %d looks; refused for sight %d\n",
-	       made, n, i / 60.0, on_wall, looks, s->vis_refused);
+	printf("  %d of %d voxels in %.0f s; a builder standing on a wall %d of %d looks; refused for sight %d; "
+	       "a block into its own builder %d\n", made, n, i / 60.0, on_wall, looks, s->vis_refused, s->into_self);
 	CHECK(made == n);
 	CHECK(i < 60 * 300);
 	CHECK(on_wall * 20 <= looks);
 	CHECK(s->vis_refused == 0);
+	CHECK(s->into_self == 0);
 	bs_free(s);
 }
 
@@ -1236,6 +1246,7 @@ static void test_repair(void)
 	CHECK(cut < whole / 2 + 2);                /* the cull took what was above the cut */
 	CHECK(repaired > 0);
 	CHECK(s->vis_refused == 0);
+	CHECK(s->into_self == 0);
 	bs_free(s);
 }
 

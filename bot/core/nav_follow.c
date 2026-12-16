@@ -441,6 +441,11 @@ static int ask(bc_nav_follow *f, const bc_body *b, bc_nav_node v, uint8_t op,
 	return 0;
 }
 
+/* How far back from a floor's middle a body stands to have a block put
+ * beside it: at the middle itself it has 0.05 to spare, and it comes to
+ * rest within 0.06 of where it is sent (nav_law_steer). */
+#define STAND_BACK 0.12f
+
 static int edit_tick(bc_nav_follow *f, const bc_nav_route *r, const bc_nav_moves *t,
                      const bc_map *m, const bc_body *b, uint8_t *keys, bc_v3 *ori, bc_nav_cmd *out)
 {
@@ -469,7 +474,14 @@ static int edit_tick(bc_nav_follow *f, const bc_nav_route *r, const bc_nav_moves
 		return -BC_NAV_WHY_EDIT_REFUSED;
 
 	if (n > 0 && !(st->kind == BC_NAV_PILLAR && op[0] == BC_BLOCK_BUILD)) {
-		/* work to do from where the step starts: stand there, ask */
+		/* work to do from where the step starts: stand there, ask. A
+		 * block a step up goes in beside the body, and into no body: back
+		 * from it, a shoulder clear of its cell */
+		if (op[0] == BC_BLOCK_BUILD && !f->edge && vox[0].z < from.z) {
+			cx -= STAND_BACK * (float)(vox[0].x - from.x);
+			cy -= STAND_BACK * (float)(vox[0].y - from.y);
+			steady = steady && !bc_body_overlaps(b, vox[0].x, vox[0].y, vox[0].z);
+		}
 		nav_law_steer(b, cx, cy, 0, 1, keys, ori);
 		if (steady) {
 			*keys = 0;
