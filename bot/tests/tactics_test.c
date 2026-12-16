@@ -675,12 +675,49 @@ static void test_roles(void)
 	bs_free(s);
 }
 
+/* A MAN RUNNING ACROSS, and one advancing on him by cover: the cover search
+ * is asked again as he runs, and a search begun again every 3 voxels he
+ * ran (7 a second) was never answered -- the bot walked the straight line
+ * the answer is waited for on, into his sight, and never took cover
+ * (master 2026-12-15: 27 searches in 8 s, none ended). Walls stand between
+ * the two, to the south of the bot. */
+static void test_running_man(void)
+{
+	bs_sim *s = field(4, 190.5f, 300.5f);
+	const bc_bot *b;
+	int i, k, first = -1;
+	unsigned begun;
+
+	printf("advance_by_cover on a man running across\n");
+	for (k = 0; k < 6; k++)
+		bs_box(s, 222 + k * 13, 263, G - 4, 229 + k * 13, 263, G - 1, 1);
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo advance_by_cover enemy\n\twait 60\n");
+	bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, seed_with(BC_T_CAUTION, 0.9f, 1.1f, 40), 212.5f, 258.5f, 1, 0);
+	bs_add(s, 1, 0, 2, 5, BL_GUN_RIFLE, 1, 225.5f, 280.5f, 0, -1);
+	bs_step(s);
+	begun = bc_engine_stats_get(s->e)->covers;
+	for (i = 0; i < 60 * 8; i++) {
+		s->p[1].hp = 100;
+		s->p[1].body.pos.x = 225.5f + 7.0f * (float)i / 60.0f;
+		bs_step(s);
+		b = bc_engine_bot(s->e, 0);
+		if (first < 0 && b && b->bd.bounds >= 1) first = i;
+	}
+	begun = bc_engine_stats_get(s->e)->covers - begun;
+	printf("  in cover first after %.1f s; %u cover searches begun in 8 s\n", first / 60.0, begun);
+	CHECK(first >= 0 && first < 60 * 4);
+	CHECK(begun <= 8);
+	bs_free(s);
+}
+
 int main(void)
 {
 	test_flank();
 	test_hunt_noise();
 	test_high_ground();
 	test_bounds();
+	test_running_man();
 	test_unreachable();
 	test_shut_in();
 	test_roof();

@@ -284,10 +284,17 @@ static int cover_query(bc_bot *b, bl_vec3 threat, int mode, const bl_vec3 *towar
 	threat = near_threat(me->pos, threat);
 	/* the same question: the same threat and purpose, asked from about the
 	 * same place -- a search in progress is not begun again because the
-	 * bot walked on meanwhile (it never ended), only when it has gone far */
-	same = q->state != CQ_NONE && q->mode == mode && flat(q->threat, threat) < 3.0f &&
+	 * bot walked on meanwhile (it never ended), only when it has gone far;
+	 * nor because the man it is asked against ran on meanwhile, nor the
+	 * place it goes toward with him: begun again every 3 voxels a running
+	 * man ran, it was never answered (tactics_test, a man running across:
+	 * 27 searches in 8 s, none ended, never in cover; ctf_test 2026-12-15:
+	 * a scout advancing on one walked 2 s into a wall's end on the
+	 * straight line the answer is waited for on) */
+	same = q->state != CQ_NONE && q->mode == mode &&
+	       flat(q->threat, threat) < (q->state == CQ_SEARCH ? 6.0f : 3.0f) &&
 	       flat(q->me, me->pos) < (q->state == CQ_SEARCH ? 6.0f : 2.0f) && q->has_toward == (toward != NULL) &&
-	       (!toward || flat(q->toward, *toward) < 4.0f) &&
+	       (!toward || flat(q->toward, *toward) < (q->state == CQ_SEARCH ? 6.0f : 4.0f)) &&
 	       (mode != BC_COVER_VIEW || (q->radius == (radius > BC_COVER_R ? BC_COVER_R : radius < 2 ? 2 : radius) &&
 	                                  fabsf(q->cone - cone) < 1e-3f));
 	if (same && q->state == CQ_DONE && e->now - q->at < 1.0)
