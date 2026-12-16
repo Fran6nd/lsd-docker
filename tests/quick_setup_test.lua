@@ -179,6 +179,17 @@ check(#fetched() == 0 and select(2, ctl("get map_rotation"):gsub("%S+", "")) == 
 out = sh(NET .. CTL .. "play tdm own");
 check(out:find("tdm has no maps of its own", 1, true) ~= nil, "own is refused for a game that has none", out);
 
+print("\n5. the range gives no rewards: its setup asks none");
+ctl("set rewards_free false --no-restart"); ctl("set rewards_enabled true --no-restart");
+out = sh("printf '%s\\n' '' '' '' '' | LSDCTL_ASK=1 " .. CTL .. "play range");
+check(ctl("get gamemode") == "range" and out:find("Rewards", 1, true) == nil, "play range: no Rewards question", out);
+out = sh(CTL .. "play range random infinite");
+check(ctl("get rewards_free") == "false" and out:find("rewards: infinite", 1, true) == nil,
+	"a word of rewards given for it is ignored: the settings as they were", ctl("get rewards_free"));
+out = sh("printf '%s\\n' '' | LSDCTL_ASK=1 " .. CTL .. "play tdm " .. MAP .. " 0 infinite");
+check(ctl("get rewards_free") == "true" and out:find("rewards: infinite", 1, true) ~= nil,
+	"another game still takes it", out);
+
 sh("rm -rf '" .. DIR .. "'");
 print(string.format("\n%d checks, %d failed", checks, failures));
 os.exit(failures == 0 and 0 or 1);

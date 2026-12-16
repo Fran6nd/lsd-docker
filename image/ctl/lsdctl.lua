@@ -1400,7 +1400,7 @@ local GAMES = {
 	{value = "parkour", label = "parkour", hint = "one team, no enemies: run a generated course against the clock",
 		maps = "generated", generator = "parkour_map", bots = true, teams = 1},
 	{value = "range", label = "range", hint = "a shooting range: targets from 5 to 50 m and an IPSC course, against the clock",
-		maps = "generated", generator = "range_map", teams = 1},
+		maps = "generated", generator = "range_map", teams = 1, rewards = false},
 	{value = "ctf", label = "ctf", hint = "capture the flag", maps = "ctf", bots = true},
 	{value = "bots", label = "bots", hint = "team deathmatch with bots, day and night", maps = "ctf"},
 	{value = "bots_rewards", label = "bots_rewards", hint = "bots, with every reward free and unlimited", maps = "ctf"},
@@ -1578,7 +1578,14 @@ local REWARDS = {
 	{value = "infinite", label = "infinite", hint = "every reward, unlimited, for everybody"},
 };
 
-local function ask_rewards(ui, given, default)
+-- nil for a game that gives none (the range: `rewards = false` in GAMES,
+-- as the mode itself says to lib_rewards): not asked, a word given for
+-- it ignored, the settings left as they are.
+local function ask_rewards(ui, mode, given, default)
+	local g = game(mode);
+	if (g ~= nil and g.rewards == false) then
+		return nil;
+	end
 	for _, r in ipairs(REWARDS) do
 		if (given == r.value) then return given; end
 	end
@@ -1586,6 +1593,9 @@ local function ask_rewards(ui, given, default)
 end
 
 local function set_rewards(doc, how)
+	if (how == nil) then
+		return;
+	end
 	if (not doc:is_installed("rewards")) then
 		if (how == "off") then
 			return;
@@ -1768,7 +1778,7 @@ command("play", "play [tdm|parkour|range|ctf|bots|bots_rewards|babel|zombie|krak
 		local bots = ask_bots(ui, mode, nbots);
 		sky = ask_sky(ui, mode, sky);
 		local own = ask_own(ui, doc, mode);
-		local rewards = ask_rewards(ui, how);
+		local rewards = ask_rewards(ui, mode, how);
 
 		-- a game among friends: never listed
 		doc:set("masterlist_enabled", false);
@@ -3048,7 +3058,7 @@ local function quick_setup(doc, ui, existing, flags)
 	local night = game(mode).night;
 	local sky = ask_sky(ui, mode, nil, night ~= nil and doc:get(night) == true and "night" or nil);
 	local own = ask_own(ui, doc, mode);
-	local rewards = ask_rewards(ui, nil,
+	local rewards = ask_rewards(ui, mode, nil,
 		doc:get("rewards_enabled") == false and "off"
 		or doc:get("rewards_free") == true and "infinite" or "on");
 	if (not existing) then
