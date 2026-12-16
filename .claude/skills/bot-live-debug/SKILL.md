@@ -286,6 +286,29 @@ over many seeds. A new place players are safe on is a new scene there:
     build/bin/hordegames -n 1 -v "tower 3x3"   # every 2 s, what the horde runs
     build/bin/hordegames -o                    # zombie_dig off: he must be safe
 
+A MAN CAMPING FAR OFF, SHOOTING A TEAM DOWN (the owner, babel, 2026-12-09:
+"when I camp 90 meters away ... they never fire back") is
+`bot/tools/campergames.c` (same use): on the tests' hills, babel, tdm or
+ctf (`-k`), 10 riflemen of team 1, team 2's own 10 (in babel with `-f`
+only), and a camper on a tower `-d` (90) south of team 1's stair. A line a
+scene, `-v` a line a game too: when he died, his rounds, hits and kills;
+the rounds at him a minute he lived, and of them by the men on the
+`far_shooter` duty; the hits on him (a killing one too); whether he was
+pinged; how many of team 1 came within 30; the duty men he shot, how far
+from him they died, the nearest any came; and the seconds the team's
+memory of a far shooter named him. The camper (`-c`):
+- `aimbot` (default): a head shot every half second at any range under
+  128, never reloading. Nobody beats him: he measures only who is sent
+  after him, how they go and where they die (about 70 from him, 2026-12-16).
+- `bot`: the engine's best rifleman, tree `camp`, in a hole so only his
+  head shows. Team 1 kills him in 9 to 27 s on master and on the commit
+  before the camper's fixes alike: no guard, only that a bot is no match.
+Neither is a man who opens first at full reach; the rules themselves are
+held by `tests/camper_test.c`.
+
+    build/bin/campergames -n 4                 # the three scenes, the aimbot, 4 games each
+    build/bin/campergames -k babel -f -c bot -v   # babel with foes, the bot camper, a line a game
+
 Things that surprised us, so check them early:
 - LSd's `raycast(a, b, last)`: `last = true` is the AIR voxel before the
   hit, `false` the solid one (the apidoc says the opposite); a ray that
