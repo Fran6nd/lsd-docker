@@ -6,8 +6,12 @@
  *   - a held trigger with the gun fires lib_bot's hit test (a ray along
  *     the facing with the gun's spread, a body 0.45 round from 1.35 above
  *     the eye to 2.25 below, a wall in the way stops it), at the gun's
- *     interval, a round off the magazine; with the spade it swings (reach
- *     3) and digs what the swing meets when it meets no man
+ *     interval, a round off the magazine; a round that meets a block first
+ *     wears it as lib_bot's bot_round_on_block does (100, healed 10 s after
+ *     its last hit; rifle 50, SMG 34, a shotgun's pellet 22; one destroy a
+ *     shot; not z 62 and 63; never a block its own team built: who built
+ *     each, as lib_block_filter's block_team); with the spade it swings
+ *     (reach 3) and digs what the swing meets when it meets no man
  *   - BL_AC_BLOCK / LINE with its checks (tool, reach 5, rates, pouch, a
  *     neighbour to build on), GRENADE, PING (echoed, one a second),
  *     COMMAND (recorded; `on_command` may answer)
@@ -42,7 +46,7 @@
 #include "lsd_core.h"
 #include "vocab.h"
 
-enum { BS_EV_BYTES = 1 << 16, BS_AC_MAX = 256, BS_NADES = 16, BS_THINK_HIST = 1000 };
+enum { BS_EV_BYTES = 1 << 16, BS_AC_MAX = 256, BS_NADES = 16, BS_THINK_HIST = 1000, BS_WORN = 256 };
 
 typedef struct bs_player {
 	int used, bot, team, gun, level, alive, hp, mag, reserve, blocks, grenades, tool, lamp;
@@ -141,6 +145,15 @@ typedef struct bs_sim {
 	size_t *rec_ev_end;
 	bl_intent *rec_out;         /* rec_cap x rec_pids */
 	int rec_pids;
+
+	/* WHO BUILT EACH BLOCK (lib_block_filter's block_team): voxel -> team,
+	 * 0 for the map's, the world's (bs_box) and air; allocated at the first
+	 * build of a player's (untouched pages cost nothing) */
+	uint8_t *built;
+	/* BLOCKS WORN BY ROUNDS (lib_bot's bot_round_on_block) */
+	struct { int16_t x, y, z, hp; double at; } worn[BS_WORN];
+	int round_breaks[2];        /* blocks rounds broke: [0] nobody's, [1] the other team's */
+	int round_take;             /* the removal under way is a round's (for on_take) */
 } bs_sim;
 
 static inline double bs_cpu_us(void)
@@ -457,6 +470,7 @@ static inline void bs_free(bs_sim *s)
 	free(s->truth);
 	free(s->cull);
 	free(s->rec_w); free(s->rec_ev); free(s->rec_ev_end); free(s->rec_out);
+	free(s->built);
 	free(s);
 }
 
@@ -573,6 +587,59 @@ static inline void bs_hurt(bs_sim *s, int pid, int dmg, int by, bl_vec3 from, in
  * FIXME (WORK.md item 35): it mirrors LSd's body; lib_bot.lua's judge
  * pins the LSd code it comes from (tests/hit_judge_test.lua): when that
  * test fails after an LSd update, make this match again too. */
+/* the team that built (x, y, z) last, 0 for nobody (block_team) */
+static inline int bs_block_team(const bs_sim *s, int x, int y, int z)
+{
+	return s->built && bc_map_in(x, y, z) && bc_map_solid(s->truth, x, y, z) ? s->built[(size_t)z * BC_MAP_XY + (size_t)y * 512 + (size_t)x] : 0;
+}
+
+static inline void bs_built(bs_sim *s, int x, int y, int z, int team)
+{
+	if (!bc_map_in(x, y, z) || (!s->built && !team)) return;
+	if (!s->built) s->built = calloc((size_t)BC_MAP_XY * 64, 1);
+	if (s->built) s->built[(size_t)z * BC_MAP_XY + (size_t)y * 512 + (size_t)x] = (uint8_t)team;
+}
+
+/* A ROUND ON A BLOCK: lib_bot's bot_round_on_block, the same numbers
+ * (tests/block_filter_test.lua reads them here and there and holds them
+ * equal; bot/tests/round_block_test.c runs lib_bot's cases on this). 1 when
+ * it sent the destroy */
+static inline int bs_round_on_block(bs_sim *s, int pid, int x, int y, int z, int may_break)
+{
+	static const int block_dmg[3] = { 50, 34, 22 };
+	const int block_hp = 100;
+	const double block_heal = 10.0;
+	bs_player *p = &s->p[pid];
+	int i, slot = -1, team;
+
+	if (z >= 62 || !bc_map_in(x, y, z) || !bc_map_solid(s->truth, x, y, z)) return 0;
+	team = bs_block_team(s, x, y, z);
+	if (team == p->team) return 0;
+	for (i = 0; i < BS_WORN; i++) {
+		if (s->worn[i].hp && s->time - s->worn[i].at >= block_heal) s->worn[i].hp = 0;    /* healed */
+		if (s->worn[i].hp && s->worn[i].x == x && s->worn[i].y == y && s->worn[i].z == z) { slot = i; break; }
+	}
+	if (slot < 0) {
+		for (i = 0; i < BS_WORN && s->worn[i].hp; i++) { }
+		if (i == BS_WORN) return 0;             /* (more blocks worn at once than kept: not this one) */
+		slot = i;
+		s->worn[slot].x = (int16_t)x; s->worn[slot].y = (int16_t)y; s->worn[slot].z = (int16_t)z;
+		s->worn[slot].hp = (int16_t)block_hp;
+	}
+	/* (hp 0 means a free slot: a block worn to nothing keeps 1 below, as
+	 * the client's 0, asked again at its next hit) */
+	s->worn[slot].hp = (int16_t)(s->worn[slot].hp - block_dmg[p->gun] > 0 ? s->worn[slot].hp - block_dmg[p->gun] : -1);
+	s->worn[slot].at = s->time;
+	if (s->worn[slot].hp > 0 || !may_break) return 0;
+	s->round_take = 1;
+	if (bs_take(s, pid, x, y, z, BL_B_DESTROY)) {
+		s->worn[slot].hp = 0;
+		s->round_breaks[team ? 1 : 0]++;
+	}
+	s->round_take = 0;
+	return 1;
+}
+
 static inline int bs_ray_hits(bs_sim *s, bl_vec3 start, bl_vec3 dir, int tgt, float range)
 {
 	const bs_player *t = &s->p[tgt];
@@ -602,7 +669,7 @@ static inline void bs_shoot(bs_sim *s, int pid)
 	bs_player *p = &s->p[pid];
 	bl_vec3 start;
 	float sp;
-	int k, i;
+	int k, i, broke = 0;
 
 	if (s->time - p->fire_at < (double)fire[p->gun] - 1e-9) return;
 	p->fire_at = s->time;
@@ -636,6 +703,16 @@ static inline void bs_shoot(bs_sim *s, int pid)
 		if (best >= 0) {
 			p->hits++;
 			bs_hurt(s, best, dmg[p->gun][part], pid, start, part == 1);
+		} else {
+			/* no man before a wall: the block it meets (the server's ray,
+			 * round the map's edges) */
+			float from[3], to[3];
+			int v[3];
+
+			from[0] = start.x; from[1] = start.y; from[2] = start.z;
+			to[0] = start.x + d.x * 128.0f; to[1] = start.y + d.y * 128.0f; to[2] = start.z + d.z * 128.0f;
+			if (bc_lsd_cast_ray(s->truth, from, to, v) && bs_round_on_block(s, pid, v[0] & 511, v[1] & 511, v[2], !broke))
+				broke = 1;
 		}
 	}
 	bs_sound(s, pid, start, BL_S_SHOT);
@@ -830,6 +907,7 @@ static inline int bs_do_action(bs_sim *s, const bs_action *a)
 			return 1;
 		}
 		bs_block(s, a->pid, b.x, b.y, b.z, b.action);
+		bs_built(s, b.x, b.y, b.z, p->team);
 		s->edits++;
 		return 1;
 	}
@@ -880,6 +958,15 @@ static inline int bs_do_action(bs_sim *s, const bs_action *a)
 			for (k = 0; k < n; k++)
 				if (!bc_map_solid(s->truth, l.x1 + dx * k, l.y1 + dy * k, l.z1 + dz * k))
 					s->on_build(s, a->pid, l.x1 + dx * k, l.y1 + dy * k, l.z1 + dz * k, p->color);
+		}
+		{
+			/* who built it: each voxel of the line that was air (a straight
+			 * line: the bots' are) */
+			int k, dx = (l.x2 > l.x1) - (l.x2 < l.x1), dy = (l.y2 > l.y1) - (l.y2 < l.y1), dz = (l.z2 > l.z1) - (l.z2 < l.z1);
+
+			for (k = 0; k < n; k++)
+				if (!bc_map_solid(s->truth, l.x1 + dx * k, l.y1 + dy * k, l.z1 + dz * k))
+					bs_built(s, l.x1 + dx * k, l.y1 + dy * k, l.z1 + dz * k, p->team);
 		}
 		bc_map_line(s->truth, l.x1, l.y1, l.z1, l.x2, l.y2, l.z2, NULL);
 		memset(&e, 0, sizeof e);
@@ -1261,8 +1348,10 @@ static inline void bs_box(bs_sim *s, int x0, int y0, int z0, int x1, int y1, int
 
 	for (z = z0; z <= z1; z++)
 		for (y = y0; y <= y1; y++)
-			for (x = x0; x <= x1; x++)
+			for (x = x0; x <= x1; x++) {
 				bc_map_set(s->truth, x, y, z, solid);
+				bs_built(s, x, y, z, 0);        /* the world's */
+			}
 }
 
 static inline float bs_dist(const bs_sim *s, int a, int b)

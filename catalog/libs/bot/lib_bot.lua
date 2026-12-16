@@ -760,6 +760,60 @@ function bot_aim_at(pid, target, rate, tol)
 	return dot >= math.cos(tol or 0.05);
 end
 
+-- A ROUND ON A BLOCK, as the client wears one (OpenSpades Sources/Client/
+-- Player.cpp, FireWeapon, 664-705): the block the ray meets first, if no
+-- man is nearer, loses the gun's damage (Weapon.cpp GetDamage(HitTypeBlock),
+-- the 0.75 guns: rifle 50 line 216, SMG 34 line 243, shotgun 22 a pellet
+-- line 273) off its health -- 100 to begin with (GameMap.cpp swapColor 516,
+-- World.cpp ApplyBlockActions 233/237), back to 100 ten seconds after its
+-- last hit (World.cpp MarkBlockForRegeneration 136-141, the queue 70-87) --
+-- and at 0 or under the shooter sends its destroy, one a shot (Player.cpp
+-- blockDestroyed); the blocks at z 62 and 63 are never worn. The client's
+-- own health is in its map; the server keeps none, so the bots' is here.
+-- The destroy goes in as a client's BlockAction does (on_block_action):
+-- whatever a gamemode keeps (may_edit_block, its zones) stays, and a block
+-- left at 0 is asked again at its next hit, as the client asks. NOT A
+-- BLOCK OF ITS OWN TEAM'S (the owner, 2026-12-15: "yes. but not their
+-- team's"): the round stops there and wears nothing (block_team,
+-- lib_block_filter). Stray rounds wear too: they are rounds.
+local BLOCK_DMG = {[0] = 50, [1] = 34, [2] = 22};
+local BLOCK_HP, BLOCK_HEAL = 100, 10;
+local worn, nworn = {}, 0;   -- voxel -> {hp, at}: blocks hit in the last BLOCK_HEAL s
+
+local function forget_healed(now)
+	local left = 0;
+	for k, w in pairs(worn) do
+		if (now - w.at >= BLOCK_HEAL) then worn[k] = nil; else left = left + 1; end
+	end
+	nworn = left;
+end
+
+-- a round of `gun` from `pid` on the solid block (x, y, z); true when it
+-- sent the destroy (may_break: none sent yet for this shot)
+function bot_round_on_block(pid, x, y, z, gun, may_break)
+	local dmg = BLOCK_DMG[gun];
+	if (dmg == nil or z >= 62 or not bot_solid(x, y, z)) then return false; end
+	if (block_team ~= nil and block_team(x, y, z) == get_team(pid)) then return false; end
+	local now, k = get_time(), x + 512 * y + 262144 * z;
+	local w = worn[k];
+	if (w == nil or now - w.at >= BLOCK_HEAL) then
+		if (w == nil) then
+			if (nworn >= 4096) then forget_healed(now); end
+			nworn = nworn + 1;
+		end
+		w = {hp = BLOCK_HP};
+		worn[k] = w;
+	end
+	w.hp, w.at = math.max(0, w.hp - dmg), now;
+	if (w.hp > 0 or not may_break) then return false; end
+	on_block_action(pid, {x = x, y = y, z = z}, 1);
+	if (not bot_solid(x, y, z)) then
+		worn[k] = nil;
+		nworn = nworn - 1;
+	end
+	return true;
+end
+
 -- fire the equipped gun along the current aim, respecting cadence,
 -- spread, recoil and (for a moving shooter) doubled spread. Damages
 -- whoever the perturbed ray strikes. Returns hits, or false if the gun
@@ -785,7 +839,8 @@ function bot_shoot(pid, opts)
 	-- current recoil kick (climbs with sustained fire, decays in tick)
 	local kick = b.recoil or 0;
 
-	local hits = 0;
+	local hits, broke = 0, false;
+	local start = get_position(pid);
 	for _=1, w.pellets do
 		local dir = aim_offset(base, kick, (math.random()*2-1)*kick*0.5);
 		dir = apply_spread(dir, spread);
@@ -808,6 +863,14 @@ function bot_shoot(pid, opts)
 			damage_player_directional(best, w.dmg[bestpart],
 				get_position(pid), bestpart == "head" and 1 or 0, pid);
 			hits = hits + 1;
+		else
+			-- no man before a wall (ray_hits_player): the block it meets
+			-- (the server's ray goes round the map's edges, its voxel not)
+			local vox = raycast(start, {x = start.x + dir.x * range, y = start.y + dir.y * range,
+				z = start.z + dir.z * range}, false);
+			if (vox ~= nil and bot_round_on_block(pid, vox.x % 512, vox.y % 512, vox.z, get_gun(pid), not broke)) then
+				broke = true;
+			end
 		end
 	end
 
@@ -1389,6 +1452,7 @@ end
 
 function mod.after.prepare_map_load()
 	ready = false;
+	worn, nworn = {}, 0;
 end
 
 function mod.after.finish_map_load()
@@ -1408,6 +1472,7 @@ function mod.on_unload()
 	for pid in pairs(bots) do
 		bot_destroy(pid);
 	end
+	worn, nworn = {}, 0;
 end
 
 return mod;

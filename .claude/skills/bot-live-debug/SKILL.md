@@ -231,7 +231,21 @@ took it and by what; with the floor still there, what he ran as he left
 it and how -- a route's step by its kind, the skill's own walk, standing,
 jumping) and `up high` (man-minutes 12 voxels or more over
 the ground). Set falls against the last: a change that puts more men up
-there has more of them fall, and that is no new defect.
+there has more of them fall, and that is no new defect. `rounds` counts
+the blocks bots' rounds broke (they wear blocks as a client's do, never
+their own team's: lib_bot's bot_round_on_block, brain_sim.h's copy), by who
+built them, and where nobody's were (the platform, the hills, a laid
+stair); a cut made by rounds is `a round` in `cuts`. Falls with the floor
+still there get three more lines: whether his route was dropped in the air
+(as stale: a map change under the steps ahead), what killed him (the water,
+the fall alone at full health, wounded first), and whether the floor he
+left was gone by his death; and a line on a route's jumps (made, missed --
+landed 3 or more below the step's end --, dead of it, the drop of the
+missed who lived; how many high up; the engine's plans and replans): more
+falls from more jumps, or from jumps missed more.
+`BG_FALLS=1` prints each such fall on stderr,
+with the step he was on and whether its end held a floor in the truth and in
+the engine's map -- to tell a missed jump from a floor taken.
 
 `by team` sets the two teams against each other in the games where one
 had a whole stair and the other not: builders at once, blocks laid on its

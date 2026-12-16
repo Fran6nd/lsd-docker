@@ -46,6 +46,21 @@
 --
 -- tests/catalog_test.lua refuses an effect or a bot that edits blocks
 -- without going through one of the two.
+--
+-- WHO BUILT IT. Every block standing that a player built -- a person or a
+-- bot, by hand or in a line -- is his team's, and
+--
+--   block_team(x, y, z)      the team that built that block, or nil: the
+--                            map's own, one the world or a script put
+--                            (server_edit, an anonymous build), or air
+--
+-- says so. Every block that comes to be solid comes to be so here (main.c:
+-- block_action's build and block_line are the only two that create one, and
+-- a map loaded starts the record again), so what it answers is the latest
+-- build of that voxel: one that fell and was put again by the world reads as
+-- nobody's. A bot's rounds wear no block of its own team's (lib_bot).
+-- The record is a table entry a block built (some 40 bytes), kept until the
+-- next map.
 local mod = init_mod();
 
 local NOBODY = false;       -- `actor` for the world and for scripts
@@ -124,6 +139,43 @@ local function footprint(pos, type)
 	return cells;
 end
 
+--============================== WHO BUILT IT ============================--
+
+local built = {};           -- voxel -> the team that built it last
+
+local function in_map(x, y, z)
+	return x >= 0 and x < 512 and y >= 0 and y < 512 and z >= 0 and z < 64;
+end
+
+local function key(x, y, z)
+	return x + 512 * y + 262144 * z;
+end
+
+-- the team a build by `from` is for: a player's; nil for the server's own,
+-- the world's and a script's
+local function builder_team(from)
+	local asked, who = judge(from);
+	if (not asked or who == nil) then
+		return nil;
+	end
+	return get_team(who);
+end
+
+function mod.impl.block_team(x, y, z)
+	if (not in_map(x, y, z) or not is_solid({x = x, y = y, z = z})) then
+		return nil;
+	end
+	return built[key(x, y, z)];
+end
+
+function mod.after.load_map()
+	built = {};
+end
+
+function mod.on_unload()
+	built = {};
+end
+
 --================================= HOOKS ================================--
 
 function mod.early.block_action_rm(pos, type, from)
@@ -155,26 +207,43 @@ function mod.early.block_action_rm(pos, type, from)
 end
 
 function mod.early.block_action(pos, type, from)
-	if (type == 0) then
-		local asked, who = judge(from);
-		if (asked and not may(who, pos.x, pos.y, pos.z, 0)) then
-			return;
-		end
+	if (type ~= 0) then
+		return mod.early.next.block_action(pos, type, from);
 	end
-	return mod.early.next.block_action(pos, type, from);
+	local asked, who = judge(from);
+	if (asked and not may(who, pos.x, pos.y, pos.z, 0)) then
+		return;
+	end
+	local x, y, z = pos.x, pos.y, pos.z;
+	local was = not in_map(x, y, z) or is_solid(pos);
+	local r = mod.early.next.block_action(pos, type, from);
+	if (not was and is_solid(pos)) then
+		built[key(x, y, z)] = builder_team(from);
+	end
+	return r;
 end
 
 function mod.early.block_line(start, stop, from)
 	local asked, who = judge(from);
-	if (asked) then
+	local air = {};
+	for p in iter_block_line(start, stop) do
 		-- a half-drawn line is worse than none
-		for p in iter_block_line(start, stop) do
-			if (not may(who, p.x, p.y, p.z, 0)) then
-				return;
-			end
+		if (asked and not may(who, p.x, p.y, p.z, 0)) then
+			return;
+		end
+		if (in_map(p.x, p.y, p.z) and not is_solid(p)) then
+			air[#air+1] = {x = p.x, y = p.y, z = p.z};
 		end
 	end
-	return mod.early.next.block_line(start, stop, from);
+	local r = mod.early.next.block_line(start, stop, from);
+	local team = builder_team(from);
+	for i = 1, #air do
+		local p = air[i];
+		if (is_solid(p)) then
+			built[key(p.x, p.y, p.z)] = team;
+		end
+	end
+	return r;
 end
 
 return mod;

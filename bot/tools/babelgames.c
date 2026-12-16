@@ -34,7 +34,12 @@
  *   cuts      stairs cut -- 5 steps or more of a team's gone at once --, by
  *             whom and by what: the other team's raiders (who run
  *             dig_weakest) with the spade or a grenade, anybody else's
- *             grenade, a route's dig, another dig; or its own team;
+ *             grenade, a route's dig, another dig, a round (a bot's rounds
+ *             wear blocks: brain_sim.h); or its own team;
+ *   rounds    blocks rounds broke, by who built them: the other team, or
+ *             nobody (the map's, the world's) -- never the shooter's own;
+ *             and where nobody's were: the platform, the hills (a column
+ *             solid down to the bottom), the rest (a laid stair's);
  *   falls     deaths by falling: whether the floor was still there, or who
  *             took it and by what; of those with the floor still there,
  *             what he ran as he left it and how: by a route's step (which
@@ -43,7 +48,19 @@
  *             those whose floor his own team took, what the man who took it
  *             ran then (its tree and leaf) -- "a route's dig" is any dig of
  *             a man with a route in hand, whatever made it (a spade's
- *             swing in a fight too);
+ *             swing in a fight too); and of those with the floor still
+ *             there: whether his route was dropped while he was in the air
+ *             (as stale: the map changed under the steps ahead), what
+ *             killed him (the water; the fall alone, at full health; wounded
+ *             by a shot in the 10 s before; wounded otherwise), and whether
+ *             the floor he left was gone by his death; a route's jumps:
+ *             how many, how many missed (landed 3 or more below the step's
+ *             end, or died in the air), how many of those died, and how far
+ *             the missed who lived dropped; how many were taken off high
+ *             up, and the engine's plans and replans. BG_FALLS=1 prints
+ *             each of them on stderr: where he left from, the step he was
+ *             on and whether its end held a floor (in the truth and in the
+ *             engine's map, then and at his death), where he died;
  *   up high   man-minutes 12 voxels or more over the ground, for falls to be
  *             set against: more men up there fall more;
  *   stale     the engine's own count (TREES' stale: engine.c), its mean,
@@ -77,8 +94,10 @@ static int corridor;                        /* -k corridor */
 static double high_s, plat_s, lived_s;
 
 /* WHO TOOK A VOXEL, and with what */
-enum { H_SPADE, H_NADE, H_OTHER_NADE, H_ROUTE, H_OTHER, HOWS };
-static const char *const HOW[HOWS] = { "a raider's spade", "a raider's grenade", "another's grenade", "a route's dig", "another dig" };
+enum { H_SPADE, H_NADE, H_OTHER_NADE, H_ROUTE, H_OTHER, H_ROUND, HOWS };
+static const char *const HOW[HOWS] = { "a raider's spade", "a raider's grenade", "another's grenade", "a route's dig", "another dig", "a round" };
+static int round_breaks[2];                 /* blocks rounds broke: nobody's, the other team's */
+static int round_where[3];                  /* nobody's of them: the platform, the hills (solid down to the bottom), the rest (a laid stair's) */
 typedef struct { double at; int by, how, x, y; char ran[80]; } taken;     /* ran: what the bot that took it ran then */
 enum { TAKEN = 16 };
 static taken took[TAKEN];                   /* the last ones, a ring */
@@ -87,6 +106,12 @@ static bf_man trail[MEN];
 static int threw_raiding[MEN];              /* the last grenade he threw, he threw as a raider */
 static int cut_by[2][HOWS], cut_unknown;    /* [0: the other team, 1: its own] */
 static int fell_kept, fell_gone[3][HOWS], fell_unknown;     /* [himself, a mate, an enemy] */
+static int kept_kind[4];
+static int jumps[4];
+static int jumps_high;               /* of the route's jumps, those taken off 12 or more above the ground */
+static double replans_n, plans_n;    /* the engine's own counts, all games */                /* a route's JUMP or RUNJUMP taken off on: all, landed 3 or more below its end (missed), of them dead in the air, their drop in voxels summed */
+static int kept_lost[3];            /* the same falls: a route at take-off lost in the air as stale, lost otherwise, kept (or none) */           /* the same falls: in the water, the fall alone at full health, wounded by a shot in the 10 s before, wounded otherwise */
+static int kept_gone[2];            /* the same falls: the floor he left gone by his death [0 still there, 1 gone] */
 
 typedef struct { char name[72][100]; int n[72], count; } tallies;
 static tallies left_how;            /* falls with the floor still there: what he ran as he left it, how */
@@ -161,12 +186,17 @@ static void on_take(bs_sim *s, int by, int x, int y, int z, int action)
 	const bc_bot *b = by >= 0 && by < MEN ? bc_engine_bot(s->e, by) : NULL;
 	taken *t = &took[tooks++ % TAKEN];
 
-	(void)z;
+	if (s->round_take && bs_block_team(s, x, y, z) == 0) {
+		int zz = z + 1;
+
+		while (zz < BW_G && bw_solid(s, x, y, zz)) zz++;
+		round_where[z == 1 && x >= 206 && x <= 305 && y >= 240 && y <= 271 ? 0 : zz >= BW_G ? 1 : 2]++;
+	}
 	t->at = s->time; t->by = by; t->x = x; t->y = y;
 	if (b) runs(b, t->ran, sizeof t->ran);
 	else snprintf(t->ran, sizeof t->ran, "(not a bot)");
 	if (action == BL_B_GRENADE) t->how = b && threw_raiding[by] ? H_NADE : H_OTHER_NADE;
-	else t->how = !b ? H_OTHER : b->mv.has_route ? H_ROUTE : raiding(b) ? H_SPADE : H_OTHER;
+	else t->how = s->round_take ? H_ROUND : !b ? H_OTHER : b->mv.has_route ? H_ROUTE : raiding(b) ? H_SPADE : H_OTHER;
 }
 
 /* the last thing taken within `secs`, the nearest to (x, y) of them; NULL */
@@ -279,7 +309,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 	int i, k, t, had[2][2] = { { 0, 0 }, { 0, 0 } }, cut = 0, fell = 0, stale = 0, alive = 0, cells[2] = { -1, -1 };
 	team_game tg[2];
 	double whole[2] = { -1, -1 }, first_up[2] = { -1, -1 }, pick = -1, end[2], lng = 0;
-	static struct { char left[100]; int alive, raider, nades, floor[4][3], floors, high; double from, air; float near; bc_v3 at; const taken *lost; int kept; taken lost_to; } m[MEN];
+	static struct { char left[100]; int alive, raider, nades, floor[4][3], floors, high; double from, air, shot_at; int hp0, routed, dropped; float near, lx, ly, lz; int to[3], tok, tofloor; bc_v3 at; const taken *lost; int kept; taken lost_to; } m[MEN];
 
 	memset(m, 0, sizeof m);
 	memset(tg, 0, sizeof tg);
@@ -323,6 +353,15 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 			int c, fz = (int)floorf(bc_body_feet(&p->body) + 0.5f);
 
 			m[i].nades = p->grenades;
+			m[i].hp0 = p->hp;
+			if (p->alive && p->hit_by != BL_NO_PLAYER && p->hit_at > m[i].shot_at) m[i].shot_at = p->hit_at;
+			if (p->alive && !p->body.airborne && m[i].air >= 0.0 && (m[i].tok == BC_NAV_JUMP || m[i].tok == BC_NAV_RUNJUMP)) {
+				/* landed from a route's jump: on its end, or below it */
+				float lz = bc_body_feet(&p->body);
+
+				jumps[0]++; jumps_high += m[i].high;
+				if (lz >= (float)m[i].to[2] + 2.0f) { jumps[1]++; jumps[3] += (int)(lz - m[i].lz); }
+			}
 			if (!p->alive || p->body.airborne) continue;
 			m[i].air = -1.0;
 			for (m[i].floors = c = 0; c < 4; c++) {
@@ -350,7 +389,15 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 				const taken *by = took_near(s->time, 0.5, p->body.pos.x, p->body.pos.y);
 				int c;
 
-				m[i].air = now;
+				m[i].air = now; m[i].routed = b && b->mv.has_route; m[i].dropped = 0; m[i].lx = p->body.pos.x; m[i].ly = p->body.pos.y; m[i].lz = bc_body_feet(&p->body); m[i].tok = -1;
+				if (b && b->mv.has_route && b->mv.cmd.step >= 0 && b->mv.cmd.step < b->mv.route.n) {
+					const bc_nav_step *st2 = &b->mv.route.steps[b->mv.cmd.step];
+
+					m[i].to[0] = st2->to.x; m[i].to[1] = st2->to.y; m[i].to[2] = st2->to.z; m[i].tok = st2->kind;
+					/* the cells z and z + 1 at the step's end: the truth's, then the engine's */
+					m[i].tofloor = bw_solid(s, st2->to.x, st2->to.y, st2->to.z) << 3 | bw_solid(s, st2->to.x, st2->to.y, st2->to.z + 1) << 2 |
+					               bc_map_solid(s->e->map, st2->to.x, st2->to.y, st2->to.z) << 1 | bc_map_solid(s->e->map, st2->to.x, st2->to.y, st2->to.z + 1);
+				}
 				if (b) {
 					/* how he left it */
 					char r[64];
@@ -365,6 +412,8 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 				m[i].lost = by ? &m[i].lost_to : NULL;
 				if (by) m[i].lost_to = *by;
 			}
+			if (p->alive && p->body.airborne && m[i].air >= 0.0 && m[i].routed && !m[i].dropped && b && !b->mv.has_route)
+				m[i].dropped = b->mv.last_status == BC_NAV_ROUTE_STALE ? 1 : 2;
 			if (p->alive) {
 				float feet = bc_body_feet(&p->body);
 
@@ -388,7 +437,25 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 					const taken *l = m[i].lost;
 
 					fell++;
-					if (m[i].kept) { fell_kept++; tally_add(&left_how, m[i].left); }
+					if (m[i].air >= 0.0 && (m[i].tok == BC_NAV_JUMP || m[i].tok == BC_NAV_RUNJUMP)) { jumps[0]++; jumps[1]++; jumps[2]++; }
+					if (m[i].kept) {
+						fell_kept++; tally_add(&left_how, m[i].left);
+						kept_lost[m[i].dropped == 1 ? 0 : m[i].dropped == 2 ? 1 : 2]++;
+						kept_kind[p->body.wade ? 0 : m[i].hp0 >= 100 ? 1 : m[i].shot_at > 0.0 && s->time - m[i].shot_at <= 10.0 ? 2 : 3]++;
+						{
+							int c2, still = 0;
+
+							for (c2 = 0; c2 < m[i].floors; c2++) still |= bw_solid(s, m[i].floor[c2][0], m[i].floor[c2][1], m[i].floor[c2][2]);
+							kept_gone[!still]++;
+							if (getenv("BG_FALLS"))
+								fprintf(stderr, "fall: seed %u t %.2f #%d hp %d left (%.1f %.1f %.1f) at %.2f, step %s to (%d %d %d), (truth z,z+1 %d%d engine %d%d; now truth %d%d) died (%.1f %.1f %.1f)%s; %s\n",
+								        seed, s->time, i, m[i].hp0, m[i].lx, m[i].ly, m[i].lz, m[i].air,
+								        m[i].tok >= 0 ? bc_nav_kind_name(m[i].tok) : "-", m[i].to[0], m[i].to[1], m[i].to[2],
+								        m[i].tofloor >> 3 & 1, m[i].tofloor >> 2 & 1, m[i].tofloor >> 1 & 1, m[i].tofloor & 1,
+								        bw_solid(s, m[i].to[0], m[i].to[1], m[i].to[2]), bw_solid(s, m[i].to[0], m[i].to[1], m[i].to[2] + 1),
+								        p->body.pos.x, p->body.pos.y, bc_body_feet(&p->body), p->body.wade ? " wading" : "", m[i].left);
+						}
+					}
 					else if (!l) fell_unknown++;
 					else {
 						int c = l->by == i ? 0 : l->by >= 0 && l->by < MEN && s->p[l->by].team == p->team ? 1 : 2;
@@ -401,6 +468,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 						}
 					}
 				}
+				m[i].air = -1.0;           /* (his flight ends with him) */
 				if (m[i].raider) { lives++; life_s += now - m[i].from; life_near[0] += m[i].near < 7; life_near[1] += m[i].near < 20; life_near[2] += m[i].near < 60; life_fell += p->hit_by == BL_NO_PLAYER; life_shot += p->hit_by != BL_NO_PLAYER; }
 			}
 			if (p->alive && !m[i].alive) { m[i].from = now; m[i].near = 1e9f; m[i].raider = 0; }
@@ -546,6 +614,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 		}
 	caps += s->caps[1] + s->caps[2]; cap_g[game] = s->caps[1] + s->caps[2];
 	kills += s->kills[1] + s->kills[2];
+	round_breaks[0] += s->round_breaks[0]; round_breaks[1] += s->round_breaks[1];
 	kills_by[0] += s->kills[1]; kills_by[1] += s->kills[2];
 	falls += fell;
 	stale_s[game] = alive ? 100.0 * stale / alive : 0.0;
@@ -555,6 +624,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 		printf("seed %u: whole stair at %.0f / %.0f s, best %.0f%% / %.0f%% at the end; on the platform %.0f / %.0f s; captures %d %d, kills %d, falls %d, cuts %d; stale %.2f%%, longest %.0f s\n",
 		       seed, whole[0], whole[1], 100 * end[0], 100 * end[1], first_up[0], first_up[1], s->caps[1], s->caps[2],
 		       s->kills[1] + s->kills[2], fell, cut, stale_s[game], lng);
+	replans_n += s->e->stats.replans; plans_n += s->e->stats.plans;
 	bs_free(s);
 	return 1;
 }
@@ -613,12 +683,25 @@ int main(int argc, char **argv)
 	for (c = i = 0; i < HOWS; i++) c += cut_by[1][i];
 	printf("; by its own team %d\n", c);
 	if (cut_unknown) printf("      (%d of them by nobody seen)\n", cut_unknown);
+	printf("rounds: %d blocks broken by rounds -- %d the other team built, %d nobody (the map's, the world's)\n",
+	       round_breaks[0] + round_breaks[1], round_breaks[1], round_breaks[0]);
+	printf("  nobody's: the platform %d, the hills %d, the rest (a laid stair's) %d\n", round_where[0], round_where[1], round_where[2]);
 	printf("falls: %d; the floor still there %d", falls, fell_kept);
 	for (c = 0; c < 3; c++)
 		for (i = 0; i < HOWS; i++)
 			if (fell_gone[c][i]) printf(", taken by %s with %s %d", c == 0 ? "himself" : c == 1 ? "a mate" : "an enemy", HOW[i], fell_gone[c][i]);
 	if (fell_unknown) printf(", gone %d", fell_unknown);
 	printf("\n");
+	printf("  a route's jumps high up (12 or more over the ground): %d; the engine's plans %.0f, replans %.0f\n", jumps_high, plans_n, replans_n);
+	printf("  a route's jumps: %d, missed (landed 3 or more below its end, or dead in the air) %d, dead %d; the missed alive dropped %.1f voxels on average\n",
+	       jumps[0], jumps[1], jumps[2], jumps[1] > jumps[2] ? (double)jumps[3] / (jumps[1] - jumps[2]) : 0.0);
+	if (fell_kept)
+		printf("  the floor still there, his route in the air: dropped as stale %d, dropped otherwise %d, kept or none %d\n", kept_lost[0], kept_lost[1], kept_lost[2]);
+	if (fell_kept)
+		printf("  the floor still there, what killed him: the water %d, the fall alone at full health %d, a fall or the water wounded by a shot in the 10 s before %d, wounded otherwise %d\n",
+		       kept_kind[0], kept_kind[1], kept_kind[2], kept_kind[3]);
+	if (fell_kept)
+		printf("  the floor still there as he left it: gone by his death %d, there still %d\n", kept_gone[1], kept_gone[0]);
 	if (fell_kept) {
 		/* the commonest first */
 		int order[72], j;

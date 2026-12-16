@@ -429,5 +429,97 @@ map_layout.revert_line(3, {x = 1, y = 1, z = 40}, {x = 3, y = 1, z = 40});
 check(#sent == 0, "a bot has no client: nothing is sent to it", #sent);
 bot_is_bot = nil;
 
+print("\n10. who built a block: block_team");
+only(babel);
+reset();
+player_action(0, {x = 100, y = 120, z = 30}, 0);
+check(block_team(100, 120, 30) == 1, "a person of team 1 builds: team 1's", block_team(100, 120, 30));
+block_line({x = 100, y = 121, z = 30}, {x = 103, y = 121, z = 30}, 2);
+local line_ok = true;
+for x = 100, 103 do line_ok = line_ok and block_team(x, 121, 30) == 2; end
+check(line_ok, "a line of team 2's: each block team 2's");
+edit_as(3, block_action, {x = 100, y = 122, z = 30}, 0, ANON);
+check(block_team(100, 122, 30) == 2, "a bot's build, as itself (edit_as): its team's");
+block_action({x = 100, y = 123, z = 30}, 0, ANON);
+check(solid[k(100, 123, 30)] and block_team(100, 123, 30) == nil, "a script's anonymous build: nobody's");
+server_edit(function() block_action({x = 100, y = 124, z = 30}, 0, ANON); end);
+check(solid[k(100, 124, 30)] and block_team(100, 124, 30) == nil, "the server's own (server_edit): nobody's");
+player_action(0, {x = 350, y = 250, z = 40}, 0);
+check(not solid[k(350, 250, 40)] and block_team(350, 250, 40) == nil, "a build refused (the other team's area): nothing, nobody's");
+put(100, 125, 30);
+check(block_team(100, 125, 30) == nil, "the map's own block: nobody's");
+check(block_team(100, 126, 30) == nil, "air: nobody's");
+player_action(0, {x = 100, y = 120, z = 30}, 1);
+solid[k(100, 120, 30)] = nil;    -- (as if it fell: no hook sees a cull)
+server_edit(function() block_action({x = 100, y = 120, z = 30}, 0, ANON); end);
+check(block_team(100, 120, 30) == nil, "taken, then put again by the world: nobody's, not the old team's");
+player_action(2, {x = 101, y = 120, z = 30}, 0);
+player_action(2, {x = 101, y = 120, z = 30}, 0);
+check(block_team(101, 120, 30) == 2, "built on itself again: still its team's");
+filter.after.load_map();
+check(block_team(101, 120, 30) == nil, "a new map: nobody's");
+
+print("\n11. a bot's round wears a block as a client's does: never its own team's");
+-- lib_bot, as the server has it: its round goes in as a client's
+-- BlockAction (on_block_action), so what the gamemode keeps stands
+function getcfg(k, d) if (_G[k] == nil) then _G[k] = d; end end
+function pid_connected_table() return {}; end
+function on_block_action(pid, pos, type) player_action(pid, pos, type); end
+local NOW = 100;
+function get_time() return NOW; end
+dofile("catalog/libs/bot/lib_bot.lua");
+local function hits(pid, gun, x, y, z, n)
+	local sent = 0;
+	for _ = 1, n do if (bot_round_on_block(pid, x, y, z, gun, true)) then sent = sent + 1; end end
+	return sent;
+end
+only(babel);
+reset();
+player_action(2, {x = 100, y = 130, z = 30}, 0);
+check(hits(0, 0, 100, 130, 30, 1) == 0 and solid[k(100, 130, 30)], "a rifle round on team 2's block: 50 off, it stands");
+check(hits(0, 0, 100, 130, 30, 1) == 1 and not solid[k(100, 130, 30)], "the second: broken");
+player_action(2, {x = 101, y = 130, z = 30}, 0);
+check(hits(0, 1, 101, 130, 30, 2) == 0 and solid[k(101, 130, 30)] and hits(0, 1, 101, 130, 30, 1) == 1
+	and not solid[k(101, 130, 30)], "an SMG: three rounds");
+player_action(2, {x = 102, y = 130, z = 30}, 0);
+check(hits(0, 2, 102, 130, 30, 4) == 0 and hits(0, 2, 102, 130, 30, 1) == 1 and not solid[k(102, 130, 30)],
+	"a shotgun: five pellets");
+player_action(0, {x = 103, y = 130, z = 30}, 0);
+check(hits(1, 0, 103, 130, 30, 10) == 0 and solid[k(103, 130, 30)], "its own team's: never worn, never broken");
+check(hits(2, 0, 103, 130, 30, 2) == 1 and not solid[k(103, 130, 30)], "the other team's rounds break it");
+put(104, 130, 30);
+check(hits(1, 0, 104, 130, 30, 2) == 1 and not solid[k(104, 130, 30)], "the map's own: anybody's rounds break it");
+player_action(2, {x = 105, y = 130, z = 30}, 0);
+hits(0, 0, 105, 130, 30, 1);
+NOW = NOW + 10;
+check(hits(0, 0, 105, 130, 30, 1) == 0 and solid[k(105, 130, 30)], "ten seconds after its last hit it is whole again");
+NOW = NOW + 9;
+check(hits(0, 0, 105, 130, 30, 1) == 1 and not solid[k(105, 130, 30)], "within ten, the next breaks it");
+put(106, 130, 62);
+check(hits(0, 0, 106, 130, 62, 5) == 0 and solid[k(106, 130, 62)], "z 62: never worn (the client's)");
+-- kept by the gamemode: team 1's own tower area, broken by nobody of team 1
+put(150, 250, 40);
+check(hits(0, 0, 150, 250, 40, 2) == 1 and solid[k(150, 250, 40)], "a destroy babel refuses (its own area): sent, refused, it stands");
+check(hits(0, 0, 150, 250, 40, 1) == 1 and solid[k(150, 250, 40)], "and asked again at the next hit, as the client asks");
+check(bot_round_on_block(0, 107, 130, 30, 0, true) == false, "air: nothing");
+player_action(2, {x = 108, y = 130, z = 30}, 0);
+hits(0, 0, 108, 130, 30, 1);
+check(bot_round_on_block(0, 108, 130, 30, 0, false) == false and solid[k(108, 130, 30)],
+	"worn through by a round of a shot that has broken one already: no second destroy that shot");
+
+print("\n12. brain_sim.h wears blocks as lib_bot does");
+local function slurp(path) local f = io.open(path, "rb"); if (not f) then return nil; end local t = f:read("*a"); f:close(); return t; end
+local lb, sim = slurp("catalog/libs/bot/lib_bot.lua"), slurp("bot/tests/brain_sim.h");
+local l0, l1, l2 = lb:match("local BLOCK_DMG = {%[0%] = (%d+), %[1%] = (%d+), %[2%] = (%d+)}");
+local lhp, lheal = lb:match("local BLOCK_HP, BLOCK_HEAL = (%d+), (%d+);");
+local s0, s1, s2 = sim:match("block_dmg%[3%] = { (%d+), (%d+), (%d+) }");
+local shp = sim:match("const int block_hp = (%d+);");
+local sheal = sim:match("const double block_heal = ([%d%.]+);");
+check(l0 and s0 and lhp and shp and sheal, "the numbers are where this test reads them");
+check(l0 == s0 and l1 == s1 and l2 == s2, "the damage a round does: the same", table.concat({tostring(l0), tostring(l1), tostring(l2), tostring(s0), tostring(s1), tostring(s2)}, " "));
+check(lhp == shp and tonumber(lheal) == tonumber(sheal), "a block's health, and its healing: the same");
+check(sim:find("bs_block_team(s, x, y, z)", 1, true) and sim:find("if (team == p->team) return 0;", 1, true)
+	and sim:find("if (z >= 62", 1, true), "its own team's, and z 62: kept the same");
+
 print(string.format("\n%d checks, %d failed", passed + failed, failed));
 os.exit(failed > 0 and 1 or 0);
