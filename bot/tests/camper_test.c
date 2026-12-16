@@ -141,6 +141,43 @@ static int far_from(int mate_near)
 	return far;
 }
 
+/* KEPT WHILE REMEMBERED (2026-12-15, tdm, the camper's scene with both
+ * teams playing: riflemen of the open fight a moment out of it took the
+ * team's memory of the camper a fifth of the time, and the two sent after
+ * him turned to chase them). A man of team 2, 65 off and alone, hits a bot
+ * of team 1 and is its far shooter; a second, 68 off and alone too, hits
+ * it in the seconds after: the first is still the one. */
+static int kept(void)
+{
+	bs_sim *s = bs_new(BW_G, CAMPER + 2);
+	const bc_bot *b;
+	int k, shooter = CAMPER, far = -2;
+
+	bs_box(s, 100, 200, 40, 300, 300, BW_G - 1, 1);
+	bs_start(s);
+	bs_add(s, 0, 1, 1, 10, BL_GUN_RIFLE, 7, 150.5f, 250.5f, 1.0f, 0.0f);
+	bs_add(s, CAMPER, 0, 2, 10, BL_GUN_RIFLE, 1, 215.5f, 250.5f, -1.0f, 0.0f);
+	bs_add(s, CAMPER + 1, 0, 2, 10, BL_GUN_RIFLE, 2, 205.5f, 290.5f, -1.0f, 0.0f);
+	for (k = 0; k < 60 * 10 && far == -2; k++) {
+		bs_player *c = &s->p[shooter], *v = &s->p[0];
+		float dx = v->body.pos.x - c->body.pos.x, dy = v->body.pos.y - c->body.pos.y;
+		float dz = v->body.pos.z + 1.0f - c->body.pos.z, l = sqrtf(dx * dx + dy * dy + dz * dz);
+
+		s->p[CAMPER].script_fire = s->p[CAMPER + 1].script_fire = 0;
+		c->ori.x = dx / l; c->ori.y = dy / l; c->ori.z = dz / l;
+		c->tool = BL_TOOL_GUN;
+		c->mag = 10;
+		c->script_fire = 1;
+		bs_step(s);
+		if (s->p[0].hit_by == shooter && shooter == CAMPER)
+			shooter = CAMPER + 1;       /* the first has hit: the second shoots now */
+		else if (s->p[0].hit_by == CAMPER + 1 && (b = bc_engine_bot(s->e, 0)) != NULL)
+			far = bc_far_shooter(b, NULL);
+	}
+	bs_free(s);
+	return far;
+}
+
 static int camp(void);
 
 int main(void)
@@ -153,6 +190,10 @@ int main(void)
 	printf("  alone: the team's far shooter %d; a man of the team 8 from him: %d\n", alone, in_fight);
 	CHECK(alone == CAMPER);
 	CHECK(in_fight == -1);
+	printf("a far shooter remembered is kept: a second man's hit from afar does not take his place\n");
+	alone = kept();
+	printf("  after the second's hit, the team's far shooter %d (the first %d)\n", alone, CAMPER);
+	CHECK(alone == CAMPER);
 	return camp();
 }
 

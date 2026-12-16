@@ -1903,7 +1903,13 @@ void bc_engine_event(bc_engine *e, const bl_record *rec)
 			 * fight: the team knows where it came from (the dead man's
 			 * mates saw it) */
 			if (ev.by != BL_NO_PLAYER && v->team >= 1 && v->team <= 2 && e->w.players[ev.by].team != v->team &&
-			    beyond_the_fight(e, v->team, ev.from)) {
+			    beyond_the_fight(e, v->team, ev.from) &&
+			    /* the one it has is kept while he is remembered: a man of
+			     * the fight a moment out of it does not take his place
+			     * (tdm, the camper's scene: the riflemen of an open fight
+			     * took it a fifth of the time, and the two sent after
+			     * him turned to chase them) */
+			    (e->far_shot[v->team - 1].pid == ev.by || bc_team_far_shooter(e, v->team, NULL) < 0)) {
 				e->far_shot[v->team - 1].pid = ev.by;
 				e->far_shot[v->team - 1].from = ev.from;
 				e->far_shot[v->team - 1].at = e->now;

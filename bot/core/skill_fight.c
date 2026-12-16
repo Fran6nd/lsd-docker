@@ -78,8 +78,12 @@ static const double FAR_SHOT_SECS = 20.0;   /* the man who shot one of the team 
 
 int bc_far_shooter(const bc_bot *b, bl_vec3 *from)
 {
-	const bc_engine *e = b->e;
-	int team = bc_me(b)->team, p;
+	return bc_team_far_shooter(b->e, bc_me(b)->team, from);
+}
+
+int bc_team_far_shooter(const bc_engine *e, int team, bl_vec3 *from)
+{
+	int p;
 
 	if (team < 1 || team > 2 || e->now - e->far_shot[team - 1].at > FAR_SHOT_SECS)
 		return -1;

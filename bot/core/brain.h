@@ -637,6 +637,8 @@ float bc_fire_range(const bc_bot *b);
 /* the man who has lately shot one of its team from afar, alive: his pid,
  * and where the shot came from in *from; -1 none */
 int bc_far_shooter(const bc_bot *b, bl_vec3 *from);
+/* the same for a team (1, 2) */
+int bc_team_far_shooter(const bc_engine *e, int team, bl_vec3 *from);
 /* the farthest this bot opens fire with its gun at its level, before the
  * whim of the man in hand (engage_range is this times that whim) */
 float bc_gun_reach(const bc_bot *b);
