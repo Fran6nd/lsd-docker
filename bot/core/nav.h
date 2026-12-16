@@ -724,6 +724,10 @@ int bc_nav_follow_tick(bc_nav_follow *f, const bc_nav_route *r, const bc_nav_mov
                        const bc_map *m, const bc_body *b, const bc_nav_policy *pol,
                        bc_nav_cmd *out);
 
+/* In the air on the step's jump (taken off) or drop (gone over the edge):
+ * the body is steered by the keys the follower holds till it lands. */
+int bc_nav_follow_in_flight(const bc_nav_follow *f, const bc_nav_route *r, const bc_body *b);
+
 /* The move the follower was on, for bc_nav_fail_note. 0 if none. */
 int bc_nav_follow_failed(const bc_nav_follow *f, const bc_nav_route *r,
                          bc_nav_node *from, bc_nav_node *to, int *kind);

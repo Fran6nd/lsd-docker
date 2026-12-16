@@ -634,6 +634,37 @@ static void test_grenade(void)
 	bs_free(s);
 }
 
+/* A JUMP TAKEN IS FINISHED (babel, 2026-12-09: men in the air on a route's
+ * jump whose tree chose something else meanwhile -- a hold, a crouch, a
+ * part -- let go of the keys the jump steers by in the air, came down short
+ * and fell off stairs that were still there). A gap two wide over a pit;
+ * the moment the bot leaves the ground on its jump across, its tree says
+ * crouch where it stands. It lands on the far side all the same. */
+static void test_jump_finished(void)
+{
+	bs_sim *s = game();
+	int i, jumped = -1, fell = 0;
+
+	printf("a jump taken is finished, whatever the tree says in the air\n");
+	bs_box(s, 210, 230, G, 213, 280, G + 15, 0);        /* the pit, two wide, deep */
+	bs_start(s);
+	bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, 5, 204.5f, 256.5f, 1, 0);
+	bs_set(s, BL_NO_PLAYER, "place.far=217.5 256.5 37.75");
+	bs_set(s, 0, "tree=tree t:\npick every=0.1 noise=0\n\toption none fact stop x2\n\t\tdo crouch 3\n\toption none always\n\t\tdo go_to @far 1\n");
+	for (i = 0; i < 60 * 12; i++) {
+		bs_step(s);
+		if (jumped < 0 && s->p[0].body.airborne && s->p[0].body.pos.x > 207.0f) {
+			jumped = i;
+			bs_set(s, BL_NO_PLAYER, "fact.stop=1");
+		}
+		fell |= bc_body_feet(&s->p[0].body) > (float)G + 1.0f;
+	}
+	printf("  jumped at %.2f s; %s, at x %.1f\n", jumped / 60.0, fell ? "in the pit" : "across", s->p[0].body.pos.x);
+	CHECK(jumped >= 0);
+	CHECK(!fell && s->p[0].body.pos.x > 212.0f);
+	bs_free(s);
+}
+
 /* AT ITS GOAL, CROUCHED (2026-12-03, babel: a builder crouched beside the
  * stair's steps, no room to stand up, at the stand he puts the next part
  * from: an eye 0.9 lower read as a floor one off, so he was "not there",
@@ -934,6 +965,7 @@ int main(void)
 	test_orders();
 	test_follow_and_retreat();
 	test_grenade();
+	test_jump_finished();
 	test_there_crouched();
 	test_edits();
 	test_bridge_shot_out();

@@ -2130,6 +2130,15 @@ static void decide(bc_engine *e, bc_bot *b, float dt)
 					b->elsewhere.until = 0.0;
 			}
 			bc_fire_at_will(b);
+		} else if (bc_mover_in_flight(b)) {
+			/* A JUMP TAKEN IS FINISHED: in the air on a route's jump or
+			 * drop, the body is steered by the keys held in the air, and
+			 * nothing else can be done there. The tree is asked again on
+			 * landing (babel, 2026-12-09: a tree that chose a hold, a
+			 * crouch, a part in mid-air let go of the keys, and the man
+			 * came down short, off a stair that was still there) */
+			b->wish.move = BC_MOVE_GOTO;
+			bc_fire_at_will(b);
 		} else {
 			bot_ctx(b, &c, dt);
 			bt_tick(b->forest, b->tree, b->bt, &c);

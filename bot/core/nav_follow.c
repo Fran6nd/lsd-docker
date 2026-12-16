@@ -798,6 +798,18 @@ int bc_nav_follow_tick(bc_nav_follow *f, const bc_nav_route *r, const bc_nav_mov
 	return BC_NAV_FOLLOWING;
 }
 
+int bc_nav_follow_in_flight(const bc_nav_follow *f, const bc_nav_route *r, const bc_body *b)
+{
+	int kind;
+
+	if (f->step < 0 || f->step >= r->n || !b->airborne)
+		return 0;
+	kind = r->steps[f->step].kind;
+	if (is_jump_kind(kind))
+		return f->phase == NAV_XS_AIR;
+	return kind == BC_NAV_DROP && !nav_on_or_above(b, step_from(r, f->step).z);
+}
+
 int bc_nav_follow_failed(const bc_nav_follow *f, const bc_nav_route *r,
                          bc_nav_node *from, bc_nav_node *to, int *kind)
 {

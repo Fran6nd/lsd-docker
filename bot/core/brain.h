@@ -606,6 +606,8 @@ void bc_move_stop(bc_bot *b);
 void bc_movers_plan(bc_engine *e);
 /* ACT: the follower's keys and facing for this world. 1 if it drives. */
 int bc_mover_act(bc_bot *b, const bc_body *body, bc_nav_cmd *cmd);
+/* in the air on its route's jump or drop: the route steers it till it lands */
+int bc_mover_in_flight(const bc_bot *b);
 /* A world direction as keys for the facing the body has, with hysteresis. */
 uint8_t bc_keys_toward(float mx, float my, bl_vec3 ori, uint8_t prev);
 /* Would walking that way for a third of a second keep the feet up? */

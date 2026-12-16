@@ -1213,6 +1213,17 @@ static void do_edit(bc_bot *b, const bc_nav_cmd *cmd)
 	}
 }
 
+int bc_mover_in_flight(const bc_bot *b)
+{
+	const bc_mover *mv = &b->mv;
+	bc_body body;
+
+	if (!mv->has_route || mv->state != BC_MV_FOLLOWING)
+		return 0;
+	bc_body_of(bc_me(b), &body);
+	return bc_nav_follow_in_flight(&mv->follow, &mv->route, &body);
+}
+
 int bc_mover_act(bc_bot *b, const bc_body *body, bc_nav_cmd *cmd)
 {
 	bc_engine *e = b->e;
