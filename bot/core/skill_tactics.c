@@ -118,7 +118,7 @@ void bc_unreach_note(bc_bot *b, bc_nav_node from, bc_nav_node to, int exact)
 		if (u[i].until < u[old].until) old = i;
 	u[old].from = from;
 	u[old].to = to;
-	u[old].until = e->now + 30.0;
+	u[old].until = e->now + BC_UNREACH_SECS;
 	u[old].caps = caps_of(b);
 	u[old].exact = (uint8_t)(exact != 0);
 }

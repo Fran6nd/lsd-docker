@@ -36,7 +36,8 @@
  *    way to that, and so on: a search to the end every few seconds, for
  *    ever, and the bot standing meanwhile (CubeMaze: 240 of 1251 plans,
  *    one bot idle a minute). Now: three searches in a row that find no way
- *    (to whatever goals, within 20 s, no route found between) and the bot
+ *    (to whatever goals, within BC_UNREACH_SECS -- 30 s, the team's memory of a
+ *    goal with no way -- no route found between) and the bot
  *    is SHUT IN for 15 s: bc_move_to answers FAILED without a search, and
  *    the engine has it pace and look about where it is (engine.c, decide).
  *    Then one search is let through; if that finds no way it is shut in
@@ -133,7 +134,7 @@ static void no_way_counted(bc_bot *b)
 	bc_engine *e = b->e;
 	bc_mover *mv = &b->mv;
 
-	if (e->now - mv->noway_at > 20.0) mv->noway = 0;
+	if (e->now - mv->noway_at > BC_UNREACH_SECS) mv->noway = 0;     /* (as long as the team remembers one) */
 	mv->noway_at = e->now;
 	if (++mv->noway >= 3) {
 		mv->noway = 2;          /* the next one that fails shuts it in again */

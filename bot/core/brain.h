@@ -66,6 +66,15 @@ enum {
 	                               so the set cannot overflow whatever the setting */
 };
 
+/* HOW LONG A TEAM REMEMBERS A GOAL WITH NO WAY TO IT (bc_unreach_note), and
+ * the window in which three no-ways shut a bot in (skill_move.c,
+ * no_way_counted): one length, so a bot asking one goal again -- answered
+ * from the memory until it is forgotten, then searched again -- counts
+ * each no-way inside the window the last one opened (with a 20 s window
+ * under a 30 s memory, three never fell in one: shut in a box with no
+ * door, it was never stranded) */
+#define BC_UNREACH_SECS 30.0
+
 /* BC_COVER_VIEW: HIDE, but only cells within a cone toward the threat
  * (bc_cover_view): cover the bot can see as it faces what shot at it */
 enum { BC_COVER_HIDE = 0, BC_COVER_ADVANCE, BC_COVER_BACK, BC_COVER_VIEW };

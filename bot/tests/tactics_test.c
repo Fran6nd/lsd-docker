@@ -396,6 +396,35 @@ static void test_shut_in(void)
 	CHECK(out2);
 }
 
+/* SHUT IN, ASKING ONE GOAL AGAIN: the box with no door, and a tree that
+ * asks only for the enemy's base. Its first search finds no way and the
+ * team remembers it (bc_unreach_note); the asks after are answered from
+ * that memory until it is forgotten, and only then searched again -- three
+ * no-ways that never fell within one window when the window was shorter
+ * than the memory: never shut in, never stranded (2026-12-10). */
+static void test_shut_in_one_goal(void)
+{
+	bs_sim *s = field(4, 200.5f, 300.5f);
+	int i, first = -1;
+
+	printf("a bot shut in a box with no door, asking for one goal again\n");
+	bs_box(s, 226, 252, G - 5, 236, 252, G - 1, 1);
+	bs_box(s, 226, 262, G - 5, 236, 262, G - 1, 1);
+	bs_box(s, 226, 252, G - 5, 226, 262, G - 1, 1);
+	bs_box(s, 236, 252, G - 5, 236, 262, G - 1, 1);
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo go_to enemy_base\n\twait 1\n");
+	bs_set(s, BL_NO_PLAYER, "edit=none");
+	bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, 77, 231.5f, 257.5f, 1, 0);
+	for (i = 0; i < 60 * 90 && first < 0; i++) {
+		bs_step(s);
+		if (bc_engine_stats_get(s->e)->shut_in > 0) first = i;
+	}
+	printf("  shut in after %.1f s (%u searches)\n", first / 60.0, (unsigned)bc_engine_stats_get(s->e)->plans);
+	CHECK(first >= 0 && first < 60 * 40);
+	bs_free(s);
+}
+
 /* ON A ROOF WITH NO WAY DOWN (the owner's live case, 2026-11-25): a hollow
  * tower 14 high, nothing inside to land on, the bot on its roof. With no
  * edits it must not pace the edge or keep asking for routes: it holds and
@@ -720,6 +749,7 @@ int main(void)
 	test_running_man();
 	test_unreachable();
 	test_shut_in();
+	test_shut_in_one_goal();
 	test_roof();
 	test_split();
 	test_twenty();
