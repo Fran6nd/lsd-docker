@@ -43,6 +43,8 @@
  *             blocks its rounds broke and the voxels that fell with them
  *             (the collapse each answered), how many of those were stair
  *             cuts, the men who died running it;
+ *   camp      by gun, man-seconds in `camp` and the kills and deaths of
+ *             men camping and not (campgun.h);
  *   rounds    blocks rounds broke, by who built them: the other team, or
  *             nobody (the map's, the world's) -- never the shooter's own;
  *             and where nobody's were: the platform, the hills (a column
@@ -101,6 +103,7 @@
  *             other stair's weakest step they came, how they ended. */
 #include "../tests/babel_world.h"
 #include "backforth.h"
+#include "campgun.h"
 #include <unistd.h>
 
 enum { MEN = 2 * 32, WHAT = 400, GAMES = 256 };
@@ -582,7 +585,9 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 				m[i].floor[m[i].floors][0] = x; m[i].floor[m[i].floors][1] = y; m[i].floor[m[i].floors++][2] = fz;
 			}
 		}
+		cg_look(s, 2 * team_size);
 		bs_step(s);
+		cg_tally(s, 2 * team_size);
 		stale += (int)s->e->stale_n; alive += (int)s->e->alive_n;
 		s->e->stale_n = s->e->alive_n = 0;
 		if (pick < 0 && (s->pickups[1] || s->pickups[2])) pick = now;
@@ -930,6 +935,7 @@ int main(int argc, char **argv)
 	if (cut_unknown) printf("      (%d of them by nobody seen)\n", cut_unknown);
 	printf("shoot_out: %.0f man-seconds running it; its rounds broke %d blocks and %d voxels fell with them, %d of them stair cuts; %d died running it\n",
 	       so_secs, so_blocks, so_fell, so_cuts, so_died);
+	cg_print();
 	printf("rounds: %d blocks broken by rounds -- %d the other team built, %d nobody (the map's, the world's)\n",
 	       round_breaks[0] + round_breaks[1], round_breaks[1], round_breaks[0]);
 	printf("  nobody's: the platform %d, the hills %d, the rest (a laid stair's) %d\n", round_where[0], round_where[1], round_where[2]);

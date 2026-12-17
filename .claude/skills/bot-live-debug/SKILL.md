@@ -317,6 +317,17 @@ What it said on master (2026-12-09, 48 games each): back and forth 6.4% of
 the time in ctf (guards and fetchers, little of it fights), 1.4% in tdm,
 1.6% in default.
 
+WHO CAMPS, BY GUN: both tools print `camp, <gun>:` lines
+(`bot/tools/campgun.h`, any tool with living bots can use it) -- the
+man-seconds alive and on `do camp`, and the kills and deaths of men camping
+and not, with kills a minute of each. Is a gun camping where it should
+not, and is a camp worth anything to it. The town of modegames has no
+perch (nothing 3 over its round), so nobody camps there: 0 for every gun
+(2026-12-17, 32 games each); in babelgames' hills (mix, 32 games) rifles
+camp 2.3% of their time, SMGs and shotguns 0.1% -- those two only when
+stranded (`*_stranded` in the trees), where a shotgun now never camps --,
+and the camps of all three killed one man in 32 games.
+
 HOW LONG A MAN OUT OF REACH LASTS AGAINST ZOMBIES is `bot/tools/hordegames.c`
 (same use): 20 zombies, the man on each of the scenes of
 `bot/tests/zombie_scene.h` (pillars, towers, a house, a wall, a deck he is

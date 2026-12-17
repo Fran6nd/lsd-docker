@@ -20,9 +20,11 @@
  * it from bot/. Said from 16 games or more, two builds or two trees over the
  * SAME seeds, as babelgames. It says: captures and kills by team; rounds
  * fired and hits; the engine's stale share, its mean, the worst game, the
- * longest stretch; and the walking back and forth (backforth.h). */
+ * longest stretch; who camps by gun and what it gets him (campgun.h); and
+ * the walking back and forth (backforth.h). */
 #include "../tests/brain_sim.h"
 #include "backforth.h"
+#include "campgun.h"
 #include <unistd.h>
 
 enum { MEN = 2 * 32, GAMES = 256, G = 50 };
@@ -78,7 +80,9 @@ static void play(const char *tree, uint32_t seed, int secs, int size, int game, 
 	snprintf(set, sizeof set, "tree=%s", tree);
 	bs_set(s, BL_NO_PLAYER, set);
 	for (k = 0; k < 60 * secs; k++) {
+		cg_look(s, 2 * size);
 		bs_step(s);
+		cg_tally(s, 2 * size);
 		stale += (int)s->e->stale_n; alive += (int)s->e->alive_n;
 		s->e->stale_n = s->e->alive_n = 0;
 		for (i = 0; i < 2 * size; i++) {
@@ -139,6 +143,7 @@ int main(int argc, char **argv)
 	printf("play: captures %d (%.1f a game), kills %d (%d and %d by team), %d rounds fired, %.0f%% hit\n", caps, (double)caps / n, kills[0] + kills[1],
 	       kills[0], kills[1], shots, shots ? 100.0 * hits / shots : 0.0);
 	printf("stale: mean %.2f%%, worst game %.2f%%, longest %.0f s: %s\n", ss / n, sm, longest, longest_why);
+	cg_print();
 	bf_print((const char *const[BF_GROUNDS]){ "the field", "-", "-" }, 16);
 	return 0;
 }
