@@ -2174,6 +2174,7 @@ static void decide(bc_engine *e, bc_bot *b, float dt)
 			bt_tick(b->forest, b->tree, b->bt, &c);
 		}
 	}
+	b->pace.on = 0;
 	if (e->now < b->mv.shut_until && b->wish.move == BC_MOVE_GOTO && b->wish.fire_pid < 0) {
 		/* SHUT IN (skill_move.c): no way to anywhere, and no route is
 		 * asked for. A tree that asks to go somewhere all the same (it
@@ -2189,6 +2190,7 @@ static void decide(bc_engine *e, bc_bot *b, float dt)
 		}
 		b->wish.move = BC_MOVE_FREE;
 		b->wish.mx = b->wish.my = 0.0f;
+		b->pace.on = 1;         /* the engine's own walk: FOOTING keeps its feet (act) */
 		if (bc_walk_safe(b, b->pace.mx, b->pace.my)) {
 			b->wish.mx = b->pace.mx;
 			b->wish.my = b->pace.my;
@@ -2810,7 +2812,10 @@ static void act(bc_engine *e, bc_bot *b, float dt)
 			keys = bc_keys_toward(b->wish.mx, b->wish.my, ori, b->keys_prev);
 			if (b->wish.sprint && keys == BL_K_FORWARD)
 				keys |= BL_K_SPRINT;
-			wished = 1;
+			/* (the pace of a man shut in is the engine's, not a tree's: a
+			 * walk_safe that missed an edge took him off a roof 14 high,
+			 * 2 of 16 in a minute -- tactics_test, test_pace_footing) */
+			wished = !b->pace.on;
 		} else if (waiting_for_route(b, &body, &wx, &wy)) {
 			/* WAITING FOR A ROUTE is not standing: on toward the goal */
 			keys = bc_keys_toward(wx, wy, ori, b->keys_prev);
@@ -2872,10 +2877,10 @@ static void act(bc_engine *e, bc_bot *b, float dt)
 	/* FOOTING (footing.h): the keys the engine presses of its own, with no
 	 * route under them -- the walk on while a route is searched, the step
 	 * out of a team-mate or across his line of fire, the stop, the net's
-	 * tries -- keep the feet, or the body stands. (A route's step is the
-	 * follower's, which reads the body every tick and stops at the edge it
-	 * builds from; a tree's own walk is its skill's to check, by the same
-	 * rule.) */
+	 * tries, the pace of a man shut in -- keep the feet, or the body
+	 * stands. (A route's step is the follower's, which reads the body
+	 * every tick and stops at the edge it builds from; a tree's own walk
+	 * is its skill's to check, by the same rule.) */
 	face.x = ori.x; face.y = ori.y; face.z = ori.z;
 	if (!nav && !wished && e->have_map && !bc_footing_keys(e->map, &body, keys, face))
 		keys &= (uint8_t)~(15 | BL_K_JUMP | BL_K_SPRINT);

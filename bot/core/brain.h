@@ -356,7 +356,7 @@ typedef struct bc_bot {
 	struct { double push, idle, until, fired_at; uint8_t run, mode, keys0, pad_[5]; bl_vec3 place; } unstick;
 	struct { bl_vec3 from; double acc; } area;  /* on a route and not leaving a small place */
 	struct { double until; bl_vec3 goal; float mx, my; uint8_t free, pad_[3]; } elsewhere;
-	struct { double turn_at; float mx, my; } pace;      /* shut in: what it does meanwhile */
+	struct { double turn_at; float mx, my; uint8_t on, pad_[7]; } pace;  /* shut in: what it does meanwhile (on: this tick) */
 	double stuck_said_at;
 	/* STALE (engine.c, stale_tick): its place 10 s ago, and when it last
 	 * moved 2 voxels, fired or edited; stale since (0: it is not), and why */

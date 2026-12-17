@@ -488,6 +488,47 @@ static void test_roof(void)
 	CHECK(down2 > 0.0 && down2 < 30.0 && hp2 == 100);
 }
 
+/* SHUT IN, PACING, ON A ROOF 14 HIGH (2026-12-17): a tree that asks to go
+ * somewhere all the same is given the engine's pace (engine.c, SHUT IN) --
+ * its own walk, which walk_safe alone kept, and which went off the edge:
+ * 2 of 16 men fell in a minute. Under the footing rule (footing.h) as the
+ * engine's other walks of its own: none. No edits anywhere: the roof has no
+ * way off. */
+static void test_pace_footing(void)
+{
+	int k, falls = 0, moved = 0;
+
+	printf("shut in on a roof with no way off, a tree that asks to go on: the pace keeps its feet\n");
+	for (k = 0; k < 16; k++) {
+		bs_sim *s = field(4, 200.5f, 300.5f);
+		int i;
+		float x0, y0, far = 0.0f;
+
+		bs_box(s, 226, 254, G - 14, 230, 258, G - 1, 1);
+		bs_box(s, 227, 255, G - 13, 229, 257, G - 1, 0);
+		bs_start(s);
+		bs_set(s, BL_NO_PLAYER, "tree=tree t:\ndo go_to enemy_base\n");
+		bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+		bs_set(s, BL_NO_PLAYER, "zone=0 0 511 511");
+		bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, 900u + (uint32_t)k * 7919u, 228.5f, 256.5f, 1, 0);
+		bc_body_place(&s->p[0].body, s->truth, 228.5f, 256.5f, G - 14, 0);
+		x0 = s->p[0].body.pos.x; y0 = s->p[0].body.pos.y;
+		for (i = 0; i < 60 * 60; i++) {
+			float d;
+
+			bs_step(s);
+			d = fabsf(s->p[0].body.pos.x - x0) + fabsf(s->p[0].body.pos.y - y0);
+			if (d > far) far = d;
+		}
+		falls += bc_body_feet(&s->p[0].body) > (float)G - 13.0f || s->p[0].hp < 100;
+		moved += far > 1.0f;
+		bs_free(s);
+	}
+	printf("  16 men, a minute each: %d fell off the roof; %d paced about on it\n", falls, moved);
+	CHECK(falls == 0);
+	CHECK(moved >= 8);                      /* it paces: it is not merely held still */
+}
+
 /* A SHOTGUN DOES NOT CAMP AT RANGE (the owner, 2026-12-17: "shotgun must
  * never be campers or highly unlikely, they are not accurate enough"). The
  * roof again, the routes' edits off but building allowed: stranded, each
@@ -811,6 +852,7 @@ int main(void)
 	test_shut_in();
 	test_shut_in_one_goal();
 	test_roof();
+	test_pace_footing();
 	test_shotgun_no_camp();
 	test_split();
 	test_twenty();
