@@ -328,6 +328,17 @@ camp 2.3% of their time, SMGs and shotguns 0.1% -- those two only when
 stranded (`*_stranded` in the trees), where a shotgun now never camps --,
 and the camps of all three killed one man in 32 games.
 
+STRANDED, BY GUN: babelgames' `stranded:` line gives the man-seconds each
+gun spent stranded (shut in, stranded, or on `get_out`'s way down) and the
+blocks each gun put off every team's blueprint (no stair of either team),
+with those put on a way out (`get_out`: a stranded shotgun's route, which
+may build whatever `edit` says, and digs only as `edit` lets it). Babel sends `edit dig` because routes that built laid
+pillars and bridges everywhere: a change to who may build on a route is
+judged on that line. On 32 mixed games (2026-12-17) the shotgun's way out
+put 47 blocks off the stairs, 271 by shotguns in all against 242 before;
+SMGs' and rifles' figures moved by 10-20% with nothing of theirs changed,
+which is the noise of the line.
+
 HOW LONG A MAN OUT OF REACH LASTS AGAINST ZOMBIES is `bot/tools/hordegames.c`
 (same use): 20 zombies, the man on each of the scenes of
 `bot/tests/zombie_scene.h` (pillars, towers, a house, a wall, a deck he is

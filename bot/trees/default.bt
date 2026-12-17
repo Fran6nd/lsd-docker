@@ -85,8 +85,12 @@ select
 					do build_perch enemy_base
 					do camp 60
 				do hold self 10
-		option caution always x0.6            # the careful, and a shotgun, stay where they are and watch
+		option caution gun_is rifle smg x0.6  # the careful stay where they are and watch
 			do hold self 10
+		option none gun_is shotgun            # a shotgun, whatever its character: down and on, by the edits a man may make
+			select
+				do get_out
+				do hold self 10               # no way even so: watch from here
 
 tree default_also:
 seq

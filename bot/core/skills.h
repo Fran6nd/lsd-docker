@@ -130,6 +130,7 @@ float bc_grenade_damage(const bc_map *m, bl_vec3 at, bl_vec3 body);
 
 bt_status bc_do_fight(void *bot, const bt_args *a, float dt);
 bt_status bc_do_go_to(void *bot, const bt_args *a, float dt);
+bt_status bc_do_get_out(void *bot, const bt_args *a, float dt);
 bt_status bc_do_retreat(void *bot, const bt_args *a, float dt);
 bt_status bc_do_investigate(void *bot, const bt_args *a, float dt);
 bt_status bc_do_roam(void *bot, const bt_args *a, float dt);

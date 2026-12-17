@@ -45,6 +45,10 @@
  *             cuts, the men who died running it;
  *   camp      by gun, man-seconds in `camp` and the kills and deaths of
  *             men camping and not (campgun.h);
+ *   stranded  man-seconds stranded (`stranded`, or on its way out: get_out)
+ *             by gun, and the blocks put off every blueprint (no stair, no
+ *             link, no order: what a route builds, a walkway, a cover) by
+ *             gun, and how many of those on a way out;
  *   rounds    blocks rounds broke, by who built them: the other team, or
  *             nobody (the map's, the world's) -- never the shooter's own;
  *             and where nobody's were: the platform, the hills (a column
@@ -122,6 +126,22 @@ enum { H_SPADE, H_NADE, H_OTHER_NADE, H_ROUTE, H_OTHER, H_ROUND, HOWS };
 static const char *const HOW[HOWS] = { "a raider's spade", "a raider's grenade", "another's grenade", "a route's dig", "another dig", "a round" };
 static int round_breaks[2];                 /* blocks rounds broke: nobody's, the other team's */
 static double so_secs;                      /* shoot_out: man-seconds running it */
+static double strand_s[3];                  /* stranded: man-seconds by gun (`stranded`, and on a way out) */
+static int off_blocks[3], out_blocks[3];    /* blocks put off every blueprint, by gun; of them on a way out (get_out) */
+
+/* each block a bot puts: off every team's blueprint (no stair, no link, no
+ * order), by the putter's gun, and whether he was on a way out */
+static void put_off(bs_sim *s, int pid, int x, int y, int z, uint32_t color)
+{
+	const bc_bot *b = bc_engine_bot(s->e, pid);
+	int g = s->p[pid].gun >= 0 && s->p[pid].gun < 3 ? s->p[pid].gun : 0;
+
+	(void)color;
+	if (bc_nav_protect_has(bc_parts_for(s->e, 1), x, y, z) || bc_nav_protect_has(bc_parts_for(s->e, 2), x, y, z))
+		return;
+	off_blocks[g]++;
+	out_blocks[g] += b && b->mv.out;
+}
 static int so_blocks, so_fell, so_died, so_cuts;     /* ...blocks its rounds broke, the voxels that fell with them, men dead running it */
 static int round_where[3];                  /* nobody's of them: the platform, the hills (solid down to the bottom), the rest (a laid stair's) */
 typedef struct { double at; int by, how, x, y; char ran[80]; } taken;     /* ran: what the bot that took it ran then */
@@ -539,6 +559,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 	}
 	bw_lay_kind(s, up, corridor, &st);
 	bs_start(s);
+	s->on_build = put_off;
 	bw_settings(s, &st);
 	bw_tell(s, &st);
 	s->respawn = 5.0;
@@ -588,6 +609,12 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 		cg_look(s, 2 * team_size);
 		bs_step(s);
 		cg_tally(s, 2 * team_size);
+		for (i = 0; i < 2 * team_size; i++) {
+			const bc_bot *b = bc_engine_bot(s->e, i);
+
+			if (s->p[i].alive && b && (s->e->now < b->mv.shut_until || s->e->now < b->mv.stranded_until || bc_move_getting_out(b)))
+				strand_s[s->p[i].gun >= 0 && s->p[i].gun < 3 ? s->p[i].gun : 0] += 1.0 / 60.0;
+		}
 		stale += (int)s->e->stale_n; alive += (int)s->e->alive_n;
 		s->e->stale_n = s->e->alive_n = 0;
 		if (pick < 0 && (s->pickups[1] || s->pickups[2])) pick = now;
@@ -936,6 +963,8 @@ int main(int argc, char **argv)
 	printf("shoot_out: %.0f man-seconds running it; its rounds broke %d blocks and %d voxels fell with them, %d of them stair cuts; %d died running it\n",
 	       so_secs, so_blocks, so_fell, so_cuts, so_died);
 	cg_print();
+	printf("stranded: man-seconds by gun, rifle %.0f, smg %.0f, shotgun %.0f; blocks put off every blueprint, rifle %d, smg %d, shotgun %d (on a way out %d %d %d)\n",
+	       strand_s[0], strand_s[1], strand_s[2], off_blocks[0], off_blocks[1], off_blocks[2], out_blocks[0], out_blocks[1], out_blocks[2]);
 	printf("rounds: %d blocks broken by rounds -- %d the other team built, %d nobody (the map's, the world's)\n",
 	       round_breaks[0] + round_breaks[1], round_breaks[1], round_breaks[0]);
 	printf("  nobody's: the platform %d, the hills %d, the rest (a laid stair's) %d\n", round_where[0], round_where[1], round_where[2]);

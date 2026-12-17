@@ -634,7 +634,7 @@ static int c_stranded(void *bot, const bt_args *a)
 	bc_bot *b = bot;
 
 	(void)a;
-	return b->e->now < b->mv.shut_until || b->e->now < b->mv.stranded_until;
+	return b->e->now < b->mv.shut_until || b->e->now < b->mv.stranded_until || bc_move_getting_out(b);
 }
 static float s_stranded(void *bot, const bt_args *a) { return (float)c_stranded(bot, a); }
 static int cover_in_view(bc_bot *b, const bt_args *a)
@@ -1113,6 +1113,7 @@ static const word WORDS[] = {
 	{ VK_C, "watched", 3, { PLACE_OPT("own_intel"), NOPT("radius", 20.0f), NOPT("count", 2.0f) }, "that many team-mates (default 2), not counting itself, are on guard (the action `guard`) within radius (default 20) of the place (default own_intel)", c_watched, NULL, NULL, NULL, NULL },
 	{ VK_S, "unguarded", 4, { PLACE_OPT("own_intel"), NOPT("radius", 20.0f), NOPT("count", 2.0f), ONE_NOTE("only", "dropped", "whatever its state, but for one somebody carries") }, "1 while fewer than count team-mates (default 2) are on guard within radius (default 20) of the place (default own_intel), else 0; 0 for an intel somebody carries; with the word `dropped`, only while that intel lies where a carrier fell", NULL, s_unguarded, NULL, NULL, NULL },
 	{ VK_A, "fight", 1, { ONE_OPT("where", "chase|here", "chase") }, "fight the enemy it has chosen (nearest in sight, kept until another is at half his distance): strafe, burst, reload, spade when it comes to that. `chase`: close to its own range, and go where he was when he hides -- for a bot whose purpose he is. `here`: from where the fight finds it, dodging about that stand, following nobody -- for one on its way to something, that goes on with it after. RUNNING while he lives; SUCCESS on his death; FAILURE with nobody, and `here` with a man in sight it cannot fire at from there", NULL, NULL, bc_do_fight, bc_do_stop, NULL },
+	{ VK_A, "get_out", 1, { PLACE_NOTE("where it was last sent, if that is a way off; else enemy_base") }, "a STRANDED man's way out: a route to the place building with the blocks it has where the server's rules allow (the zones', the protected voxels'), whatever the routes' setting edit says for building, for this way alone; digging only as edit lets every route dig (a closed room with edit none stays shut). SUCCESS there, or once no edit is left ahead on it (a way without edits is there from where it stands); while edits are ahead it is still `stranded`. FAILURE no such place, no block to start with, no way even so", NULL, NULL, bc_do_get_out, bc_do_stop, NULL },
 	{ VK_A, "go_to", 2, { PLACE, NOPT("radius", 2.0f) }, "walk to a place (jumping, digging, bridging as the mode allows), shooting what it meets on the way. SUCCESS there, FAILURE with no such place or no way", NULL, NULL, bc_do_go_to, bc_do_stop, NULL },
 	{ VK_A, "retreat", 1, { NOPT("secs", 10.0f) }, "run to the nearest place the enemy cannot see, back turned. SUCCESS hidden (or after secs, default 10), FAILURE with nothing to run from", NULL, NULL, bc_do_retreat, bc_do_stop, NULL },
 	{ VK_A, "investigate", NOARGS, "go to the place most worth searching, look round it, then forget it. SUCCESS looked, FAILURE none or no way", NULL, NULL, bc_do_investigate, bc_do_stop, NULL },

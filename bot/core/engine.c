@@ -2175,7 +2175,7 @@ static void decide(bc_engine *e, bc_bot *b, float dt)
 		}
 	}
 	b->pace.on = 0;
-	if (e->now < b->mv.shut_until && b->wish.move == BC_MOVE_GOTO && b->wish.fire_pid < 0) {
+	if (e->now < b->mv.shut_until && b->wish.move == BC_MOVE_GOTO && b->wish.fire_pid < 0 && !bc_move_getting_out(b)) {
 		/* SHUT IN (skill_move.c): no way to anywhere, and no route is
 		 * asked for. A tree that asks to go somewhere all the same (it
 		 * did not read `stranded`) gets this: not a post, it paces what

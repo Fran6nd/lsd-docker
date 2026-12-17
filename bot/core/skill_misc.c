@@ -328,6 +328,50 @@ void bc_ping_answered(bc_bot *b, const char *place)
 		b->ping.taken = 0;
 }
 
+/* --- get_out [place] --------------------------------------------------- */
+
+/* A STRANDED man's way out (the owner, 2026-12-17, of a shotgun left on a
+ * roof: "wtf? u sure?"): a route to the place with the edits a man may
+ * make there (bc_move_out), whatever the routes' setting `edit` says. The
+ * place: the one named; else where it was last sent, if that is a way off
+ * (over 30 voxels, or more than a drop below); else the enemy's base.
+ * SUCCESS there, or once no edit is left ahead on the way (from where it
+ * stands a way without edits is there: the rest of it); FAILURE no such
+ * place, no block to start with, no way even so. Until then it is still
+ * stranded (bc_move_getting_out): the tree that chose this goes on with
+ * it, and nothing else asks for a way without edits meanwhile. */
+bt_status bc_do_get_out(void *bot, const bt_args *a, float dt)
+{
+	bc_bot *b = bot;
+	const bl_player *me = bc_me(b);
+	const bc_mover *mv = &b->mv;
+	bl_vec3 p;
+	int st;
+
+	(void)dt;
+	if (a->count > 0) {
+		if (!bc_place_of(b, a->text[0], &p))
+			return BT_FAILURE;
+	} else {
+		int dx = mv->goal.x - (int)floorf(me->pos.x), dy = mv->goal.y - (int)floorf(me->pos.y);
+
+		if (mv->goal_set && (dx * dx + dy * dy > 30 * 30 || mv->goal.z - (int)floorf(me->pos.z + 2.75f) > BC_NAV_DZ_MAX)) {
+			p.x = (float)mv->goal.x + 0.5f; p.y = (float)mv->goal.y + 0.5f; p.z = (float)mv->goal.z - 2.25f;
+		} else if (!bc_place_of(b, "enemy_base", &p)) {
+			return BT_FAILURE;
+		}
+	}
+	if (!bc_move_getting_out(b) && me->blocks == 0)
+		return BT_FAILURE;
+	st = bc_move_out(b, p, 2.0f);
+	bc_fire_at_will(b);
+	if (st == BC_MV_ARRIVED)
+		return BT_SUCCESS;
+	if (st == BC_MV_FAILED)
+		return BT_FAILURE;
+	return st == BC_MV_FOLLOWING && !bc_move_getting_out(b) ? BT_SUCCESS : BT_RUNNING;
+}
+
 /* --- go_to <place> [radius] -------------------------------------------- */
 
 bt_status bc_do_go_to(void *bot, const bt_args *a, float dt)

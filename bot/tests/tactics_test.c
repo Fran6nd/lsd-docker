@@ -530,35 +530,55 @@ static void test_pace_footing(void)
 }
 
 /* A SHOTGUN DOES NOT CAMP AT RANGE (the owner, 2026-12-17: "shotgun must
- * never be campers or highly unlikely, they are not accurate enough"). The
+ * never be campers or highly unlikely, they are not accurate enough"), AND
+ * IS NOT LEFT UP THERE ("wtf? u sure?", of one that held its roof). The
  * roof again, the routes' edits off but building allowed: stranded, each
  * mode's tree has a man of the marksman's or the bold's character make his
- * height a vantage (build_perch toward their base) and camp there. A
- * rifle does; a shotgun holds where it is and watches, whatever its
- * character. Four of each gun, one alone on the roof at a time. */
-static void stranded_pass(const char *tree, int gun, uint32_t seed, int *perch, int *watch)
+ * height a vantage (build_perch toward their base) and camp there. A rifle
+ * does; a shotgun, whatever its character, never camps and gets down
+ * (get_out: the way out building where a man may, with the routes' `edit`
+ * none: by building alone) at full health. With building refused too (a
+ * zone over the map) there is no way out: it holds and watches. Four of
+ * each gun, one alone on the roof at a time.
+ * The same shotgun shut in a closed room on the ground (walls and a
+ * ceiling, nothing to climb out by): with `edit` none no route digs, his
+ * way out's neither, and he holds there; with `edit` dig he digs out. */
+static void stranded_pass(const char *tree, const char *edits, int room, int gun, uint32_t seed, int *perch, int *watch, double *down_at, int *hp)
 {
 	bs_sim *s = field(4, 200.5f, 300.5f);
 	char set[64], leaf[64];
 	int i;
 
-	bs_box(s, 226, 254, G - 14, 230, 258, G - 1, 1);
-	bs_box(s, 227, 255, G - 13, 229, 257, G - 1, 0);
+	if (room) {
+		bs_box(s, 226, 254, G - 5, 230, 258, G - 1, 1);
+		bs_box(s, 227, 255, G - 4, 229, 257, G - 1, 0);
+	} else {
+		bs_box(s, 226, 254, G - 14, 230, 258, G - 1, 1);
+		bs_box(s, 227, 255, G - 13, 229, 257, G - 1, 0);
+	}
 	bs_start(s);
 	snprintf(set, sizeof set, "tree=%s", tree);
 	bs_set(s, BL_NO_PLAYER, set);
 	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
 	bs_set(s, BL_NO_PLAYER, "edit=none");
+	if (edits) bs_set(s, BL_NO_PLAYER, edits);
 	bs_add(s, 0, 1, 1, 6, gun, seed, 228.5f, 256.5f, 1, 0);
-	bc_body_place(&s->p[0].body, s->truth, 228.5f, 256.5f, G - 14, 0);
+	bc_body_place(&s->p[0].body, s->truth, 228.5f, 256.5f, room ? G : G - 14, 0);
 	*perch = *watch = 0;
+	*down_at = -1.0;
 	for (i = 0; i < 60 * 90; i++) {
+		const bc_body *body = &s->p[0].body;
+
 		bs_step(s);
+		if (*down_at < 0.0 && (room ? fabsf(body->pos.x - 228.5f) > 2.5f || fabsf(body->pos.y - 256.5f) > 2.5f
+		                            : bc_body_feet(body) > (float)G - 0.5f))
+			*down_at = i / 60.0;      /* off the roof, out of the room */
 		if (i % 30) continue;
 		leaf_of(s, 0, leaf, sizeof leaf);
 		*perch += !strcmp(leaf, "build_perch") || !strcmp(leaf, "camp");
 		*watch += !strcmp(leaf, "hold");
 	}
+	*hp = s->p[0].hp;
 	bs_free(s);
 }
 
@@ -567,25 +587,42 @@ static void test_shotgun_no_camp(void)
 	static const char *const trees[4] = { "default", "tdm", "ctf", "babel" };
 	int t, k;
 
-	printf("stranded on a roof that can be built from: a rifle camps there, a shotgun does not\n");
+	printf("stranded on a roof that can be built from: a rifle camps there, a shotgun gets down\n");
 	for (t = 0; t < 4; t++) {
-		int rifle = 0, shot = 0, shot_watch = 0, all = 0;
+		int rifle = 0, rifle_down = 0, shot = 0, down = 0, hurt = 0, held = 0, all = 0, shut = 0, dug = 0;
+		double slowest = 0.0;
 
 		for (k = 0; k < 4; k++) {
-			int perch, watch;
+			int perch, watch, hp;
+			double at;
 
-			stranded_pass(trees[t], BL_GUN_RIFLE, 5300u + (uint32_t)k * 7919u, &perch, &watch);
+			stranded_pass(trees[t], NULL, 0, BL_GUN_RIFLE, 5300u + (uint32_t)k * 7919u, &perch, &watch, &at, &hp);
 			rifle += perch > 0;
-			stranded_pass(trees[t], BL_GUN_SHOTGUN, 5300u + (uint32_t)k * 7919u, &perch, &watch);
+			rifle_down += at >= 0.0;
+			stranded_pass(trees[t], NULL, 0, BL_GUN_SHOTGUN, 5300u + (uint32_t)k * 7919u, &perch, &watch, &at, &hp);
 			shot += perch;
-			shot_watch += watch;
+			down += at >= 0.0 && at < 20.0;
+			hurt += hp < 100;
+			if (at > slowest || at < 0.0) slowest = at < 0.0 ? 1e9 : at;
+			stranded_pass(trees[t], "zone=0 0 511 511", 0, BL_GUN_SHOTGUN, 5300u + (uint32_t)k * 7919u, &perch, &watch, &at, &hp);
+			held += at < 0.0 && watch > 180 / 2;
 			all += 180;
+			stranded_pass(trees[t], NULL, 1, BL_GUN_SHOTGUN, 5300u + (uint32_t)k * 7919u, &perch, &watch, &at, &hp);
+			shut += at < 0.0 && watch > 180 / 2;
+			stranded_pass(trees[t], "edit=dig", 1, BL_GUN_SHOTGUN, 5300u + (uint32_t)k * 7919u, &perch, &watch, &at, &hp);
+			dug += at >= 0.0 && at < 20.0;
 		}
-		printf("  %-7s: %d of 4 rifles built a perch or camped; the shotguns: on build_perch or camp %d of %d half-seconds, holding %d\n",
-		       trees[t], rifle, shot, all, shot_watch);
+		printf("  %-7s: %d of 4 rifles built a perch or camped, %d got down; the shotguns: on build_perch or camp %d of %d half-seconds, "
+		       "%d of 4 down within 20 s (the slowest %.1f s), %d hurt; with no edits allowed %d of 4 held the roof; "
+		       "in a closed room %d of 4 held with edit none, %d of 4 dug out within 20 s with edit dig\n",
+		       trees[t], rifle, rifle_down, shot, all, down, slowest > 1e8 ? -1.0 : slowest, hurt, held, shut, dug);
 		CHECK(rifle >= 2);                      /* the scene is one where a camp is chosen */
+		CHECK(rifle_down == 0);                 /* the rifle as before: up there, in reach */
 		CHECK(shot == 0);
-		CHECK(shot_watch > all / 2);            /* stranded, it watches from there */
+		CHECK(down == 4 && hurt == 0);
+		CHECK(held == 4);
+		CHECK(shut == 4);                       /* no route digs: his way out neither */
+		CHECK(dug == 4);                        /* the room is one a dig gets out of */
 	}
 }
 

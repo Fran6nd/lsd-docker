@@ -85,6 +85,7 @@ void bc_mover_reset(bc_bot *b)
 	b->mv.goal_set = 0;
 	b->mv.noway = 0;
 	b->mv.shut_until = b->mv.stranded_until = 0.0;
+	b->mv.out = 0;
 	b->mv.nocap = 0;
 	b->mv.again = 0;
 	b->mv.gave_n = 0;
@@ -121,7 +122,7 @@ static void replan(bc_bot *b, int brake)
 	e->stats.replans++;
 }
 
-static int move_to(bc_bot *b, bl_vec3 pos, float radius, int raw);
+static int move_to(bc_bot *b, bl_vec3 pos, float radius, int raw, int out);
 
 /* A NO-WAY, counted toward SHUT IN: a search that found none -- or the
  * team's memory that there is none from about here (bc_unreach_until),
@@ -147,7 +148,7 @@ static void no_way_counted(bc_bot *b)
 
 int bc_move_to(bc_bot *b, bl_vec3 pos, float radius)
 {
-	return move_to(b, pos, radius, 0);
+	return move_to(b, pos, radius, 0, 0);
 }
 
 /* The place's own column and floor (the voxel under an eye at `pos`),
@@ -155,7 +156,7 @@ int bc_move_to(bc_bot *b, bl_vec3 pos, float radius)
  * for a route that builds it (build_at). */
 int bc_move_to_raw(bc_bot *b, bl_vec3 pos, float radius)
 {
-	return move_to(b, pos, radius, 1);
+	return move_to(b, pos, radius, 1, 0);
 }
 
 /* ...and that floor laid by this move itself, if it is not there, whatever
@@ -164,7 +165,29 @@ int bc_move_to_raw(bc_bot *b, bl_vec3 pos, float radius)
  * built on the way, whatever `edit` allows */
 int bc_move_onto(bc_bot *b, bl_vec3 pos)
 {
-	return move_to(b, pos, 0.0f, 2);
+	return move_to(b, pos, 0.0f, 2, 0);
+}
+
+int bc_move_out(bc_bot *b, bl_vec3 pos, float radius)
+{
+	return move_to(b, pos, radius, 0, 1);
+}
+
+int bc_move_getting_out(const bc_bot *b)
+{
+	const bc_mover *mv = &b->mv;
+	int i;
+
+	if (!mv->out || !mv->goal_set)
+		return 0;
+	if (mv->state == BC_MV_PLANNING)
+		return 1;
+	if (mv->state != BC_MV_FOLLOWING || !mv->has_route)
+		return 0;
+	for (i = mv->cmd.step < 0 ? 0 : mv->cmd.step; i < mv->route.n; i++)
+		if (mv->route.steps[i].kind == BC_NAV_DIG || mv->route.steps[i].kind == BC_NAV_BUILD || mv->route.steps[i].kind == BC_NAV_PILLAR)
+			return 1;
+	return 0;
 }
 
 /* CROWDS (NAV-STATUS (todo 4): nav is per bot and knows nothing of other
@@ -293,7 +316,7 @@ static int dig_out(bc_bot *b)
 	return 0;
 }
 
-static int move_to(bc_bot *b, bl_vec3 pos, float radius, int raw)
+static int move_to(bc_bot *b, bl_vec3 pos, float radius, int raw, int out)
 {
 	bc_engine *e = b->e;
 	bc_mover *mv = &b->mv;
@@ -342,7 +365,7 @@ static int move_to(bc_bot *b, bl_vec3 pos, float radius, int raw)
 		 * search (fill_policy: policy.scope) whose cost is bounded by what
 		 * is round the body -- a stranded bot building its way out a block
 		 * at a time (build_perch) */
-		if (e->now < mv->shut_until && (fabsf(dx) > (float)BC_NAV_JUMP_DMAX || fabsf(dy) > (float)BC_NAV_JUMP_DMAX))
+		if (!out && e->now < mv->shut_until && (fabsf(dx) > (float)BC_NAV_JUMP_DMAX || fabsf(dy) > (float)BC_NAV_JUMP_DMAX))
 			return BC_MV_FAILED;
 	}
 	if (raw) {
@@ -354,7 +377,7 @@ static int move_to(bc_bot *b, bl_vec3 pos, float radius, int raw)
 		return BC_MV_FAILED;
 	}
 	if (mv->goal_set && mv->goal.x == n.x && mv->goal.y == n.y && mv->goal.z == n.z &&
-	    mv->radius == r && mv->exact == raw) {
+	    mv->radius == r && mv->exact == raw && mv->out == out) {
 		if (mv->state == BC_MV_FAILED && e->now >= mv->retry_at) {
 			/* asked for again: not if the team still knows there is no way */
 			const bl_player *me = bc_me(b);
@@ -363,7 +386,7 @@ static int move_to(bc_bot *b, bl_vec3 pos, float radius, int raw)
 
 			from.x = (int16_t)floorf(me->pos.x); from.y = (int16_t)floorf(me->pos.y);
 			from.z = (int16_t)floorf(me->pos.z + 2.75f);
-			until = bc_unreach_until(b, from, n, raw);
+			until = out ? 0.0 : bc_unreach_until(b, from, n, raw);
 			if (until > e->now) {
 				mv->retry_at = until;
 				no_way_counted(b);
@@ -407,7 +430,8 @@ static int move_to(bc_bot *b, bl_vec3 pos, float radius, int raw)
 
 			from.x = (int16_t)floorf(me->pos.x); from.y = (int16_t)floorf(me->pos.y);
 			from.z = (int16_t)floorf(me->pos.z + 2.75f);
-			until = bc_unreach_until(b, from, n, raw);
+			/* (what it knows is of ways WITHOUT the edits a way out may make) */
+			until = out ? 0.0 : bc_unreach_until(b, from, n, raw);
 			if (until > e->now) {
 				bc_engine_search_release(e, b);
 				mv->goal = n;
@@ -424,6 +448,7 @@ static int move_to(bc_bot *b, bl_vec3 pos, float radius, int raw)
 		if (!near)
 			mv->has_route = 0;
 		mv->exact = (uint8_t)raw;
+		mv->out = (uint8_t)out;
 		mv->goal = n;
 		mv->radius = (int16_t)r;
 		mv->goal_set = 1;
@@ -502,6 +527,14 @@ static int fill_policy(bc_bot *b, bc_nav_policy *p, bc_nav_danger *danger)
 		dig = b->edit & 1;
 		build = (b->edit >> 1) & 1;
 	}
+	if (b->mv.out) {
+		/* a way out (bc_move_out): building as a word's building goes
+		 * (build_perch: the server's rules alone -- the zones and protected
+		 * voxels below hold -- and a block to lay); digging as every
+		 * route's, by `edit` (a server that says its bots' routes do not
+		 * dig the map means a stranded man's too) */
+		build = me->blocks > 0;
+	}
 	if (e->now < b->mv.noedit_until)
 		dig = build = 0;
 	if (b->mv.exact == 2) {
@@ -528,7 +561,7 @@ static int fill_policy(bc_bot *b, bc_nav_policy *p, bc_nav_danger *danger)
 	p->goal_exact_z = b->mv.exact != 0;
 	/* shut in (bc_move_to): only a local search, bounded by what is round
 	 * the body */
-	if (e->now < b->mv.shut_until)
+	if (e->now < b->mv.shut_until && !b->mv.out)
 		p->scope = BC_NAV_JUMP_DMAX;
 	/* OFF A ROOF: the goal far below and edits allowed -- the way down is
 	 * dug or built, and a search that takes going down for free floods the
@@ -635,8 +668,12 @@ static void plan_done(bc_bot *b, int st)
 			 * roof, or the room it is shut in, is no way out) */
 			int dx = mv->route.steps[n - 1].to.x - mv->plan_from.x, dy = mv->route.steps[n - 1].to.y - mv->plan_from.y;
 
-			if (dx * dx + dy * dy > 30 * 30 || abs(mv->route.steps[n - 1].to.z - mv->plan_from.z) > BC_NAV_DZ_MAX)
+			if (dx * dx + dy * dy > 30 * 30 || abs(mv->route.steps[n - 1].to.z - mv->plan_from.z) > BC_NAV_DZ_MAX) {
 				mv->stranded_until = 0.0;
+				/* a way out found: not shut in either (bc_move_getting_out
+				 * holds `stranded` while its edits are ahead) */
+				if (mv->out) mv->shut_until = 0.0;
+			}
 		}
 		/* where it stands -- but an exact goal is that very floor, and a
 		 * body held a voxel over it by a corner of the next column (the
@@ -685,7 +722,9 @@ static void plan_done(bc_bot *b, int st)
 			mv->has_route = 0;
 			return;
 		}
-		if (!capped && (n == 0 || mv->partial_tries >= 2 || mv->nocap)) {
+		/* (a way out is the whole way or none: a stranded man does not walk
+		 * the nearest his search got to -- across his roof, to its edge) */
+		if (!capped && (n == 0 || mv->partial_tries >= 2 || mv->nocap || mv->out)) {
 			no_way_counted(b);
 			mv->state = BC_MV_FAILED;
 			mv->has_route = 0;
@@ -841,7 +880,7 @@ void bc_movers_plan(bc_engine *e)
 			/* THE ROUTE BOARD (routes.h): a team-mate's route, or his
 			 * search for it under way -- and no search the team knows
 			 * finds no way */
-			double until = bc_unreach_until(b, cur, mv->goal, mv->exact);
+			double until = mv->out ? 0.0 : bc_unreach_until(b, cur, mv->goal, mv->exact);   /* (a way out: see move_to) */
 
 			if (until > e->now) {
 				mv->state = BC_MV_FAILED;

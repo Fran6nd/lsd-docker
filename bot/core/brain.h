@@ -125,6 +125,7 @@ typedef struct bc_mover {
 	uint8_t nocap;          /* this goal's next search runs to its end */
 	uint8_t noway;          /* searches in a row that found no way to anywhere */
 	uint8_t exact;          /* the goal is that very floor (bc_move_to_raw) */
+	uint8_t out;            /* this goal's searches may build (dig as `edit` says): a stranded man's way out (bc_move_out) */
 	double noway_at;        /* the last of them */
 	double shut_until;      /* SHUT IN: no route is asked for before (skill_move.c) */
 	double stranded_until;  /* `stranded` holds till then: 30 s from the last
@@ -611,6 +612,14 @@ int bc_move_to_raw(bc_bot *b, bl_vec3 pos, float radius);
  * setting edit lets routes do -- only that floor (skill_move.c): a
  * building word's own block, stood on */
 int bc_move_onto(bc_bot *b, bl_vec3 pos);
+/* THE WAY OUT for a stranded man (`get_out`): bc_move_to with the route's
+ * building allowed for this goal alone -- where the server lets a man,
+ * the blocks it has -- whatever the setting `edit` says for routes'
+ * building; digging as `edit` says, as every route's. bc_move_getting_out: on that way and edits still ahead of it
+ * (planning it, or edit steps left on it): while so the bot is still
+ * stranded, to its tree as to the mover. */
+int bc_move_out(bc_bot *b, bl_vec3 pos, float radius);
+int bc_move_getting_out(const bc_bot *b);
 void bc_move_stop(bc_bot *b);
 /* PLAN: every bot waiting for a route, longest first. */
 void bc_movers_plan(bc_engine *e);

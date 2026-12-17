@@ -246,6 +246,8 @@ For `do`. Each says what it answers: RUNNING while it goes on, SUCCESS or FAILUR
   - `secs`: a number; left out: 30
 - **`fight [chase|here]`** -- fight the enemy it has chosen (nearest in sight, kept until another is at half his distance): strafe, burst, reload, spade when it comes to that. `chase`: close to its own range, and go where he was when he hides -- for a bot whose purpose he is. `here`: from where the fight finds it, dodging about that stand, following nobody -- for one on its way to something, that goes on with it after. RUNNING while he lives; SUCCESS on his death; FAILURE with nobody, and `here` with a man in sight it cannot fire at from there
   - `where`: one of `chase|here`; left out: `chase`
+- **`get_out [place]`** -- a STRANDED man's way out: a route to the place building with the blocks it has where the server's rules allow (the zones', the protected voxels'), whatever the routes' setting edit says for building, for this way alone; digging only as edit lets every route dig (a closed room with edit none stays shut). SUCCESS there, or once no edit is left ahead on it (a way without edits is there from where it stands); while edits are ahead it is still `stranded`. FAILURE no such place, no block to start with, no way even so
+  - `place`: a [place](#places); left out: where it was last sent, if that is a way off; else enemy_base
 - **`go_to <place> [radius]`** -- walk to a place (jumping, digging, bridging as the mode allows), shooting what it meets on the way. SUCCESS there, FAILURE with no such place or no way
   - `place`: a [place](#places); must be given
   - `radius`: a number; left out: 2
