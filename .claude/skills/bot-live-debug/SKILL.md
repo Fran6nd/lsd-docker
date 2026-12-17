@@ -235,7 +235,10 @@ there has more of them fall, and that is no new defect. `rounds` counts
 the blocks bots' rounds broke (they wear blocks as a client's do, never
 their own team's: lib_bot's bot_round_on_block, brain_sim.h's copy), by who
 built them, and where nobody's were (the platform, the hills, a laid
-stair); a cut made by rounds is `a round` in `cuts`. Falls with the floor
+stair); a cut made by rounds is `a round` in `cuts`. `shoot_out` is babel's
+gunner (an SMG shooting out their stair): man-seconds running the word, the
+blocks its rounds broke, the voxels that fell with them, the men who died
+running it. Falls with the floor
 still there get three more lines: whether his route was dropped in the air
 (as stale: a map change under the steps ahead), what killed him (the water,
 the fall alone at full health, wounded first), and whether the floor he

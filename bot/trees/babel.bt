@@ -141,8 +141,9 @@ select
 # A role for good, by character: most build (the builder trait, which
 # nothing else used) -- the stair, then making it hold --, the careful
 # guard their stair's foot, rifles with an eye for it snipe from the
-# stair, the bold break the other stair, the keen on the game build until
-# the way is there and then run for the intel.
+# stair, the bold break the other stair -- with an SMG, shot out from
+# wherever it is --, the keen on the game build until the way is there and
+# then run for the intel.
 tree babel_role:
 pick roll=once
 	option builder always x1.2                # a builder: the stair, then the intel or the stair made to hold
@@ -159,6 +160,8 @@ pick roll=once
 		tree babel_guard
 	option aggression always x0.5             # a raider: their stair, where it is weakest
 		tree babel_raider
+	option aggression gun_is smg x0.6         # a gunner: their stair shot out with the gun (the owner: "smg is useful to destroy tower")
+		tree babel_gunner
 
 # The stair first -- up, or mended where it was cut.
 tree babel_builder:
@@ -274,6 +277,20 @@ pick every=10 sticky=0.5 noise=0.1
 		do fetch
 	option none always                        # their base: whoever is about
 		do seek
+
+# A gunner (an SMG): their stair shot out with the gun from wherever it
+# is -- of the blocks of it in sight, the one whose loss drops the most
+# (`shoot_out`: the server's collapse, on the bot's map) --, tried every
+# 2 s; seeing none that drops anything, on toward it as a raider goes.
+tree babel_gunner:
+select
+	seq
+		if fact breach
+		cooldown 2
+			select
+				do shoot_out stair
+				do shoot_out stair2
+	tree babel_raider
 
 # The cut, at their stair's weakest block (dig_weakest chooses it): with a
 # weapon it holds that breaks blocks, from where it stands -- the greedy

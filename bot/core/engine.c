@@ -2099,7 +2099,7 @@ static void decide(bc_engine *e, bc_bot *b, float dt)
 	b->wish.tool = BL_TOOL_GUN;
 	b->wish.fire_pid = b->wish.look_pid = -1;
 	b->wish.crouch = b->wish.sneak = b->wish.jump = b->wish.sprint = 0;
-	b->wish.hold_fire = 0;
+	b->wish.hold_fire = b->wish.fire_block = 0;
 	b->wish.mx = b->wish.my = 0.0f;
 	b->following = 0;
 
@@ -2820,6 +2820,8 @@ static void act(bc_engine *e, bc_bot *b, float dt)
 		b->fight.fire_block_until = e->now + 0.28;      /* aosbot kGunUpSec */
 	if (tool == b->wish.tool && look == BC_LOOK_TARGET && look_pid == b->wish.fire_pid)
 		mouse = bc_fight_trigger(b, on_target, dist);
+	else if (tool == b->wish.tool && look == BC_LOOK_POINT && b->wish.fire_block && !e->hold_fire)
+		mouse = bc_block_trigger(b, ori);       /* a block it shoots out (shoot_out) */
 	if (bc_reload_act(b) || b->reload_pulse) {
 		flags |= BL_I_RELOAD;
 		if (b->reload_pulse && e->now >= b->fight.reloading_until)

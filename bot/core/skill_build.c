@@ -33,6 +33,7 @@
 #include <string.h>
 
 #include "brain.h"
+#include "lsd_core.h"
 
 /* a zone the server's rules keep this bot's hands off (the setting zone:
  * everybody's, or its team's) -- what the planner's routes respect too */
@@ -793,6 +794,121 @@ bt_status bc_do_dig_weakest(void *bot, const bt_args *a, float dt)
 		return r;
 	b->bld.started = 0;
 	return r;
+}
+
+/* --- shoot_out <blueprint> [reach] ----------------------------------------
+ *
+ * Breaking a structure of the other team's with the gun, from where the
+ * bot stands (item 51; the owner, 15 Dec: "smg is useful to destroy tower:
+ * decide where to cut it"). Of the solid blocks of THEIR blueprint `name`
+ * (the gamemode's "<name>@<their team>"; none its own team builds too:
+ * bc_parts_for) within `reach` (the gun's, else) and in its sight (a face
+ * open to the air in clear sight of the eye: line_hits), the one whose
+ * loss the server's collapse answers with the most voxels dropped -- run
+ * on the bot's map, as dig_weakest's --, never one that drops a team-mate
+ * with it. Chosen when it starts, from what it sees: a step hidden behind
+ * another is not looked for (item 41's gun, dropped, waited on one such).
+ * It stands, the gun on the face it sees, and fires when the round's line
+ * meets that block first (bc_block_trigger); a round wears a block as a
+ * client's does (lib_bot's bot_round_on_block: 100, healed 10 s after its
+ * last hit; a rifle's 50, an SMG's 34, a pellet 22). It fires at no man
+ * meanwhile (a few tenths of a second with an SMG). SUCCESS the block is
+ * gone; FAILURE nothing of theirs in sight drops anything, it went out of
+ * sight, a team-mate came onto what would fall, SHOOT_SECS. */
+static const double SHOOT_SECS = 6.0;
+
+static int shoot_choose(bc_bot *b, const char *name, float reach)
+{
+	static int on[BC_FLOORS_MAX][3];
+	bc_engine *e = b->e;
+	const bl_player *me = bc_me(b);
+	const bc_nav_protect *ours = bc_parts_for(e, me->team);
+	const bc_blueprint *bp;
+	char full[48];
+	int k, best = 0, n_on;
+
+	if (!e->blueprints || (me->team != 1 && me->team != 2))
+		return 0;
+	snprintf(full, sizeof full, "%.40s@%d", name, me->team == 1 ? 2 : 1);
+	if (!(bp = bc_blueprint_get(e->blueprints, full)))
+		return 0;
+	n_on = bc_team_floors(b, on);
+	b->bld.n_cut = 0;
+	for (k = 0; k < bp->n; k++) {
+		const bc_bp_cell *c = &bp->cells[k];
+		float dx = (float)c->x + 0.5f - me->pos.x, dy = (float)c->y + 0.5f - me->pos.y, dz = (float)c->z + 0.5f - me->pos.z;
+		int n, mate;
+
+		if (!bc_map_solid(e->map, c->x, c->y, c->z) || (ours && bc_nav_protect_has(ours, c->x, c->y, c->z)) ||
+		    dx * dx + dy * dy + dz * dz > reach * reach || !line_hits(e, me->pos, c->x, c->y, c->z, NULL))
+			continue;
+		n = bc_cull_would_drop_on(e->map, e->cull, c->x, c->y, c->z, -1, -1, -1, on, n_on, &mate);
+		if (mate || n <= best)
+			continue;
+		best = n;
+		b->bld.cut[0].x = c->x; b->bld.cut[0].y = c->y; b->bld.cut[0].z = c->z;
+		b->bld.n_cut = 1;
+	}
+	return best;
+}
+
+/* THE TRIGGER ON A BLOCK: the gun out, loaded, and the round's line along
+ * the head (the server's ray: bc_lsd_cast_ray) meeting the block first */
+uint8_t bc_block_trigger(bc_bot *b, bl_vec3 ori)
+{
+	const bc_engine *e = b->e;
+	const bl_player *me = bc_me(b);
+	const bc_nav_node *v = &b->bld.cut[0];
+	float from[3], to[3];
+	int hit[3];
+
+	if (b->bld.n_cut < 1 || me->tool != BL_TOOL_GUN || me->mag == 0 || e->now < b->fight.reloading_until ||
+	    e->now < b->fight.fire_block_until || !e->have_map)
+		return 0;
+	from[0] = me->pos.x; from[1] = me->pos.y; from[2] = me->pos.z;
+	to[0] = from[0] + ori.x * 128.0f; to[1] = from[1] + ori.y * 128.0f; to[2] = from[2] + ori.z * 128.0f;
+	if (!bc_lsd_cast_ray(e->map, from, to, hit))
+		return 0;
+	return (hit[0] & 511) == v->x && (hit[1] & 511) == v->y && hit[2] == v->z ? BL_M_PRIMARY : 0;
+}
+
+bt_status bc_do_shoot_out(void *bot, const bt_args *a, float dt)
+{
+	bc_bot *b = bot;
+	bc_engine *e = b->e;
+	const bl_player *me = bc_me(b);
+	const bc_nav_node *v = &b->bld.cut[0];
+	bl_vec3 mark;
+
+	(void)dt;
+	if (a->count < 1 || !a->text[0] || !e->have_map || !e->cull) {
+		b->bld.started = 0;
+		return BT_FAILURE;
+	}
+	if (!b->bld.started) {
+		if (shoot_choose(b, a->text[0], a->count > 1 && a->num[1] > 0.0f ? a->num[1] : bc_gun_reach(b)) == 0)
+			return BT_FAILURE;
+		b->bld.started = 1;
+		b->bld.until = e->now + SHOOT_SECS;
+	} else if (cut_drops_mate(b)) {
+		b->bld.started = 0;
+		return BT_FAILURE;
+	}
+	if (!bc_map_solid(e->map, v->x, v->y, v->z)) {
+		b->bld.started = 0;
+		return BT_SUCCESS;
+	}
+	if (e->now >= b->bld.until || !line_hits(e, me->pos, v->x, v->y, v->z, &mark)) {
+		b->bld.started = 0;
+		return BT_FAILURE;
+	}
+	b->wish.move = BC_MOVE_NONE;
+	b->wish.tool = BL_TOOL_GUN;
+	b->wish.look = BC_LOOK_POINT;
+	b->wish.look_at = mark;
+	b->wish.hold_fire = 1;          /* (no man meanwhile: fire_at_will would turn the head) */
+	b->wish.fire_block = 1;
+	return BT_RUNNING;
 }
 
 /* --- fell <place> ---------------------------------------------------------

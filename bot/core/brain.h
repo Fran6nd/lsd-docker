@@ -92,6 +92,8 @@ typedef struct bc_wish {
 	uint8_t crouch, sneak, jump, sprint;
 	uint8_t hold_fire;      /* its errand fires at nobody on purpose (breaking contact,
 	                           a carrier's run): not even a man in sight (engine.c) */
+	uint8_t fire_block;     /* its errand fires at a block, bld.cut[0] (shoot_out), the
+	                           head on look_at: when the round's line meets it first */
 	int16_t fire_pid;       /* shoot him when the head is on him; -1 */
 	int16_t look_pid;
 	bl_vec3 goal;           /* GOTO */
@@ -633,6 +635,9 @@ int bc_floor_near(const bc_map *m, int x, int y, int z);
 void bc_fight_select(bc_bot *b);
 /* ACT: bursts, the mate in the line, the trigger. Returns the mouse bits. */
 uint8_t bc_fight_trigger(bc_bot *b, int on_target, float dist);
+/* the trigger on the block bld.cut[0] a word shoots out (shoot_out), the
+ * head along `ori`: when the round's line meets it first (skill_build.c) */
+uint8_t bc_block_trigger(bc_bot *b, bl_vec3 ori);
 /* A team-mate in the line of fire to a man `dist` off: 1 and the way to
  * step for a clear line (a unit across it, safe to walk), else 0 */
 int bc_fight_clear_line(const bc_bot *b, float dist, float *mx, float *my);

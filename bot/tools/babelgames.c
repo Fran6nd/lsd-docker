@@ -36,6 +36,10 @@
  *             dig_weakest) with the spade or a grenade, anybody else's
  *             grenade, a route's dig, another dig, a round (a bot's rounds
  *             wear blocks: brain_sim.h); or its own team;
+ *   shoot_out man-seconds running it (babel.bt's gunner, an SMG), the
+ *             blocks its rounds broke and the voxels that fell with them
+ *             (the collapse each answered), how many of those were stair
+ *             cuts, the men who died running it;
  *   rounds    blocks rounds broke, by who built them: the other team, or
  *             nobody (the map's, the world's) -- never the shooter's own;
  *             and where nobody's were: the platform, the hills (a column
@@ -98,6 +102,8 @@ static double high_s, plat_s, lived_s;
 enum { H_SPADE, H_NADE, H_OTHER_NADE, H_ROUTE, H_OTHER, H_ROUND, HOWS };
 static const char *const HOW[HOWS] = { "a raider's spade", "a raider's grenade", "another's grenade", "a route's dig", "another dig", "a round" };
 static int round_breaks[2];                 /* blocks rounds broke: nobody's, the other team's */
+static double so_secs;                      /* shoot_out: man-seconds running it */
+static int so_blocks, so_fell, so_died, so_cuts;     /* ...blocks its rounds broke, the voxels that fell with them, men dead running it */
 static int round_where[3];                  /* nobody's of them: the platform, the hills (solid down to the bottom), the rest (a laid stair's) */
 typedef struct { double at; int by, how, x, y; char ran[80]; } taken;     /* ran: what the bot that took it ran then */
 enum { TAKEN = 16 };
@@ -195,10 +201,25 @@ static int raiding(const bc_bot *b)
 	return strstr(r, "do dig_weakest") != NULL;
 }
 
+static int shooting_out(const bc_bot *b)
+{
+	char r[96];
+
+	if (!b) return 0;
+	runs(b, r, sizeof r);
+	return strstr(r, "do shoot_out") != NULL;
+}
+
 static void on_take(bs_sim *s, int by, int x, int y, int z, int action)
 {
 	const bc_bot *b = by >= 0 && by < MEN ? bc_engine_bot(s->e, by) : NULL;
 	taken *t = &took[tooks++ % TAKEN];
+
+	if (s->round_take && shooting_out(b)) {
+		/* (before the map has it: what its loss drops) */
+		so_blocks++;
+		so_fell += bc_cull_would_drop(s->truth, s->cull, x, y, z, -1, -1, -1);
+	}
 
 	if (s->round_take && bs_block_team(s, x, y, z) == 0) {
 		int zz = z + 1;
@@ -323,7 +344,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 	int i, k, t, had[2][2] = { { 0, 0 }, { 0, 0 } }, cut = 0, fell = 0, stale = 0, alive = 0, cells[2] = { -1, -1 };
 	team_game tg[2];
 	double whole[2] = { -1, -1 }, first_up[2] = { -1, -1 }, pick = -1, end[2], lng = 0;
-	static struct { char left[100]; int alive, raider, nades, floor[4][3], floors, high; double from, air, shot_at; int hp0, routed, dropped; float near, lx, ly, lz; int to[3], tok, tofloor; bc_v3 at; const taken *lost; int kept; taken lost_to; } m[MEN];
+	static struct { char left[100]; int alive, raider, nades, floor[4][3], floors, high; double from, air, shot_at; int hp0, routed, dropped, so; float near, lx, ly, lz; int to[3], tok, tofloor; bc_v3 at; const taken *lost; int kept; taken lost_to; } m[MEN];
 
 	memset(m, 0, sizeof m);
 	memset(tg, 0, sizeof tg);
@@ -452,7 +473,12 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 				bf_see(&trail[i], i, now, p->body.pos.x, p->body.pos.y, feet,
 				       feet < 1.5f ? 1 : (float)bw_ground(s, (int)p->body.pos.x, (int)p->body.pos.y) - feet >= 3.0f ? 0 : 2, r);
 			}
+			if (p->alive && b) {
+				m[i].so = shooting_out(b);
+				so_secs += m[i].so / 60.0;
+			}
 			if (m[i].alive && !p->alive) {
+				so_died += m[i].so;
 				if (p->hit_by == BL_NO_PLAYER) {
 					const taken *l = m[i].lost;
 
@@ -520,8 +546,11 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 					const taken *by = took_near(s->time, 0.05, t == 0 ? 180.0f : 331.0f, (float)bw_row(&st, w));
 
 					cut++;
-					if (by) cut_by[by->by >= 0 && by->by < MEN && s->p[by->by].team == t + 1][by->how]++;
-					else cut_unknown++;
+					if (by) {
+						cut_by[by->by >= 0 && by->by < MEN && s->p[by->by].team == t + 1][by->how]++;
+						so_cuts += by->how == H_ROUND && strstr(by->ran, "do shoot_out") != NULL;
+					} else
+						cut_unknown++;
 				}
 				had[t][w] = n;
 			}
@@ -709,6 +738,8 @@ int main(int argc, char **argv)
 	for (c = i = 0; i < HOWS; i++) c += cut_by[1][i];
 	printf("; by its own team %d\n", c);
 	if (cut_unknown) printf("      (%d of them by nobody seen)\n", cut_unknown);
+	printf("shoot_out: %.0f man-seconds running it; its rounds broke %d blocks and %d voxels fell with them, %d of them stair cuts; %d died running it\n",
+	       so_secs, so_blocks, so_fell, so_cuts, so_died);
 	printf("rounds: %d blocks broken by rounds -- %d the other team built, %d nobody (the map's, the world's)\n",
 	       round_breaks[0] + round_breaks[1], round_breaks[1], round_breaks[0]);
 	printf("  nobody's: the platform %d, the hills %d, the rest (a laid stair's) %d\n", round_where[0], round_where[1], round_where[2]);

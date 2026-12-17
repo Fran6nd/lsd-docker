@@ -298,6 +298,9 @@ For `do`. Each says what it answers: RUNNING while it goes on, SUCCESS or FAILUR
   - `place`: a [place](#places); must be given
   - `voxels`: a number; left out: 6: what is dug standing about the place -- the server's reach of 5, and a step
   - `item`: a word; left out: none: its grenades, else the spade
+- **`shoot_out <blueprint> [reach]`** -- break a structure of the OTHER team's with the gun, from where it stands: of the blocks of their blueprint (the gamemode's <name>@<their team>; none its own team builds too) within reach and in its sight (a face open to the air, in clear sight), the one whose loss drops the most -- the server's own collapse, run on the bot's map --, never one that drops a team-mate. Chosen when it starts. It stands, the gun on that face, and fires when the round's line meets the block first; a round wears a block as a client's does (100, healed 10 s after its last hit: a rifle's 50, an SMG's 34, a shotgun pellet's 22), and it fires at no man meanwhile. SUCCESS the block is gone; FAILURE nothing of theirs in sight drops anything, it went out of sight, a team-mate came onto what would fall, 6 s
+  - `blueprint`: a word; must be given
+  - `reach`: a number; left out: the gun's: how far off a block may be
 - **`fell <place>`** -- bring down what is under the place (a man on a tower, a roof, a wall), however thick, by cutting it through at one height with whoever of the team does the same: the height where the fewest blocks hold it up, each a block nobody else is at, with the spade, as dig_at digs. Whoever of its own stands on it falls too (`dig_weakest` spares them). RUNNING while there is something to cut; SUCCESS when the place is no longer up there; FAILURE no height can be cut: the land itself, blocks a zone or the server keeps, none a floor in reach sees
   - `place`: a [place](#places); must be given
 - **`reload`** -- reload now if the magazine is not full. SUCCESS asked, FAILURE nothing to do
