@@ -488,6 +488,66 @@ static void test_roof(void)
 	CHECK(down2 > 0.0 && down2 < 30.0 && hp2 == 100);
 }
 
+/* A SHOTGUN DOES NOT CAMP AT RANGE (the owner, 2026-12-17: "shotgun must
+ * never be campers or highly unlikely, they are not accurate enough"). The
+ * roof again, the routes' edits off but building allowed: stranded, each
+ * mode's tree has a man of the marksman's or the bold's character make his
+ * height a vantage (build_perch toward their base) and camp there. A
+ * rifle does; a shotgun holds where it is and watches, whatever its
+ * character. Four of each gun, one alone on the roof at a time. */
+static void stranded_pass(const char *tree, int gun, uint32_t seed, int *perch, int *watch)
+{
+	bs_sim *s = field(4, 200.5f, 300.5f);
+	char set[64], leaf[64];
+	int i;
+
+	bs_box(s, 226, 254, G - 14, 230, 258, G - 1, 1);
+	bs_box(s, 227, 255, G - 13, 229, 257, G - 1, 0);
+	bs_start(s);
+	snprintf(set, sizeof set, "tree=%s", tree);
+	bs_set(s, BL_NO_PLAYER, set);
+	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+	bs_set(s, BL_NO_PLAYER, "edit=none");
+	bs_add(s, 0, 1, 1, 6, gun, seed, 228.5f, 256.5f, 1, 0);
+	bc_body_place(&s->p[0].body, s->truth, 228.5f, 256.5f, G - 14, 0);
+	*perch = *watch = 0;
+	for (i = 0; i < 60 * 90; i++) {
+		bs_step(s);
+		if (i % 30) continue;
+		leaf_of(s, 0, leaf, sizeof leaf);
+		*perch += !strcmp(leaf, "build_perch") || !strcmp(leaf, "camp");
+		*watch += !strcmp(leaf, "hold");
+	}
+	bs_free(s);
+}
+
+static void test_shotgun_no_camp(void)
+{
+	static const char *const trees[4] = { "default", "tdm", "ctf", "babel" };
+	int t, k;
+
+	printf("stranded on a roof that can be built from: a rifle camps there, a shotgun does not\n");
+	for (t = 0; t < 4; t++) {
+		int rifle = 0, shot = 0, shot_watch = 0, all = 0;
+
+		for (k = 0; k < 4; k++) {
+			int perch, watch;
+
+			stranded_pass(trees[t], BL_GUN_RIFLE, 5300u + (uint32_t)k * 7919u, &perch, &watch);
+			rifle += perch > 0;
+			stranded_pass(trees[t], BL_GUN_SHOTGUN, 5300u + (uint32_t)k * 7919u, &perch, &watch);
+			shot += perch;
+			shot_watch += watch;
+			all += 180;
+		}
+		printf("  %-7s: %d of 4 rifles built a perch or camped; the shotguns: on build_perch or camp %d of %d half-seconds, holding %d\n",
+		       trees[t], rifle, shot, all, shot_watch);
+		CHECK(rifle >= 2);                      /* the scene is one where a camp is chosen */
+		CHECK(shot == 0);
+		CHECK(shot_watch > all / 2);            /* stranded, it watches from there */
+	}
+}
+
 /* 200 characters, nothing in sight: what each sets out to do */
 static void test_split(void)
 {
@@ -751,6 +811,7 @@ int main(void)
 	test_shut_in();
 	test_shut_in_one_goal();
 	test_roof();
+	test_shotgun_no_camp();
 	test_split();
 	test_twenty();
 	test_roles();

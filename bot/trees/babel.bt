@@ -364,19 +364,19 @@ select
 		if under_fire
 		do crouch 3
 	pick every=30 sticky=0.5 noise=0
-		option marksman always                # its height a vantage: a walkway toward their base, and camp there
+		option marksman gun_is rifle smg      # its height a vantage: a walkway toward their base, and camp there
 			select
 				seq
 					do build_perch enemy_base
 					do camp 60
 				do hold self 10
-		option aggression always x0.8
+		option aggression gun_is rifle smg x0.8   # the same: never a shotgun, no camper at range (the owner)
 			select
 				seq
 					do build_perch enemy_base
 					do camp 60
 				do hold self 10
-		option caution always x0.6
+		option caution always x0.6            # the careful, and a shotgun, stay where they are and watch
 			do hold self 10
 
 tree babel_also:
