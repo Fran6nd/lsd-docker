@@ -57,6 +57,9 @@ enum {
 	BC_DESTROY_MOST = 256,          /* the voxels of a structure `destroy` takes on at once */
 	BC_UNREACH_MAX = 16,        /* a team's memory of goals with no way to them */
 	BC_PERCH_MAX = 16,          /* a team's vantage points on this map */
+	BC_AMBUSH_MAX = 8,          /* a team's ambush spots by the enemy's spawn (skill_ambush.c) */
+	BC_APPROACH_MAX = 960,      /* the points of the enemy's way out of his spawn looked from (9 lanes of 106) */
+	BC_AMBUSH_RAYS = 32,        /* level rays from an ambush spot (skill_ambush.c) */
 	BC_COVER_R = 14,            /* the cover search's reach, columns */
 	BC_COVER_W = 2 * BC_COVER_R + 1,
 	BC_COVER_QUEUE = 660,
@@ -435,6 +438,23 @@ typedef struct bc_vantage {
 	double done_at;
 } bc_vantage;
 
+/* A place to wait in ambush by the enemy's spawn with a gun of short reach
+ * (skill_ambush.c says what passes): the spots kept, claimed as perches
+ * are, and the scan that finds them. */
+typedef struct bc_ambush {
+	bc_perch p[BC_AMBUSH_MAX];
+	bl_vec3 spawn, out;     /* the enemy's spawn and where he goes from it (this team's base), when scanned */
+	bl_vec3 app[BC_APPROACH_MAX];  /* eyes on his way out, looked from */
+	uint16_t napp, pad_;
+	int16_t x0, y0, x1, y1; /* the box scanned */
+	uint32_t k, map_seq;
+	uint32_t looked, close, seen_far, blind; /* floors looked at; of them close quarters; of those seen from
+	                           beyond reach on his way out, or seeing none of it within reach */
+	uint32_t walls[BC_AMBUSH_RAYS + 1]; /* floors looked at by how many of their rays met a wall within reach */
+	uint8_t started, done, pad2_[6];
+	double done_at;
+} bc_ambush;
+
 typedef struct bc_engine_stats {
 	uint32_t thinks, decisions, plans, plan_fails, replans, stuck;
 	uint32_t expansions;        /* in all */
@@ -533,6 +553,7 @@ struct bc_engine {
 	double hurt_at[BL_MAX_PLAYERS];
 	bc_unreach unreach[2][BC_UNREACH_MAX];
 	bc_vantage vantage[2];
+	bc_ambush ambush[2];        /* [team - 1]: its spots by the OTHER team's spawn */
 	float visit[2][BC_VISIT_N * BC_VISIT_N];    /* when a team's man was last in a cell; 0: never */
 
 	bc_itemdef idefs[BC_ITEMDEFS_MAX];
@@ -746,6 +767,19 @@ int bc_cover_view(bc_bot *b, bl_vec3 threat, int radius, float degrees);
 int bc_threat_place(bc_bot *b, bl_vec3 *out);
 /* Can an eye at `threat` see this bot's body as it stands? */
 int bc_exposed_to(const bc_bot *b, bl_vec3 threat);
+
+/* --- skill_ambush.c ---------------------------------------------------- */
+
+/* PLAN: the ambush scans, a few columns a think; a new map: forget. */
+void bc_ambush_think(bc_engine *e);
+void bc_ambush_map(bc_engine *e);
+/* the best free ambush spot for this bot (-1: none); `claim`: take it */
+int bc_ambush_pick(bc_bot *b, int claim);
+/* the reach that makes a spot close quarters: the shotgun's (the gun table) */
+float bc_ambush_reach(void);
+/* of `bearings` level bearings from a floor, how many meet a wall within
+ * that reach (a face 3 high over the ground followed out; skill_ambush.c) */
+int bc_ambush_walls(const bc_map *m, int x, int y, int z, int bearings);
 
 /* --- skill_tactics.c --------------------------------------------------- */
 

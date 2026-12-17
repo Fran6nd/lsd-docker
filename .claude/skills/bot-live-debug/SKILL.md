@@ -339,6 +339,22 @@ put 47 blocks off the stairs, 271 by shotguns in all against 242 before;
 SMGs' and rifles' figures moved by 10-20% with nothing of theirs changed,
 which is the noise of the line.
 
+WHERE A SHOTGUN MAY WAIT BY THE ENEMY'S SPAWN is `bot/tools/ambushscan.c`
+(`make -C bot tools`; run it from `bot/`, seconds): on each ground -- the
+tests' open field, walled yard and alley, modegames' town
+(`bot/tests/town_world.h`), babel's hills with platform and stairs (`-n`
+seeds, 8 by default) -- every floor within the shotgun's reach of each
+spawn, by how many of its 32 bearings meet a wall (a face 3 high over the
+ground followed out: skill_ambush.c's bar is 6/8), the same with 16 and 64
+bearings, and the engine's own scan there (floors, close quarters, seen
+from beyond reach, spots kept). Whether a ground has close quarters at all
+is the MAP's, never the mode's: on 2026-12-17 the hills had none (no
+ambush in babel), the town its most walled corners, the yard all of it. A
+new ground for the ambush is a scene there.
+
+    build/bin/ambushscan            # some 6 s
+    build/bin/ambushscan -n 32      # babel's hills, 32 seeds
+
 HOW LONG A MAN OUT OF REACH LASTS AGAINST ZOMBIES is `bot/tools/hordegames.c`
 (same use): 20 zombies, the man on each of the scenes of
 `bot/tests/zombie_scene.h` (pillars, towers, a house, a wall, a deck he is

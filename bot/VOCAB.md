@@ -177,6 +177,8 @@ For `option <trait> <score>`: 0 to 1, how much the situation calls for the optio
 - **`rumour`** -- how fresh the freshest rumour of the enemy is -- a noise it heard, a team-mate's sighting, the team's last meeting -- that is over 10 away and it has not just been to: 1 just now, 0 none
 - **`vantage [rifle|smg|shotgun]...`** -- 1 when the team knows a perch nobody has claimed (high, a long view toward the enemy, a way up) and its gun is one of those named (any, when none is)
   - `gun`: one of `rifle|smg|shotgun`; may be given several times; left out: any gun
+- **`ambush [rifle|smg|shotgun]...`** -- 1 when the team knows an ambush spot by the enemy's spawn nobody has claimed (close quarters: a wall -- a face 3 high, not a slope -- within a shotgun's reach on 3 ways round in 4; out of sight of his way out until he is within that reach, and on it) and its gun is one of those named (any, when none is). The map makes them: with none, 0
+  - `gun`: one of `rifle|smg|shotgun`; may be given several times; left out: any gun
 - **`carrying_intel`** -- 1 while it carries the other team's intel
 - **`their_intel_home`** -- 1 while the other team's intel lies where the server put it
 - **`their_intel_dropped`** -- 1 while it lies where a carrier fell
@@ -402,6 +404,7 @@ on this map): the word that was given it then says so by its answer.
 - **`enemy_area`** -- where the enemy is expected: `hot`, else his base
 - **`rumour`** -- the freshest rumour of the enemy (the score `rumour`)
 - **`vantage`** -- the best free perch for its gun
+- **`ambush`** -- the best free ambush spot by the enemy's spawn (see the score `ambush`)
 - **`own_base`** -- its team's base
 - **`enemy_base`** (or `their_base`) -- the other team's base
 - **`own_intel`** (or `our_intel`) -- its team's intel, where it is now

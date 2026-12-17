@@ -699,6 +699,15 @@ static float s_vantage(void *bot, const bt_args *a)
 	return bc_perch_pick(b, 0) >= 0 ? 1.0f : 0.0f;
 }
 
+static float s_ambush(void *bot, const bt_args *a)
+{
+	bc_bot *b = bot;
+
+	if (!gun_named(b, a, 1) || bc_in_harmful_water(b))
+		return 0.0f;
+	return bc_ambush_pick(b, 0) >= 0 ? 1.0f : 0.0f;
+}
+
 
 static int obj_is(void *bot, int own, int state) { return bc_obj_state(bot, own) == state; }
 static int c_carrying_intel(void *bot, const bt_args *a) { (void)a; return bc_carrying(bot); }
@@ -1059,6 +1068,7 @@ static const word WORDS[] = {
 	{ VK_S, "flank_open", NOARGS, "1 when the enemy's area (where the team last met him, else his base) is over 45 away and it has not just flanked", NULL, s_flank_open, NULL, NULL, NULL },
 	{ VK_S, "rumour", NOARGS, "how fresh the freshest rumour of the enemy is -- a noise it heard, a team-mate's sighting, the team's last meeting -- that is over 10 away and it has not just been to: 1 just now, 0 none", NULL, s_rumour, NULL, NULL, NULL },
 	{ VK_S, "vantage", 1, { ONE_NOTE_REP("gun", "rifle|smg|shotgun", "any gun") }, "1 when the team knows a perch nobody has claimed (high, a long view toward the enemy, a way up) and its gun is one of those named (any, when none is)", NULL, s_vantage, NULL, NULL, NULL },
+	{ VK_S, "ambush", 1, { ONE_NOTE_REP("gun", "rifle|smg|shotgun", "any gun") }, "1 when the team knows an ambush spot by the enemy's spawn nobody has claimed (close quarters: a wall -- a face 3 high, not a slope -- within a shotgun's reach on 3 ways round in 4; out of sight of his way out until he is within that reach, and on it) and its gun is one of those named (any, when none is). The map makes them: with none, 0", NULL, s_ambush, NULL, NULL, NULL },
 	{ VK_A, "crouch", 1, { NNOTE("secs", "the flinch: 0.3 to 1 s by its caution, once for a burst of fire") }, "down where it stands, turned to what shot at it, shooting if it sees him. With no time said it is the flinch: 0.3 to 1 s by character, once for a burst of fire (asked again it succeeds at once)", NULL, NULL, bc_do_crouch, bc_do_cover_stop, NULL },
 	{ VK_A, "take_cover", 3, { ONE_OPT("where", "any|in_view", "any"), NOPT("steps", 12.0f), NOPT("degrees", 120.0f) }, "to the best cover from what threatens it (near, well hidden, a way out behind, no team-mate in it), within that many steps walked (default 12), moving with its head on the threat (backing, sidestepping: never turning its back), turned to him before it sets off; there crouched if the cover is low, facing the threat, peeking to fire -- rarely and long for the careful, hardly stopping for the bold. `any`: cover in any direction; with none in reach, crouched where it stands, turned to the threat. `in_view`: only cover within that cone (default 120 degrees, the whole angle) about the bearing to the threat -- ahead or across, as it faces him -- and FAILURE at once with none (the tree then has it face him: `crouch`). SUCCESS after its time there (0.8 to 14 s by character); FAILURE with no threat", NULL, NULL, bc_do_take_cover, bc_do_cover_stop, NULL },
 	{ VK_A, "advance_by_cover", 2, { PLACE_OPT("enemy"), NOPT_NOTE("radius", 3.0f, "at the enemy, with no radius said: its own fighting distance") }, "toward a place (default: the enemy) from cover to cover, a pause at each by character; a run where no cover gains ground. SUCCESS there (at a man: at its own fighting distance); FAILURE no such place, no way", NULL, NULL, bc_do_advance_by_cover, bc_do_cover_stop, NULL },

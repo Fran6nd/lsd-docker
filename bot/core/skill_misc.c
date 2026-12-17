@@ -119,7 +119,7 @@ int bc_enemy_group(bc_bot *b, int n, float radius, bl_vec3 *out)
  * editor's schema are written from it; the compiler refuses a place that
  * is not here). The enum is the table's order. */
 enum { PL_SELF, PL_ENEMY, PL_GROUP, PL_LAST_SEEN, PL_NOISE, PL_THREAT, PL_SEARCH, PL_PING, PL_CALLER,
-       PL_ORDER, PL_MATE, PL_LEADER, PL_COVER, PL_HOT, PL_ENEMY_AREA, PL_RUMOUR, PL_VANTAGE,
+       PL_ORDER, PL_MATE, PL_LEADER, PL_COVER, PL_HOT, PL_ENEMY_AREA, PL_RUMOUR, PL_VANTAGE, PL_AMBUSH,
        PL_OWN_BASE, PL_ENEMY_BASE, PL_OWN_INTEL, PL_ENEMY_INTEL, PL_THIEF, PL_CARRIER, PL_INTERCEPT,
        PL_FAR_SHOOTER, PL_COUNT };
 
@@ -141,6 +141,7 @@ static const struct { const char *name, *alias, *doc; } PLACES[PL_COUNT] = {
 	{ "enemy_area", NULL, "where the enemy is expected: `hot`, else his base" },
 	{ "rumour", NULL, "the freshest rumour of the enemy (the score `rumour`)" },
 	{ "vantage", NULL, "the best free perch for its gun" },
+	{ "ambush", NULL, "the best free ambush spot by the enemy's spawn (see the score `ambush`)" },
 	{ "own_base", NULL, "its team's base" },
 	{ "enemy_base", "their_base", "the other team's base" },
 	{ "own_intel", "our_intel", "its team's intel, where it is now" },
@@ -245,6 +246,13 @@ int bc_place_of(bc_bot *b, const char *name, bl_vec3 *out)
 		return bc_enemy_area(b, out);
 	case PL_RUMOUR:
 		return bc_rumour(b, out) > 0.0f;
+	case PL_AMBUSH:
+		i = bc_ambush_pick(b, 0);
+		if (i < 0 || team < 1 || team > 2) return 0;
+		out->x = (float)e->ambush[team - 1].p[i].n.x + 0.5f;
+		out->y = (float)e->ambush[team - 1].p[i].n.y + 0.5f;
+		out->z = (float)e->ambush[team - 1].p[i].n.z - 2.25f;
+		return 1;
 	case PL_VANTAGE:
 		i = bc_perch_pick(b, 0);
 		if (i < 0 || team < 1 || team > 2) return 0;

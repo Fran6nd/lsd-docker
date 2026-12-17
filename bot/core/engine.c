@@ -804,6 +804,7 @@ int bc_engine_map(bc_engine *e, const uint8_t *vxl, size_t bytes, uint32_t map_s
 	memset(e->nades, 0, sizeof e->nades);
 	e->nnades = 0;
 	bc_tactics_map(e);
+	bc_ambush_map(e);
 	memset(e->obj, 0, sizeof e->obj);
 	memset(e->lead, 0, sizeof e->lead);
 	e->lead_at = 0.0;
@@ -3114,6 +3115,7 @@ void bc_engine_think(bc_engine *e, const bl_world *world, bl_intent *intents,
 	if (e->have_map) {
 		bc_movers_plan(e);
 		bc_tactics_think(e);
+		bc_ambush_think(e);
 	}
 
 	/* ACT */

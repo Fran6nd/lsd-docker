@@ -22,41 +22,23 @@
  * fired and hits; the engine's stale share, its mean, the worst game, the
  * longest stretch; who camps by gun and what it gets him (campgun.h); and
  * the walking back and forth (backforth.h). */
-#include "../tests/brain_sim.h"
+#include "../tests/town_world.h"
 #include "backforth.h"
 #include "campgun.h"
 #include <unistd.h>
 
-enum { MEN = 2 * 32, GAMES = 256, G = 50 };
+enum { MEN = 2 * 32, GAMES = 256 };
 
 static int caps, kills[2], shots, hits;
 static double stale_s[GAMES], longest;
 static char longest_why[160];
 static bf_man trail[MEN];
 
-static int ground(int x, int y)
-{
-	return 40 + (int)(3.0 * sin(x / 17.0) * cos(y / 23.0) + 1.5 * sin((x + y) / 9.0));
-}
-
 static bs_sim *field(int men, int ctf)
 {
-	bs_sim *s = bs_new(G, men);
-	int i, x, y;
+	bs_sim *s = bs_new(TW_G, men);
 
-	for (y = 140; y < 372; y++)
-		for (x = 140; x < 372; x++) bs_box(s, x, y, ground(x, y), x, y, G - 1, 1);
-	for (i = 0; i < 11 * 13; i++) {
-		int gx = i % 11, gy = i / 11, h = (gx * 7 + gy * 13 + gx * gy) % 5, g;
-
-		x = 192 + gx * 13 + h; y = 176 + gy * 13 + (h * 3) % 5;
-		g = ground(x, y);
-		if ((gx + gy) % 2) bs_box(s, x, y, g - 4, x, y + 7, g + 4, 1);
-		else bs_box(s, x, y, g - 4, x + 7, y, g + 4, 1);
-	}
-	s->have_tents = 1;
-	s->tent[0].x = 180.5f; s->tent[0].y = 256.5f; s->tent[0].z = (float)ground(180, 256) - 2.25f;
-	s->tent[1].x = 330.5f; s->tent[1].y = 256.5f; s->tent[1].z = (float)ground(330, 256) - 2.25f;
+	tw_lay(s);
 	if (ctf) bs_ctf(s, 172, 262, 178, 268, 332, 244, 338, 250);
 	return s;
 }
