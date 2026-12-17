@@ -49,9 +49,8 @@ static int zoned(const bc_bot *b, int x, int y, int z, int dig)
 /* THE ROOM TO CLIMB A STRUCTURE THROUGH: is the voxel in what a body needs
  * over a part of a structure the team builds (bc_parts_for) -- the three
  * voxels it stands in, and the one its head rises through as it steps up
- * from there? A part itself is not: the structure is built as it is drawn. */
-enum { CLIMB_ROOM = 4 };
-
+ * from there (nav.h, BC_NAV_PARTS_ROOM: the routes build nothing in it
+ * either)? A part itself is not: the structure is built as it is drawn. */
 static int in_climb_room(bc_engine *e, int team, int x, int y, int z)
 {
 	const bc_nav_protect *parts = bc_parts_for(e, team);
@@ -59,7 +58,7 @@ static int in_climb_room(bc_engine *e, int team, int x, int y, int z)
 
 	if (!parts || bc_nav_protect_has(parts, x, y, z))
 		return 0;
-	for (k = 1; k <= CLIMB_ROOM; k++)
+	for (k = 1; k <= BC_NAV_PARTS_ROOM; k++)
 		if (bc_nav_protect_has(parts, x, y, z + k))
 			return 1;
 	return 0;

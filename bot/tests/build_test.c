@@ -1294,6 +1294,47 @@ static void test_corridor_top(void)
 	bs_free(s);
 }
 
+/* THE ROOM OVER A STRUCTURE IS NO ROUTE'S TO BUILD IN: the corridor laid
+ * but for its last two steps, and a man on its top sent to the platform
+ * (`go_to`, edit=all: his route may build its way). The way up from
+ * there is a step and a pillar in the room over the corridor's floor --
+ * which would shut it for everybody who climbs it after him; whatever way
+ * he takes, nothing is built in that room (nav.h, BC_NAV_PARTS_ROOM). */
+static void test_corridor_room(void)
+{
+	bs_sim *s = tower_field();
+	int i, x, y, z, fl, n, k, len = 0, room = 0;
+	char *text = calloc(1, 1 << 16), *msg;
+
+	printf("the corridor's room: a man on its top sent to the platform builds nothing over its floor\n");
+	for (n = 0; corridor_cell(n, &x, &y, &z, &fl); n++) {
+		len += snprintf(text + len, (1 << 16) - (size_t)len, "%s%d %d %d%s", n ? "; " : "", x, y, z, fl ? " floor" : "");
+		if (x <= SX0 - 2)
+			bs_box(s, x, y, z, x, y, z, 1);
+	}
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "edit=all");
+	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+	msg = malloc((size_t)len + 32);
+	sprintf(msg, "blueprint.stair@1=%s", text);
+	bs_set(s, BL_NO_PLAYER, msg);
+	free(msg); free(text);
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo go_to @deck 1\n\twait 1\n");
+	say_place(s, "deck", 210.5f, (float)SY + 0.5f, (float)PZ - 2.25f);
+	bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, 411u, (float)(SX0 - 2) + 0.5f, (float)SY + 0.5f, 1, 0);
+	for (i = 0; i < 60 * 40; i++) {
+		s->p[0].blocks = 50;
+		bs_step(s);
+	}
+	for (k = 0; k <= base_k(); k++)
+		for (z = step_z(k) - 3; z < step_z(k); z++)
+			room += z >= 0 && bc_map_solid(s->truth, SX0 - k, SY, z) && !is_corridor_cell(SX0 - k, SY, z);
+	printf("  blocks in the room over its floors %d; at %.1f %.1f feet %.1f\n", room, s->p[0].body.pos.x, s->p[0].body.pos.y,
+	       bc_body_feet(&s->p[0].body));
+	CHECK(room == 0);
+	bs_free(s);
+}
+
 /* Ours cut in the middle by the other team: what stood above fell. The
  * script names the next missing step from the ground, as babel_plus does,
  * and the builders lay it again. */
@@ -1680,6 +1721,7 @@ int main(void)
 	test_blueprint();
 	test_corridor();
 	test_corridor_top();
+	test_corridor_room();
 	test_focus();
 	test_far_man();
 	test_brace();

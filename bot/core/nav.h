@@ -273,6 +273,12 @@ int bc_nav_zoned(const bc_nav_zone *zones, int n, int team, int x, int y, int z,
 /* Voxels the server refused to let somebody edit, learned one at a time.
  * A bit per column first, so the common answer ("no") is one load. */
 enum { BC_NAV_PROTECT_MAX = 1024 };
+/* THE ROOM TO CLIMB A STRUCTURE THROUGH, over each of its parts: the
+ * three voxels a body stands in on it and the one its head rises through
+ * as it steps up from there. Nothing is built in it but the structure's
+ * own parts (policy.parts; skill_build.c's links and props) */
+enum { BC_NAV_PARTS_ROOM = 4 };
+
 typedef struct bc_nav_protect {
 	uint64_t colbits[BC_MAP_XY / 64];
 	uint32_t n;
@@ -346,7 +352,11 @@ typedef struct bc_nav_policy {
 	 * is to lay itself (its exact goal's floor; x -1: none). Nor does it
 	 * dig a voxel against one of them: what holds a structure up is that,
 	 * and a dig through it takes the structure down (the bot's follower
-	 * makes no dig that would drop any of it: skill_move.c) */
+	 * makes no dig that would drop any of it: skill_move.c). Nor does it
+	 * build in the room over one (BC_NAV_PARTS_ROOM): a block there stops
+	 * the structure for everybody who climbs it (build_test's corridor:
+	 * a route from its top to the platform's edge put a step and a pillar
+	 * in the room over its floor, and the corridor was shut there) */
 	const bc_nav_protect *parts;
 	bc_nav_node parts_but;
 	/* only `parts_but` may be built: a word that stands on a floor it
