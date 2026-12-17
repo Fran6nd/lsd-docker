@@ -78,6 +78,9 @@
 --     personality. The engine runs the same cull on its own copy of the
 --     map from the BLOCK events (core/cull.c).
 --   * a spade hit on a player: silent by design, no sound event.
+--   * a block a round broke (a destroy by a man with his gun in hand, a
+--     client's or a bot's): its BLOCK event, no dig sound -- a DIG "by"
+--     him at the block would place him there; his noise is the shot.
 --   * footsteps: no event; the engine derives them from the world.
 --   * who scoped: C's mouse bit 2 is real for bots too (set through
 --     on_mouse_input); bit 1 is never set for a bot, because that would
@@ -297,7 +300,10 @@ local function block_event(pos, type, from)
 	e.x, e.y, e.z, e.action, e.by = pos.x, pos.y, pos.z, type, by;
 	e.color = type == 0 and color_int(get_map_block_color(pos)) or 0;
 	push(2, by, e, 12);
-	if (by ~= NO_PLAYER or type == 3) then
+	-- (a block a round broke -- a destroy by a man with his gun in hand, a
+	-- client's or a bot's -- is no dig: a DIG "by" him here would place him
+	-- at the block; his noise is the shot, heard where he stands)
+	if ((by ~= NO_PLAYER or type == 3) and not (type == 1 and by ~= NO_PLAYER and get_tool(by) == 2)) then
 		sound(by, pos.x + 0.5, pos.y + 0.5, pos.z + 0.5,
 			type == 0 and 3 or type == 3 and 5 or 2);
 	end

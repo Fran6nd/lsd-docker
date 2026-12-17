@@ -12,7 +12,11 @@
  *   - healed 10 s after its last hit; z 62 never worn;
  *   - a destroy the mode refuses is refused, and asked again at the next hit;
  *   - and from a trigger: a man with a rifle at a wall of the other team's,
- *     a block gone after two rounds, the blocks rounds broke counted. */
+ *     a block gone after two rounds, the blocks rounds broke counted;
+ *   - a block a round broke is no dig: no DIG sound "by" the shooter at the
+ *     block, which would place him there (his noise is the shot, heard where
+ *     he stands); a spade's take still sounds one -- as lib_botlink's
+ *     block_event (tests/botlink_test.lua). */
 #include "brain_sim.h"
 
 static int checks, failed;
@@ -27,6 +31,27 @@ static int hits(bs_sim *s, int pid, int gun, int x, int y, int z, int n)
 	s->p[pid].gun = gun;
 	for (k = 0; k < n; k++) sent += bs_round_on_block(s, pid, x, y, z, 1);
 	return sent;
+}
+
+/* the BLOCK events and the DIG sounds pushed since `from` */
+static void told_since(const bs_sim *s, size_t from, int *blocks, int *digs)
+{
+	size_t at = from;
+
+	*blocks = *digs = 0;
+	while (at + sizeof(bl_record) <= s->ev_len) {
+		bl_record r;
+
+		memcpy(&r, s->ev + at, sizeof r);
+		if (r.type == BL_EV_BLOCK) ++*blocks;
+		if (r.type == BL_EV_SOUND) {
+			bl_ev_sound e;
+
+			memcpy(&e, s->ev + at + sizeof r, sizeof e);
+			*digs += e.kind == BL_S_DIG;
+		}
+		at += sizeof r + (((size_t)r.size - sizeof r + 3) & ~(size_t)3);
+	}
 }
 
 static void put(bs_sim *s, int x, int y, int z, int team)
@@ -45,7 +70,7 @@ static int keep(bs_sim *s, int by, int x, int y, int z, int action)
 int main(void)
 {
 	bs_sim *s = bs_new(G, 4);
-	int k, broke = 0;
+	int k, broke = 0, blocks, digs;
 
 	printf("a round on a block, as lib_bot wears it\n");
 	s->may_edit = keep;
@@ -100,6 +125,22 @@ int main(void)
 	printf("  broken after %d rounds; rounds broke %d of the other team's, %d nobody's\n", broke, s->round_breaks[1], s->round_breaks[0]);
 	CHECK(broke == 2);
 	CHECK(s->round_breaks[1] >= 1 && s->round_breaks[0] == 0);
+
+	printf("a block a round broke is no dig; a spade's is\n");
+	s->ev_len = 0;                      /* (what the engine was not given yet: not this test's) */
+	put(s, 110, 130, 30, 2);
+	s->p[0].tool = BL_TOOL_GUN;
+	CHECK(hits(s, 0, BL_GUN_RIFLE, 110, 130, 30, 2) == 1 && !bc_map_solid(s->truth, 110, 130, 30));
+	told_since(s, 0, &blocks, &digs);
+	printf("  a round's: %d BLOCK, %d DIG\n", blocks, digs);
+	CHECK(blocks == 1 && digs == 0);
+	s->ev_len = 0;
+	put(s, 111, 130, 30, 2);
+	s->p[0].tool = BL_TOOL_SPADE;
+	CHECK(bs_take(s, 0, 111, 130, 30, BL_B_DESTROY) == 1);
+	told_since(s, 0, &blocks, &digs);
+	printf("  a spade's: %d BLOCK, %d DIG\n", blocks, digs);
+	CHECK(blocks == 1 && digs == 1);
 	bs_free(s);
 	printf("%d checks, %d failed\n", checks, failed);
 	return failed != 0;

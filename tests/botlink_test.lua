@@ -529,6 +529,21 @@ on_block_action(0, {x = 131, y = 130, z = 40}, 2);
 evs = engine_events();
 bs = of(evs, 2);
 check(#bs == 1 and as(bs[1], "bl_ev_block").action == 2 and as(of(evs, 6)[1], "bl_ev_sound").kind == 2, "a spade 3x: action 2 and a dig sound");
+-- a block a round broke -- a destroy by a man with his gun in hand, a
+-- client's or a bot's (lib_bot's bot_round_on_block) -- is no dig: a DIG
+-- "by" him at the block would place him there; his noise is the shot,
+-- heard where he stands. A spade's destroy still is one.
+SOLID[key(132, 130, 40)] = true; SOLID[key(133, 130, 40)] = true;
+P[0].tool = 2;
+on_block_action(0, {x = 132, y = 130, z = 40}, 1);
+evs = engine_events();
+check(#of(evs, 2) == 1 and as(of(evs, 2)[1], "bl_ev_block").by == 0 and #of(evs, 6) == 0,
+	"a block a round broke (a destroy with the gun in hand): its BLOCK event, no dig sound", #of(evs, 6));
+P[0].tool = 0;
+on_block_action(0, {x = 133, y = 130, z = 40}, 1);
+evs = engine_events();
+check(#of(evs, 2) == 1 and #of(evs, 6) == 1 and as(of(evs, 6)[1], "bl_ev_sound").kind == 2,
+	"a spade's destroy: its BLOCK event and a dig sound");
 block_action({x = 140, y = 140, z = 40}, 3, 0);
 evs = engine_events();
 check(#of(evs, 2) == 0 and #of(evs, 6) == 1 and as(of(evs, 6)[1], "bl_ev_sound").kind == 5, "a grenade blast that took nothing: a BLAST sound only");

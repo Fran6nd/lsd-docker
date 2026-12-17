@@ -300,7 +300,11 @@ static inline void bs_block(bs_sim *s, int by, int x, int y, int z, int action)
 	e.by = (uint8_t)by;
 	bs_push(s, BL_EV_BLOCK, by, &e, sizeof e);
 	at.x = (float)x + 0.5f; at.y = (float)y + 0.5f; at.z = (float)z + 0.5f;
-	if (by != BL_NO_PLAYER || action == BL_B_GRENADE)
+	/* (a block a round broke -- a destroy by a man with his gun in hand --
+	 * is no dig: a DIG "by" him here would place him at the block; his
+	 * noise is the shot, heard where he stands. lib_botlink's block_event) */
+	if ((by != BL_NO_PLAYER || action == BL_B_GRENADE) &&
+	    !(action == BL_B_DESTROY && by >= 0 && by < BL_MAX_PLAYERS && s->p[by].tool == BL_TOOL_GUN))
 		bs_sound(s, by, at, action == BL_B_BUILD ? BL_S_BUILD : action == BL_B_GRENADE ? BL_S_BLAST : BL_S_DIG);
 }
 
