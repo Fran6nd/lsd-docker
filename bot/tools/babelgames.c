@@ -56,7 +56,8 @@
  *             the floor he left was gone by his death; a route's jumps:
  *             how many, how many missed (landed 3 or more below the step's
  *             end, or died in the air), how many of those died, and how far
- *             the missed who lived dropped; how many were taken off high
+ *             the missed who lived dropped, and what the missed ran as they
+ *             took off and how (the same words as a fall's), high up or not; how many were taken off high
  *             up, and the engine's plans and replans. BG_FALLS=1 prints
  *             each of them on stderr: where he left from, the step he was
  *             on and whether its end held a floor (in the truth and in the
@@ -116,6 +117,7 @@ static int kept_gone[2];            /* the same falls: the floor he left gone by
 typedef struct { char name[72][100]; int n[72], count; } tallies;
 static tallies left_how;            /* falls with the floor still there: what he ran as he left it, how */
 static tallies own_how;             /* falls whose floor his own team took: what that man ran as he took it */
+static tallies miss_how;            /* a route's jumps missed (dead in the air or not): what he ran as he took off, how, and whether high up */
 
 static void tally_add(tallies *t, const char *name)
 {
@@ -125,6 +127,18 @@ static void tally_add(tallies *t, const char *name)
 	if (i == 72) return;
 	if (i == t->count) snprintf(t->name[t->count++], sizeof t->name[0], "%.99s", name);
 	t->n[i]++;
+}
+
+/* the `most` commonest of t, under its title */
+static void tally_print(const tallies *t, const char *title, int most)
+{
+	int order[72], i, j, c;
+
+	for (i = 0; i < t->count; i++) order[i] = i;
+	for (i = 1; i < t->count; i++)
+		for (j = i; j > 0 && t->n[order[j]] > t->n[order[j - 1]]; j--) { c = order[j]; order[j] = order[j - 1]; order[j - 1] = c; }
+	printf("%s\n", title);
+	for (i = 0; i < t->count && i < most; i++) printf("    %4d  %s\n", t->n[order[i]], t->name[order[i]]);
 }
 
 static int by_time(const void *a, const void *b) { double d = *(const double *)a - *(const double *)b; return d < 0 ? -1 : d > 0; }
@@ -360,7 +374,13 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 				float lz = bc_body_feet(&p->body);
 
 				jumps[0]++; jumps_high += m[i].high;
-				if (lz >= (float)m[i].to[2] + 2.0f) { jumps[1]++; jumps[3] += (int)(lz - m[i].lz); }
+				if (lz >= (float)m[i].to[2] + 2.0f) {
+					char how[112];
+
+					jumps[1]++; jumps[3] += (int)(lz - m[i].lz);
+					snprintf(how, sizeof how, "%.90s%s", m[i].left, m[i].high ? ", high up" : "");
+					tally_add(&miss_how, how);
+				}
 			}
 			if (!p->alive || p->body.airborne) continue;
 			m[i].air = -1.0;
@@ -437,7 +457,13 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 					const taken *l = m[i].lost;
 
 					fell++;
-					if (m[i].air >= 0.0 && (m[i].tok == BC_NAV_JUMP || m[i].tok == BC_NAV_RUNJUMP)) { jumps[0]++; jumps[1]++; jumps[2]++; }
+					if (m[i].air >= 0.0 && (m[i].tok == BC_NAV_JUMP || m[i].tok == BC_NAV_RUNJUMP)) {
+						char how[112];
+
+						jumps[0]++; jumps[1]++; jumps[2]++;
+						snprintf(how, sizeof how, "%.90s%s, dead", m[i].left, m[i].high ? ", high up" : "");
+						tally_add(&miss_how, how);
+					}
 					if (m[i].kept) {
 						fell_kept++; tally_add(&left_how, m[i].left);
 						kept_lost[m[i].dropped == 1 ? 0 : m[i].dropped == 2 ? 1 : 2]++;
@@ -695,6 +721,8 @@ int main(int argc, char **argv)
 	printf("  a route's jumps high up (12 or more over the ground): %d; the engine's plans %.0f, replans %.0f\n", jumps_high, plans_n, replans_n);
 	printf("  a route's jumps: %d, missed (landed 3 or more below its end, or dead in the air) %d, dead %d; the missed alive dropped %.1f voxels on average\n",
 	       jumps[0], jumps[1], jumps[2], jumps[1] > jumps[2] ? (double)jumps[3] / (jumps[1] - jumps[2]) : 0.0);
+	if (miss_how.count)
+		tally_print(&miss_how, "  a route's jumps missed, what he ran as he took off and how:", 14);
 	if (fell_kept)
 		printf("  the floor still there, his route in the air: dropped as stale %d, dropped otherwise %d, kept or none %d\n", kept_lost[0], kept_lost[1], kept_lost[2]);
 	if (fell_kept)
@@ -702,26 +730,11 @@ int main(int argc, char **argv)
 		       kept_kind[0], kept_kind[1], kept_kind[2], kept_kind[3]);
 	if (fell_kept)
 		printf("  the floor still there as he left it: gone by his death %d, there still %d\n", kept_gone[1], kept_gone[0]);
-	if (fell_kept) {
-		/* the commonest first */
-		int order[72], j;
-
-		for (i = 0; i < left_how.count; i++) order[i] = i;
-		for (i = 1; i < left_how.count; i++)
-			for (j = i; j > 0 && left_how.n[order[j]] > left_how.n[order[j - 1]]; j--) { c = order[j]; order[j] = order[j - 1]; order[j - 1] = c; }
-		printf("  the floor still there, what he ran as he left it and how:\n");
-		for (i = 0; i < left_how.count && i < 14; i++) printf("    %4d  %s\n", left_how.n[order[i]], left_how.name[order[i]]);
-	}
-	if (own_how.count) {
+	if (fell_kept)
+		tally_print(&left_how, "  the floor still there, what he ran as he left it and how:", 14);
+	if (own_how.count)
 		/* the floor taken by his own team: what the man who took it ran then */
-		int order[72], j;
-
-		for (i = 0; i < own_how.count; i++) order[i] = i;
-		for (i = 1; i < own_how.count; i++)
-			for (j = i; j > 0 && own_how.n[order[j]] > own_how.n[order[j - 1]]; j--) { c = order[j]; order[j] = order[j - 1]; order[j - 1] = c; }
-		printf("  the floor taken by his own team, what the man who took it ran:\n");
-		for (i = 0; i < own_how.count && i < 14; i++) printf("    %4d  %s\n", own_how.n[order[i]], own_how.name[order[i]]);
-	}
+		tally_print(&own_how, "  the floor taken by his own team, what the man who took it ran:", 14);
 	printf("up high: %.0f man-minutes of %.0f lived (%.0f on the platform), %.2f falls a minute of them\n", high_s / 60, lived_s / 60, plat_s / 60,
 	       high_s > 0 ? 60 * falls / high_s : 0.0);
 	printf("stale: mean %.2f%%, worst game %.2f%%, longest %.0f s: %s\n", ss / n, sm, longest, longest_why);

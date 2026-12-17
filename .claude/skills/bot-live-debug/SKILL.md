@@ -242,7 +242,10 @@ the fall alone at full health, wounded first), and whether the floor he
 left was gone by his death; and a line on a route's jumps (made, missed --
 landed 3 or more below the step's end --, dead of it, the drop of the
 missed who lived; how many high up; the engine's plans and replans): more
-falls from more jumps, or from jumps missed more.
+falls from more jumps, or from jumps missed more. Under it, what the
+missed ran as they took off and how, and whether high up: whether more
+misses are one skill's (a change that sends builders up the structure)
+or spread over all of them.
 `BG_FALLS=1` prints each such fall on stderr,
 with the step he was on and whether its end held a floor in the truth and in
 the engine's map -- to tell a missed jump from a floor taken.
