@@ -30,12 +30,12 @@ static const bc_level_row LEVELS[10] = {
 	{ 0.95f, 0.90f, 0.66f, 0.88f, 0.95f, 0.96f, 0.95f, 0.95f }
 };
 
-/* aosbot AI.cpp:77-93 (WeaponProfile) and Ammo.cpp; the interval is the
- * server's (lib_bot WEAPON.fire) */
+/* aosbot AI.cpp:77-93 (WeaponProfile) and Ammo.cpp; the interval and the
+ * spread are the server's (lib_bot WEAPON.fire, WEAPON.spread) */
 static const bc_gun_row GUNS[3] = {
-	{ 120.0f, 0.50f, 0.15f, 0.35f, 0.50f, 1.10f, 2.5f, 10 },   /* rifle */
-	{  80.0f, 0.10f, 0.35f, 0.80f, 0.40f, 0.90f, 2.5f, 30 },   /* smg */
-	{  35.0f, 1.00f, 0.10f, 0.20f, 0.70f, 1.40f, 0.5f, 6 }     /* shotgun: a shell */
+	{ 120.0f, 0.50f, 0.15f, 0.35f, 0.50f, 1.10f, 2.5f, 10, 0.006f },   /* rifle */
+	{  80.0f, 0.10f, 0.35f, 0.80f, 0.40f, 0.90f, 2.5f, 30, 0.012f },   /* smg */
+	{  35.0f, 1.00f, 0.10f, 0.20f, 0.70f, 1.40f, 0.5f, 6, 0.024f }     /* shotgun: a shell */
 };
 
 const bc_level_row *bc_level(int level)

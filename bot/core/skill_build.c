@@ -611,7 +611,7 @@ static int cut_drops_mate(bc_bot *b)
  * once (`pair`: may this voxel beside a candidate go with it) is asked for
  * pairs only when no voxel alone drops anything: a voxel and one beside
  * it, the dearer of the two its price. A cut counts that drops at least
- * `least` voxels. Into b->bld.cut and n_cut; returns what it drops, 0 for
+ * `least` voxels (0: any voxel it can cut, the most dropping first). Into b->bld.cut and n_cut; returns what it drops, 0 for
  * none. */
 typedef struct cut_ask cut_ask;
 struct cut_ask {
@@ -619,6 +619,8 @@ struct cut_ask {
 	int (*pair)(bc_bot *b, int x, int y, int z);
 	int (*how)(bc_bot *b, const cut_ask *q, int x, int y, int z);
 	int least;
+	int top;                /* the cheapest price there is: an equal of a cut at it is
+	                           not priced (0: not known) */
 	/* the candidates' own: a ball about a voxel, or a blueprint's cells */
 	int ax, ay, az, r, cx, cy, cz;
 	const bc_blueprint *bp;
@@ -647,7 +649,8 @@ static int cut_choose(bc_bot *b, cut_ask *q, void (*restart)(cut_ask *q))
 					continue;
 				n = pass ? bc_cull_would_drop_on(e->map, e->cull, x, y, z, wx, wy, wz, on, n_on, &mate)
 				         : bc_cull_would_drop_on(e->map, e->cull, x, y, z, -1, -1, -1, on, n_on, &mate);
-				if (mate || n < q->least || (found && n < best))
+				if (mate || n < q->least || (found && n < best) ||
+				    (found && n == best && q->top && best_how >= q->top))
 					continue;       /* (a team-mate stands on what would fall) */
 				how = q->how ? q->how(b, q, x, y, z) : 1;
 				if (how && pass && q->how) {
@@ -770,39 +773,41 @@ static bt_status from_afar(bc_bot *b, const bc_nav_node *v, bl_vec3 at, int r, h
 	return BT_RUNNING;
 }
 
-bt_status bc_do_dig_weakest(void *bot, const bt_args *a, float dt)
+/* its gun's rounds take the block from where it stands: a face of it in
+ * sight (the point to aim at, in *mark), a round to fire, within its gun's
+ * reach and as near as its rounds land on the block they are aimed at --
+ * the gun's spread within half a block (a rifle's 83, an SMG's 41, a
+ * shotgun's 20: past that a shell's pellets go round it) */
+static int gun_takes(bc_bot *b, int x, int y, int z, bl_vec3 *mark)
 {
-	bc_bot *b = bot;
+	const bl_player *me = bc_me(b);
+	float dx = (float)x + 0.5f - me->pos.x, dy = (float)y + 0.5f - me->pos.y, dz = (float)z + 0.5f - me->pos.z;
+	float reach = bc_gun_reach(b), lands = 0.5f / bc_gun(me->gun)->spread;
+
+	if (lands < reach)
+		reach = lands;
+
+	return (me->mag > 0 || me->reserve > 0) && dx * dx + dy * dy + dz * dz <= reach * reach &&
+	       line_hits(b->e, me->pos, x, y, z, mark);
+}
+
+/* TAKING OUT THE CUT CHOSEN (bld.cut), block by block, the cheapest way
+ * it has: the item named, a grenade -- both from where it stands, at a
+ * block in its sight --, its gun's rounds (`gun`: from where it stands, a
+ * block in sight in its reach: bc_block_trigger), the item or a grenade
+ * from a place that will do, gone to; else the spade from a stand. Within
+ * EDIT_SECS of the cut's start or the last blast. RUNNING at it; SUCCESS
+ * the cut is down (or a block of it dug); FAILURE out of time, no stand. */
+static bt_status cut_out(bc_bot *b, const char *item, int gun)
+{
 	bc_engine *e = b->e;
 	const bl_player *me = bc_me(b);
-	const char *item = a->count > 2 && a->text[2] && a->text[2][0] ? a->text[2] : NULL;
-	bl_vec3 p;
 	bt_status r = BT_SUCCESS;
-	int k, with_item, with_grenade;
+	int k, with_item;
 
-	(void)dt;
-	if (a->count < 1 || !bc_place_of(b, a->text[0], &p) || !e->have_map || !e->cull) {
-		b->bld.started = 0;
-		return BT_FAILURE;
-	}
-	with_item = item && bc_item_count(b, item) > 0;
-	with_grenade = me->grenades > 0;
-	if (!b->bld.started) {
-		if (choose_cut(b, p, a->count > 1 && a->num[1] > 0.0f ? (int)(a->num[1] + 0.5f) : 6, with_item, with_grenade) == 0)
-			return BT_FAILURE;
-		b->bld.started = 1;
-		b->bld.dx = -1;             /* which voxel of the cut it stands for: none yet */
-		b->bld.blast = 0;
-		b->bld.afar = 0;
-		b->bld.until = e->now + EDIT_SECS;
-	} else if (cut_drops_mate(b)) {
-		/* a team-mate came onto what it would drop: not this cut, now */
-		b->bld.started = 0;
-		return BT_FAILURE;
-	}
 	for (k = 0; k < b->bld.n_cut; k++) {
 		const bc_nav_node *v = &b->bld.cut[k];
-		bl_vec3 c, face;
+		bl_vec3 c, face, mark;
 
 		if (!bc_map_solid(e->map, v->x, v->y, v->z))
 			continue;
@@ -844,6 +849,16 @@ bt_status bc_do_dig_weakest(void *bot, const bt_args *a, float dt)
 				return BT_RUNNING;
 			}
 		}
+		if (gun && k == 0 && b->nade.phase == 0 && gun_takes(b, v->x, v->y, v->z, &mark)) {
+			/* rounds, from where it stands (bc_block_trigger: cut[0]) */
+			b->wish.move = BC_MOVE_NONE;
+			b->wish.tool = BL_TOOL_GUN;
+			b->wish.look = BC_LOOK_POINT;
+			b->wish.look_at = mark;
+			b->wish.hold_fire = 1;
+			b->wish.fire_block = 1;
+			return BT_RUNNING;
+		}
 		with_item = item && bc_item_count(b, item) > 0;
 		if (b->bld.afar <= FAR_TRIES && (with_item || me->grenades > 0)) {
 			bt_status t = from_afar(b, v, c, with_item ? 48 : 36, with_item ? line_hits : arc_hits);
@@ -862,6 +877,40 @@ bt_status bc_do_dig_weakest(void *bot, const bt_args *a, float dt)
 		r = edit_voxel(b, NULL, v->x, v->y, v->z, 0, EDIT_SECS);
 		break;
 	}
+	return r;
+}
+
+bt_status bc_do_dig_weakest(void *bot, const bt_args *a, float dt)
+{
+	bc_bot *b = bot;
+	bc_engine *e = b->e;
+	const bl_player *me = bc_me(b);
+	const char *item = a->count > 2 && a->text[2] && a->text[2][0] ? a->text[2] : NULL;
+	bl_vec3 p;
+	bt_status r;
+	int with_item, with_grenade;
+
+	(void)dt;
+	if (a->count < 1 || !bc_place_of(b, a->text[0], &p) || !e->have_map || !e->cull) {
+		b->bld.started = 0;
+		return BT_FAILURE;
+	}
+	with_item = item && bc_item_count(b, item) > 0;
+	with_grenade = me->grenades > 0;
+	if (!b->bld.started) {
+		if (choose_cut(b, p, a->count > 1 && a->num[1] > 0.0f ? (int)(a->num[1] + 0.5f) : 6, with_item, with_grenade) == 0)
+			return BT_FAILURE;
+		b->bld.started = 1;
+		b->bld.dx = -1;             /* which voxel of the cut it stands for: none yet */
+		b->bld.blast = 0;
+		b->bld.afar = 0;
+		b->bld.until = e->now + EDIT_SECS;
+	} else if (cut_drops_mate(b)) {
+		/* a team-mate came onto what it would drop: not this cut, now */
+		b->bld.started = 0;
+		return BT_FAILURE;
+	}
+	r = cut_out(b, item, 0);
 	if (r == BT_RUNNING)
 		return r;
 	b->bld.started = 0;
@@ -991,6 +1040,196 @@ bt_status bc_do_shoot_out(void *bot, const bt_args *a, float dt)
 	b->wish.hold_fire = 1;          /* (no man meanwhile: fire_at_will would turn the head) */
 	b->wish.fire_block = 1;
 	return BT_RUNNING;
+}
+
+/* --- destroy <place> [voxels] [item] --------------------------------------
+ *
+ * Taking down a structure of the other team's (the owner, 17 Dec: "ability
+ * to ask team to destroy a structure"), all of it, not one cut. THE
+ * STRUCTURE: the blocks the other team built (bc_block_team) within
+ * `voxels` of the place (2: a ping is on a surface, the block behind it),
+ * and every block of theirs joined to those face to face -- a bunker, a
+ * tower, a stair, however it stands --, at most BC_DESTROY_MOST, found
+ * when it starts (past that, the rest of it is not this call's: the call
+ * ends with its part down, and the next one finds what is left of it
+ * about the place). Never a block of its own team's, the map's, or one a
+ * zone keeps its hands off. Each block in turn, by the shared chooser
+ * (cut_choose): the one whose loss drops the most of it first, then the
+ * rest one by one, of equals the cheapest, then the nearest the place;
+ * taken out the cheapest way it has (cut_out): the item named, a grenade,
+ * its gun's rounds from where it stands, the item or a grenade from a
+ * place it goes to, the spade. A block it cannot take out is left. RUNNING
+ * at it; SUCCESS none of it stands; FAILURE nothing of theirs there, or
+ * what is left it cannot take out. A ping it answers is answered when it
+ * ends. */
+
+/* the team a voxel's builder is the other one of: a block of the other
+ * team's it may take out */
+static int theirs(const bc_bot *b, int x, int y, int z)
+{
+	int t = bc_me(b)->team;
+
+	return (t == 1 || t == 2) && bc_block_team(b->e, x, y, z) == 3 - t && z < BC_MAP_GROUND_Z && !zoned(b, x, y, z, 1);
+}
+
+static int part_has(const bc_bot *b, int x, int y, int z)
+{
+	int i;
+
+	for (i = 0; i < b->dst.n; i++)
+		if (b->dst.part[i].x == x && b->dst.part[i].y == y && b->dst.part[i].z == z)
+			return 1;
+	return 0;
+}
+
+static void part_add(bc_bot *b, int x, int y, int z)
+{
+	if (b->dst.n >= BC_DESTROY_MOST || !theirs(b, x, y, z) || part_has(b, x, y, z))
+		return;
+	b->dst.part[b->dst.n].x = (int16_t)x; b->dst.part[b->dst.n].y = (int16_t)y; b->dst.part[b->dst.n].z = (int16_t)z;
+	b->dst.n++;
+}
+
+/* the structure about the place, into b->dst: how many voxels */
+static int structure_at(bc_bot *b, bl_vec3 at, int r)
+{
+	static const int8_t d[6][3] = { {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1} };
+	int ax = (int)floorf(at.x), ay = (int)floorf(at.y), az = (int)floorf(at.z), x, y, z, i, k;
+
+	b->dst.n = 0;
+	for (z = az - r; z <= az + r; z++)
+		for (y = ay - r; y <= ay + r; y++)
+			for (x = ax - r; x <= ax + r; x++)
+				if ((x - ax) * (x - ax) + (y - ay) * (y - ay) + (z - az) * (z - az) <= r * r)
+					part_add(b, x, y, z);
+	for (k = 0; k < b->dst.n && b->dst.n < BC_DESTROY_MOST; k++)
+		for (i = 0; i < 6; i++)
+			part_add(b, b->dst.part[k].x + d[i][0], b->dst.part[k].y + d[i][1], b->dst.part[k].z + d[i][2]);
+	return b->dst.n;
+}
+
+static void part_restart(cut_ask *q)
+{
+	q->k = 0;
+}
+
+/* its blocks still standing that it can get at: a face open to the air */
+static int part_next(bc_bot *b, cut_ask *q, int v[3])
+{
+	while (q->k < b->dst.live) {
+		const bc_nav_node *c = &b->dst.part[q->k++];
+
+		if (!theirs(b, c->x, c->y, c->z) || !open_face(b->e->map, c->x, c->y, c->z))
+			continue;
+		v[0] = c->x; v[1] = c->y; v[2] = c->z;
+		return 1;
+	}
+	return 0;
+}
+
+/* 2 from where it stands (the item in sight, a grenade that lands on it,
+ * its gun's rounds), 1 the spade from a stand, 0 not */
+static int part_how(bc_bot *b, const cut_ask *q, int x, int y, int z)
+{
+	if ((q->with_item && in_sight(b, x, y, z)) || (q->with_grenade && grenade_takes(b, x, y, z, NULL)) ||
+	    gun_takes(b, x, y, z, NULL))
+		return 2;
+	return edit_stand(b, NULL, x, y, z, 0) ? 1 : 0;
+}
+
+/* a voxel of it given up: not chosen again (to the end of the list, past
+ * `live`), still counted as standing */
+static void part_drop(bc_bot *b, int x, int y, int z)
+{
+	int i;
+
+	for (i = 0; i < b->dst.live; i++)
+		if (b->dst.part[i].x == x && b->dst.part[i].y == y && b->dst.part[i].z == z) {
+			bc_nav_node t = b->dst.part[i];
+
+			b->dst.part[i] = b->dst.part[--b->dst.live];
+			b->dst.part[b->dst.live] = t;
+			return;
+		}
+}
+
+static int part_left(const bc_bot *b)
+{
+	int i, n = 0;
+
+	for (i = 0; i < b->dst.n; i++)
+		n += theirs(b, b->dst.part[i].x, b->dst.part[i].y, b->dst.part[i].z);
+	return n;
+}
+
+bt_status bc_do_destroy(void *bot, const bt_args *a, float dt)
+{
+	bc_bot *b = bot;
+	bc_engine *e = b->e;
+	const bl_player *me = bc_me(b);
+	const char *place = a->count > 0 ? a->text[0] : NULL;
+	const char *item = a->count > 2 && a->text[2] && a->text[2][0] ? a->text[2] : NULL;
+	bl_vec3 p;
+	bt_status r;
+
+	(void)dt;
+	if (!place || !bc_place_of(b, place, &p) || !e->have_map || !e->cull) {
+		b->dst.on = 0;
+		b->bld.started = 0;
+		bc_ping_answered(b, place);
+		return BT_FAILURE;
+	}
+	if (!b->dst.on) {
+		if (structure_at(b, p, a->count > 1 && a->num[1] > 0.0f ? (int)(a->num[1] + 0.5f) : 2) == 0) {
+			bc_ping_answered(b, place);
+			return BT_FAILURE;
+		}
+		b->dst.on = 1;
+		b->dst.live = b->dst.n;
+		b->bld.started = 0;
+	}
+	if (b->bld.started && cut_drops_mate(b))
+		b->bld.started = 0;         /* a team-mate came onto what it would drop: another */
+	if (!b->bld.started) {
+		cut_ask q;
+
+		memset(&q, 0, sizeof q);
+		q.next = part_next;
+		q.how = part_how;
+		q.least = 0;
+		q.top = 2;
+		q.with_item = item && bc_item_count(b, item) > 0;
+		q.with_grenade = me->grenades > 0;
+		cut_choose(b, &q, part_restart);
+		if (b->bld.n_cut == 0) {
+			int left = part_left(b);
+
+			b->dst.on = 0;
+			bc_ping_answered(b, place);
+			return left ? BT_FAILURE : BT_SUCCESS;
+		}
+		b->bld.n_cut = 1;
+		b->bld.started = 1;
+		b->bld.dx = -1;
+		b->bld.blast = 0;
+		b->bld.afar = 0;
+		b->bld.until = e->now + EDIT_SECS;
+	}
+	r = cut_out(b, item, 1);
+	if (r == BT_RUNNING)
+		return r;
+	b->bld.started = 0;
+	if (r == BT_FAILURE)
+		part_drop(b, b->bld.cut[0].x, b->bld.cut[0].y, b->bld.cut[0].z);
+	return BT_RUNNING;              /* the next block, at its next tick */
+}
+
+void bc_do_destroy_stop(void *bot, const bt_args *a)
+{
+	bc_bot *b = bot;
+
+	b->dst.on = 0;
+	bc_do_build_stop(bot, a);
 }
 
 /* --- fell <place> ---------------------------------------------------------

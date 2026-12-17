@@ -94,10 +94,12 @@ typedef struct bc_level_row {
 const bc_level_row *bc_level(int level);
 
 /* A gun's handling: reach, the server's interval between rounds, burst
- * and gap (seconds), magazine. */
+ * and gap (seconds), magazine; its spread (lib_bot WEAPON.spread: each
+ * component of a round's way off by up to that, at random). */
 typedef struct bc_gun_row {
 	float reach, interval, burst_min, burst_max, gap_min, gap_max, reload_secs;
 	int mag;
+	float spread;
 } bc_gun_row;
 
 const bc_gun_row *bc_gun(int gun);
@@ -169,6 +171,8 @@ bt_status bc_do_build_at(void *bot, const bt_args *a, float dt);
 bt_status bc_do_dig_at(void *bot, const bt_args *a, float dt);
 bt_status bc_do_dig_weakest(void *bot, const bt_args *a, float dt);
 bt_status bc_do_shoot_out(void *bot, const bt_args *a, float dt);
+bt_status bc_do_destroy(void *bot, const bt_args *a, float dt);
+void bc_do_destroy_stop(void *bot, const bt_args *a);
 bt_status bc_do_fell(void *bot, const bt_args *a, float dt);
 bt_status bc_do_build_cover(void *bot, const bt_args *a, float dt);
 bt_status bc_do_build_part(void *bot, const bt_args *a, float dt);

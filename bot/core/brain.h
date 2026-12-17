@@ -54,6 +54,7 @@ enum {
 	                               board keeps them in its key (routes.h) */
 	BC_SEARCH_MAX = 4,
 	BC_CHANGE_CELLS = 2048,
+	BC_DESTROY_MOST = 256,          /* the voxels of a structure `destroy` takes on at once */
 	BC_UNREACH_MAX = 16,        /* a team's memory of goals with no way to them */
 	BC_PERCH_MAX = 16,          /* a team's vantage points on this map */
 	BC_COVER_R = 14,            /* the cover search's reach, columns */
@@ -319,6 +320,9 @@ typedef struct bc_bot {
 	         /* stands it found no way to, lately: skipped by the next
 	          * stand search (edit_stand), for another */
 	         bc_nav_node nostand[4]; double nostand_until[4]; uint8_t nostand_k, pad2_[7]; } bld;    /* build_at, dig_at, build_perch, dig_weakest, fell (skill_build.c) */
+	/* destroy: the structure it takes down (the other team's blocks, joined
+	 * face to face, at most BC_DESTROY_MOST), and whether one is under way */
+	struct { uint8_t on, pad_; int16_t n, live; bc_nav_node part[BC_DESTROY_MOST]; } dst;   /* part[live..n): given up */
 	bc_cover_q cq;
 	struct { uint8_t phase, crouch, tries, peeking, has_peek, view, pad_[2];
 	         double until, peek_at, peek_until, seen_since, go_since, asked_at; bl_vec3 goal, peek; } tc;
