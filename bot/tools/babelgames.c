@@ -82,7 +82,14 @@
  *             and at hand, on the way to one (named, a route), one named
  *             and no route, none --; and what the stair's builders (the
  *             tree babel_stair_up) run when they hold no part (its guard
- *             at the top: no part they could take);
+ *             at the top: no part they could take); the climb's edge of
+ *             its `stair` (its next step: the first part left that a body
+ *             stands on, as build_part has it): a second at a time, claimed
+ *             by a man within 5 of it or farther, named only, free, or held
+ *             back (no face, a body in it, a part under it to come); and
+ *             its claims, where the man was as he took it (how far, on
+ *             what, in its line or outside its walls, below or level) and
+ *             how each ended (laid, he died, let go);
  *   while a team's stair is not whole, what its living men ran: the action
  *             with the tree it is written in;
  *   by team   in the games where one team had a whole stair and the other
@@ -343,6 +350,143 @@ static int bq_free_parts(const bs_sim *s, const bw_stairs *st, int team)
 	return n;
 }
 
+
+/* THE CLIMB'S EDGE of a team's `stair` blueprint, as the engine has it
+ * (its map, its blueprint, its men's slots; skill_build.c's build_part
+ * says the same in its own words): the first part left -- not solid, not
+ * marked bad -- that a body stands on (a floor or the riser under one: the
+ * climb's next step; a corridor's wall is none). Its state a second:
+ * claimed (a slot naming it, claimed within 2 s) by a man within 5 of it
+ * or farther; named only (a man on his way); free; or held back -- no
+ * solid face beside it, a body in it, a part still to come under it in
+ * its column. And each claim of it: where the man was when he took it,
+ * how it ended. -1 for none. */
+enum { ED_NEAR, ED_FAR, ED_NAMED, ED_FREE, ED_NOFACE, ED_BODY, ED_BELOW, ED_STATES };
+static double ed_secs[ED_STATES], ed_all;
+static tallies ed_claims;
+static double ed_held, ed_held_far;
+static struct { int edge, holder, close; double t0; char where[64]; } ed_cl[2];
+
+static int ed_stood_on(const bc_blueprint *bp, int x, int y, int z)
+{
+	int i, part = 0;
+
+	if (!bp->floors)
+		return 1;
+	for (i = 0; i < bp->n; i++) {
+		const bc_bp_cell *c = &bp->cells[i];
+
+		if (c->x != x || c->y != y)
+			continue;
+		if (c->floor && (c->z == z || c->z == z - 1))
+			return 1;
+		part |= c->z == z;
+	}
+	return !part;
+}
+
+static int ed_edge(const bs_sim *s, const bc_blueprint *bp)
+{
+	int i;
+
+	for (i = 0; i < bp->n; i++) {
+		const bc_bp_cell *c = &bp->cells[i];
+
+		if (!bc_map_solid(s->e->map, c->x, c->y, c->z) && s->e->now >= c->bad_until && ed_stood_on(bp, c->x, c->y, c->z))
+			return i;
+	}
+	return -1;
+}
+
+static float ed_dist(const bs_player *p, const bc_bp_cell *c)
+{
+	float dx = (float)c->x + 0.5f - p->body.pos.x, dy = (float)c->y + 0.5f - p->body.pos.y, dz = (float)c->z + 0.5f - p->body.pos.z;
+
+	return sqrtf(dx * dx + dy * dy + dz * dz);
+}
+
+/* where a man is, against the part: how far, on what, in which line, how high */
+static void ed_where(const bs_sim *s, const bs_player *p, const bc_blueprint *bp, const bc_bp_cell *c, char *out, size_t n)
+{
+	int fx = (int)floorf(p->body.pos.x), fy = (int)floorf(p->body.pos.y), fz = (int)floorf(bc_body_feet(&p->body) + 0.5f);
+	int lat = abs(fy - c->y), dz = fz - c->z, i, on = -1;
+	float d = ed_dist(p, c);
+
+	for (i = 0; i < bp->n && on < 0; i++)
+		if (bp->cells[i].x == fx && bp->cells[i].y == fy && bp->cells[i].z == fz) on = i;
+	snprintf(out, n, "%s, %s, %s, %s", d <= 3.0f ? "within 3" : d <= 5.0f ? "3-5" : d <= 10.0f ? "5-10" : "past 10",
+	         p->body.airborne ? "in the air" : !bw_solid(s, fx, fy, fz) ? "nothing under" : on < 0 ? "on no part of it"
+	         : ed_stood_on(bp, fx, fy, fz) ? "on its step" : "on its wall",
+	         lat == 0 ? "in its line" : lat == 1 ? "a wall's line" : "outside its walls", dz > 3 ? "below" : dz < -1 ? "above" : "level");
+}
+
+static void ed_end(bs_sim *s, int t, const bc_blueprint *bp)
+{
+	char r[100];
+	const bc_bp_cell *c;
+	int h = ed_cl[t].holder;
+
+	if (h < 0)
+		return;
+	c = &bp->cells[ed_cl[t].edge];
+	snprintf(r, sizeof r, "%.50s | %s%s", ed_cl[t].where, ed_cl[t].close ? "" : "never within 3, ",
+	         bc_map_solid(s->e->map, c->x, c->y, c->z) ? "laid" : !s->p[h].alive ? "he died" : "let go");
+	tally_add(&ed_claims, r);
+	ed_cl[t].holder = -1;
+}
+
+/* a team's edge, every 10 ticks while its stair is not whole */
+static void ed_look(bs_sim *s, int t, int men, int whole)
+{
+	char bn[16], want[40];
+	const bc_blueprint *bp;
+	const bc_bp_cell *c;
+	int e, i, holder = -1, named = 0, j, below = 0, face = 0;
+	float d = 0.0f;
+	static const int F[6][3] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
+
+	snprintf(bn, sizeof bn, "stair@%d", t + 1);
+	if (!s->e->blueprints || !(bp = bc_blueprint_get(s->e->blueprints, bn)))
+		return;
+	e = whole ? -1 : ed_edge(s, bp);
+	if (e >= 0) {
+		snprintf(want, sizeof want, "%s#%d", bn, e);
+		for (i = 0; i < men; i++) {
+			const bc_bot *b = bc_engine_bot(s->e, i);
+
+			if (!b || !s->p[i].alive || strcmp(b->slot.name, want))
+				continue;
+			if (s->e->now - b->slot.at <= 2.0)
+				holder = i;
+			else
+				named = 1;
+		}
+	}
+	if (ed_cl[t].holder >= 0 && (ed_cl[t].holder != holder || ed_cl[t].edge != e))
+		ed_end(s, t, bp);
+	if (e < 0)
+		return;
+	c = &bp->cells[e];
+	if (holder >= 0) {
+		d = ed_dist(&s->p[holder], c);
+		if (ed_cl[t].holder < 0) {
+			ed_cl[t].holder = holder; ed_cl[t].edge = e; ed_cl[t].close = 0; ed_cl[t].t0 = s->time;
+			ed_where(s, &s->p[holder], bp, c, ed_cl[t].where, sizeof ed_cl[t].where);
+		}
+		ed_cl[t].close |= d <= 3.0f;
+		ed_held += 10.0 / 60.0;
+		ed_held_far += d > 5.0f ? 10.0 / 60.0 : 0.0;
+	}
+	for (j = 0; j < 6 && !face; j++)
+		face = bc_map_solid(s->e->map, c->x + F[j][0], c->y + F[j][1], c->z + F[j][2]);
+	for (j = 0; j < e && !below; j++)
+		below = bp->cells[j].x == c->x && bp->cells[j].y == c->y && bp->cells[j].z > c->z &&
+		        !bc_map_solid(s->e->map, bp->cells[j].x, bp->cells[j].y, bp->cells[j].z);
+	ed_secs[holder >= 0 ? (d <= 5.0f ? ED_NEAR : ED_FAR) : named ? ED_NAMED : !face ? ED_NOFACE
+	        : bc_body_in(s->e, NULL, c->x, c->y, c->z) ? ED_BODY : below ? ED_BELOW : ED_FREE] += 10.0 / 60.0;
+	ed_all += 10.0 / 60.0;
+}
+
 /* the guns a team carries, over and over */
 static const uint8_t *guns;
 static int nguns;
@@ -396,6 +540,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 	bw_tell(s, &st);
 	s->respawn = 5.0;
 	s->on_take = on_take;
+	ed_cl[0].holder = ed_cl[1].holder = -1;
 	for (i = 0; i < 2 * team_size; i++) {
 		int team = i < team_size ? 1 : 2, j = i % team_size;
 
@@ -580,6 +725,9 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 				had[t][w] = n;
 			}
 		}
+		if (k % 10 == 0)
+			for (t = 0; t < 2; t++)
+				ed_look(s, t, 2 * team_size, bw_whole(s, t + 1, 0, &st) || bw_whole(s, t + 1, 1, &st));
 		if (k % 60 != 0) continue;
 		for (t = 0; t < 2; t++) {
 			int whole_now = bw_whole(s, t + 1, 0, &st) || bw_whole(s, t + 1, 1, &st), nb = 0, idle = 0, on = 0;
@@ -711,6 +859,14 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 		       seed, whole[0], whole[1], 100 * end[0], 100 * end[1], first_up[0], first_up[1], s->caps[1], s->caps[2],
 		       s->kills[1] + s->kills[2], fell, cut, stale_s[game], lng);
 	replans_n += s->e->stats.replans; plans_n += s->e->stats.plans;
+	for (t = 0; t < 2; t++) {
+		char bn[16];
+		const bc_blueprint *bp;
+
+		snprintf(bn, sizeof bn, "stair@%d", t + 1);
+		if (s->e->blueprints && (bp = bc_blueprint_get(s->e->blueprints, bn)))
+			ed_end(s, t, bp);
+	}
 	bs_free(s);
 	return 1;
 }
@@ -813,6 +969,13 @@ int main(int argc, char **argv)
 		       bq_at[0] / bq_secs, bq_at[1] / bq_secs, bq_at[2] / bq_secs, bq_at[3] / bq_secs);
 		if (bq_idle.count)
 			tally_print(&bq_idle, "  the stair's builders holding no part, what they ran (man-seconds):", 8);
+		if (ed_all > 0) {
+			printf("  the climb's edge of a stair (its next step: the first part left that a body stands on), %.0f team-seconds: claimed by a man within 5 of it %.0f%%, farther %.0f%%; named only %.0f%%; free %.0f%%; no face %.0f%%; a body in it %.0f%%; a part under it to come %.0f%%\n",
+			       ed_all, 100 * ed_secs[ED_NEAR] / ed_all, 100 * ed_secs[ED_FAR] / ed_all, 100 * ed_secs[ED_NAMED] / ed_all, 100 * ed_secs[ED_FREE] / ed_all,
+			       100 * ed_secs[ED_NOFACE] / ed_all, 100 * ed_secs[ED_BODY] / ed_all, 100 * ed_secs[ED_BELOW] / ed_all);
+			printf("  its claims: held %.0f s, %.0f s of it by a man farther than 5\n", ed_held, ed_held_far);
+			tally_print(&ed_claims, "  its claims, where the man was as he took it | how it ended:", 10);
+		}
 		if (rp_cuts > 0)
 			printf("repairs: %.0f cuts; in the 30 s after one, steps back %.1f; its builders %.1f from the cut; its men on the stair's steps %.1f, of them not building %.1f\n",
 			       rp_cuts, rp_back / rp_cuts, rp_dist_n ? rp_dist / rp_dist_n : -1.0, rp_on / (rp_secs > 0 ? rp_secs : 1), rp_idle / (rp_secs > 0 ? rp_secs : 1));

@@ -263,6 +263,17 @@ they hold no part: their guard at the stair's top is a man with no part
 he could take. `-k corridor` / `-k straight` force the stair kind (the
 server's babel_stairs is random: half the games each).
 
+Under `builders`, the climb's edge: the stair's next step (the first part
+left that a body stands on, as build_part has it), a second at a time --
+claimed by a man within 5 of it or farther, named only, free, or held back
+(no face, a body in it, a part under it to come) -- and its claims: where
+the man was as he took it and how each ended. A stair whose steps are one
+line (a corridor: its walls wait on its floors) goes as fast as its edge is
+climbed; time it spends free or claimed from afar is time the whole stair
+waits. Item 46 found there a man on the ground outside a corridor's walls
+holding its next step from below (a name that kept another part's claim),
+29% of the time, while the man on the top step had nothing to take.
+
 `by team` sets the two teams against each other in the games where one
 had a whole stair and the other not: builders at once, blocks laid on its
 stairs and lost from them, its stairs cut, its men dead, its best stair a
