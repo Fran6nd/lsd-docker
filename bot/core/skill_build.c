@@ -1557,8 +1557,15 @@ static bt_status build_part_tick(bc_bot *b, const bt_args *a, float dt)
 			return BT_RUNNING;
 		}
 		if (!claimed && !part_near(b, c)) {
+			/* named, not claimed: the claim of the part it held before
+			 * (laid a moment ago, its slot.at fresh) is no claim of this
+			 * one (babel, corridor: men on the ground who had just put a
+			 * wall held the climb's next step from below, outside its
+			 * walls, 1934 of 2918 s it was held, while the man on the top
+			 * step had nothing to take; build_test, corridor edge far) */
 			snprintf(b->slot.name, sizeof b->slot.name, "%s", name);
 			b->slot.since = e->now;
+			b->slot.at = e->now - 1e9;
 		}
 
 		/* somebody else standing in it: another part meanwhile, this one

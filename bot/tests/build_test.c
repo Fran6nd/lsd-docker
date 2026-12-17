@@ -1335,6 +1335,70 @@ static void test_corridor_room(void)
 	bs_free(s);
 }
 
+/* THE CLIMB'S EDGE, NOT CLAIMED FROM AFAR: the corridor laid but its top
+ * ten steps and the walls of its lower half; one builder on its top step,
+ * four on the ground at its foot putting the walls. A builder's slot
+ * names a part on the way to it and claims it only within reach
+ * (part_near); a part named afar must not carry the claim of the one laid
+ * a moment before. (babel, corridor, 2026-12-17: the climb's next step
+ * held from farther than 5 voxels 1934 of 2918 s it was held, by men on
+ * the ground below outside its walls, who had just put a wall: the man
+ * on the top step stood with nothing to take, and they went up by
+ * pillars and bridges of their own) */
+static void test_corridor_edge_far(void)
+{
+	bs_sim *s = tower_field();
+	int i, x, y, z, fl, n, k, pid, len = 0, far = 0, looks = 0, top0 = -1, top = -1;
+	char *text = calloc(1, 1 << 16), *msg;
+
+	printf("the corridor's climb from its top step, its lower walls put from the ground: the next step claimed from afar by nobody\n");
+	for (n = 0; corridor_cell(n, &x, &y, &z, &fl); n++) {
+		len += snprintf(text + len, (1 << 16) - (size_t)len, "%s%d %d %d%s", n ? "; " : "", x, y, z, fl ? " floor" : "");
+		if (x <= SX0 - 10 && (y == SY || x > SX0 - 20))
+			bs_box(s, x, y, z, x, y, z, 1);
+	}
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "edit=all");
+	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+	msg = malloc((size_t)len + 32);
+	sprintf(msg, "blueprint.stair@1=%s", text);
+	bs_set(s, BL_NO_PLAYER, msg);
+	free(msg); free(text);
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo build_part stair\n\twait 1\n");
+	bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, 300u, (float)(SX0 - 10) + 0.5f, (float)SY + 0.5f, 1, 0);
+	for (pid = 1; pid < 5; pid++)
+		bs_add(s, pid, 1, 1, 6, BL_GUN_RIFLE, 300u + (uint32_t)pid * 17u, (float)(SX0 - 24 - pid * 3) + 0.5f,
+		       (float)SY + (pid & 1 ? 2.5f : -1.5f), 1, 0);
+	for (i = 0; i < 60 * 60; i++) {
+		int edge = -1;
+
+		for (pid = 0; pid < 5; pid++) s->p[pid].blocks = 50;
+		bs_step(s);
+		if (i % 30 != 0) continue;
+		for (top = k = base_k(); k >= 0 && bc_map_solid(s->truth, SX0 - k, SY, step_z(k)); k--) top = k;
+		if (top0 < 0) top0 = top;
+		for (n = 0; corridor_cell(n, &x, &y, &z, &fl) && edge < 0; n++)
+			if (y == SY && !bc_map_solid(s->truth, x, y, z))
+				edge = n;
+		if (edge < 0) continue;
+		corridor_cell(edge, &x, &y, &z, &fl);
+		for (pid = 0; pid < 5; pid++) {
+			const bc_bot *b = bc_engine_bot(s->e, pid);
+			const bs_player *p = &s->p[pid];
+			char want[BC_CLAIM_NAME];
+			float dx = (float)x + 0.5f - p->body.pos.x, dy = (float)y + 0.5f - p->body.pos.y, dz = (float)z + 0.5f - p->body.pos.z;
+
+			snprintf(want, sizeof want, "stair@1#%d", edge);
+			looks++;
+			far += b && !strcmp(b->slot.name, want) && s->e->now - b->slot.at <= 2.0 && dx * dx + dy * dy + dz * dz > 5.0f * 5.0f;
+		}
+	}
+	printf("  the top step from %d to %d in 60 s; the next step claimed from farther than 5: %d of %d looks\n", top0, top, far, looks);
+	CHECK(far == 0);
+	CHECK(top == 0);
+	bs_free(s);
+}
+
 /* the cell of the corridor's climb still to come (corridor_cell's index):
  * its first step cell not solid, bottom up, a riser before its floor; -1
  * with the steps all there */
@@ -1795,6 +1859,7 @@ int main(void)
 	test_corridor_top();
 	test_corridor_room();
 	test_corridor_climb();
+	test_corridor_edge_far();
 	test_focus();
 	test_far_man();
 	test_brace();
