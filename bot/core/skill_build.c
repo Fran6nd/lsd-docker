@@ -601,55 +601,127 @@ static int cut_drops_mate(bc_bot *b)
 	return hit;
 }
 
-static int choose_cut(bc_bot *b, bl_vec3 at, int r, int with_item, int with_grenade)
+/* THE CUT THAT DROPS THE MOST, for every word that breaks a structure
+ * (dig_weakest, shoot_out): of the voxels a word may cut -- its own
+ * candidates, given one by one by `next` -- the one whose removal the
+ * server's collapse, run on the bot's map, answers with the most voxels
+ * dropped, never one that drops a team-mate (bc_team_floors). Of equals,
+ * the one cut the cheapest (`how`: 0 it cannot be, the more the cheaper;
+ * NULL: all alike), else the first given. A word that cuts two voxels at
+ * once (`pair`: may this voxel beside a candidate go with it) is asked for
+ * pairs only when no voxel alone drops anything: a voxel and one beside
+ * it, the dearer of the two its price. A cut counts that drops at least
+ * `least` voxels. Into b->bld.cut and n_cut; returns what it drops, 0 for
+ * none. */
+typedef struct cut_ask cut_ask;
+struct cut_ask {
+	int (*next)(bc_bot *b, cut_ask *q, int v[3]);   /* the next candidate: 0 at the end */
+	int (*pair)(bc_bot *b, int x, int y, int z);
+	int (*how)(bc_bot *b, const cut_ask *q, int x, int y, int z);
+	int least;
+	/* the candidates' own: a ball about a voxel, or a blueprint's cells */
+	int ax, ay, az, r, cx, cy, cz;
+	const bc_blueprint *bp;
+	int k;
+	float reach;
+	int with_item, with_grenade;
+};
+
+static int cut_choose(bc_bot *b, cut_ask *q, void (*restart)(cut_ask *q))
 {
 	static const int8_t d[6][3] = { {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1} };
 	static int on[BC_FLOORS_MAX][3];
 	bc_engine *e = b->e;
-	int ax = (int)floorf(at.x), ay = (int)floorf(at.y), az = (int)floorf(at.z);
-	int x, y, z, i, pass, best = 0, best_how = 0, n_on = bc_team_floors(b, on);
+	int v[3], i, pass, found = 0, best = 0, best_how = 0, n_on = bc_team_floors(b, on);
 
 	b->bld.n_cut = 0;
-	for (pass = 0; pass < 2 && best == 0; pass++)
-		for (z = az - r; z <= az + r; z++)
-			for (y = ay - r; y <= ay + r; y++)
-				for (x = ax - r; x <= ax + r; x++) {
-					if ((x - ax) * (x - ax) + (y - ay) * (y - ay) + (z - az) * (z - az) > r * r ||
-					    z < 0 || z >= BC_MAP_GROUND_Z || !bc_map_solid(e->map, x, y, z) ||
-					    !open_face(e->map, x, y, z) || zoned(b, x, y, z, 1))
-						continue;
-					for (i = pass ? 0 : 5; i < 6; i++) {
-						int wx = x + d[i][0], wy = y + d[i][1], wz = z + d[i][2], n, mate;
+	for (pass = 0; pass < (q->pair ? 2 : 1) && !found; pass++) {
+		restart(q);
+		while (q->next(b, q, v)) {
+			int x = v[0], y = v[1], z = v[2];
 
-						if (pass && (wz >= BC_MAP_GROUND_Z || !bc_map_solid(e->map, wx, wy, wz) || zoned(b, wx, wy, wz, 1)))
-							continue;
-						n = pass ? bc_cull_would_drop_on(e->map, e->cull, x, y, z, wx, wy, wz, on, n_on, &mate)
-						         : bc_cull_would_drop_on(e->map, e->cull, x, y, z, -1, -1, -1, on, n_on, &mate);
-						if (mate)
-							continue;       /* a team-mate stands on what would fall */
-						/* only a cut a player could make: each block of it
-						 * dug from a floor that sees a face of it */
-						/* the most it drops; of equals, the one cut from
-						 * where it stands rather than walked to */
-						if (n > 0 && n >= best) {
-							int how = cuttable(b, x, y, z, with_item, with_grenade);
+			for (i = pass ? 0 : 5; i < 6; i++) {
+				int wx = x + d[i][0], wy = y + d[i][1], wz = z + d[i][2], n, mate, how;
 
-							if (how && pass) {
-								int h2 = cuttable(b, wx, wy, wz, with_item, with_grenade);
+				if (pass && !q->pair(b, wx, wy, wz))
+					continue;
+				n = pass ? bc_cull_would_drop_on(e->map, e->cull, x, y, z, wx, wy, wz, on, n_on, &mate)
+				         : bc_cull_would_drop_on(e->map, e->cull, x, y, z, -1, -1, -1, on, n_on, &mate);
+				if (mate || n < q->least || (found && n < best))
+					continue;       /* (a team-mate stands on what would fall) */
+				how = q->how ? q->how(b, q, x, y, z) : 1;
+				if (how && pass && q->how) {
+					int h2 = q->how(b, q, wx, wy, wz);
 
-								how = h2 < how ? h2 : how;
-							}
-							if (!how || (n == best && how <= best_how))
-								continue;
-							best_how = how;
-							best = n;
-							b->bld.cut[0].x = (int16_t)x; b->bld.cut[0].y = (int16_t)y; b->bld.cut[0].z = (int16_t)z;
-							b->bld.cut[1].x = (int16_t)wx; b->bld.cut[1].y = (int16_t)wy; b->bld.cut[1].z = (int16_t)wz;
-							b->bld.n_cut = (uint8_t)(pass ? 2 : 1);
-						}
-					}
+					how = h2 < how ? h2 : how;
 				}
-	return best;
+				if (!how || (found && n == best && how <= best_how))
+					continue;
+				found = 1;
+				best_how = how;
+				best = n;
+				b->bld.cut[0].x = (int16_t)x; b->bld.cut[0].y = (int16_t)y; b->bld.cut[0].z = (int16_t)z;
+				b->bld.cut[1].x = (int16_t)wx; b->bld.cut[1].y = (int16_t)wy; b->bld.cut[1].z = (int16_t)wz;
+				b->bld.n_cut = (uint8_t)(pass ? 2 : 1);
+			}
+		}
+	}
+	return found ? best : 0;
+}
+
+/* dig_weakest's candidates: the voxels within r of the place, above the
+ * ground the server keeps, with a face open to the air, that no zone
+ * keeps its hands off; a voxel beside one may go with it when it is solid
+ * and no zone keeps it either; the price, cuttable's */
+static void ball_restart(cut_ask *q)
+{
+	q->cx = q->ax - q->r; q->cy = q->ay - q->r; q->cz = q->az - q->r;
+}
+
+static int ball_next(bc_bot *b, cut_ask *q, int v[3])
+{
+	bc_engine *e = b->e;
+
+	for (; q->cz <= q->az + q->r; q->cz++, q->cy = q->ay - q->r)
+		for (; q->cy <= q->ay + q->r; q->cy++, q->cx = q->ax - q->r)
+			for (; q->cx <= q->ax + q->r; q->cx++) {
+				int x = q->cx, y = q->cy, z = q->cz;
+
+				if ((x - q->ax) * (x - q->ax) + (y - q->ay) * (y - q->ay) + (z - q->az) * (z - q->az) > q->r * q->r ||
+				    z < 0 || z >= BC_MAP_GROUND_Z || !bc_map_solid(e->map, x, y, z) ||
+				    !open_face(e->map, x, y, z) || zoned(b, x, y, z, 1))
+					continue;
+				v[0] = x; v[1] = y; v[2] = z;
+				q->cx++;
+				return 1;
+			}
+	return 0;
+}
+
+static int ball_pair(bc_bot *b, int x, int y, int z)
+{
+	return z < BC_MAP_GROUND_Z && bc_map_solid(b->e->map, x, y, z) && !zoned(b, x, y, z, 1);
+}
+
+static int ball_how(bc_bot *b, const cut_ask *q, int x, int y, int z)
+{
+	return cuttable(b, x, y, z, q->with_item, q->with_grenade);
+}
+
+static int choose_cut(bc_bot *b, bl_vec3 at, int r, int with_item, int with_grenade)
+{
+	cut_ask q;
+
+	memset(&q, 0, sizeof q);
+	q.next = ball_next;
+	q.pair = ball_pair;
+	q.how = ball_how;
+	q.least = 1;
+	q.ax = (int)floorf(at.x); q.ay = (int)floorf(at.y); q.az = (int)floorf(at.z);
+	q.r = r;
+	q.with_item = with_item;
+	q.with_grenade = with_grenade;
+	return cut_choose(b, &q, ball_restart);
 }
 
 /* To a place the voxel can be hit from, and there a moment for the throw
@@ -817,39 +889,49 @@ bt_status bc_do_dig_weakest(void *bot, const bt_args *a, float dt)
  * sight, a team-mate came onto what would fall, SHOOT_SECS. */
 static const double SHOOT_SECS = 6.0;
 
-static int shoot_choose(bc_bot *b, const char *name, float reach)
+/* shoot_out's candidates: the solid cells of their blueprint, none its own
+ * team builds too, within reach and in its sight */
+static void cells_restart(cut_ask *q)
 {
-	static int on[BC_FLOORS_MAX][3];
+	q->k = 0;
+}
+
+static int cells_next(bc_bot *b, cut_ask *q, int v[3])
+{
 	bc_engine *e = b->e;
 	const bl_player *me = bc_me(b);
 	const bc_nav_protect *ours = bc_parts_for(e, me->team);
-	const bc_blueprint *bp;
+
+	while (q->k < q->bp->n) {
+		const bc_bp_cell *c = &q->bp->cells[q->k++];
+		float dx = (float)c->x + 0.5f - me->pos.x, dy = (float)c->y + 0.5f - me->pos.y, dz = (float)c->z + 0.5f - me->pos.z;
+
+		if (!bc_map_solid(e->map, c->x, c->y, c->z) || (ours && bc_nav_protect_has(ours, c->x, c->y, c->z)) ||
+		    dx * dx + dy * dy + dz * dz > q->reach * q->reach || !line_hits(e, me->pos, c->x, c->y, c->z, NULL))
+			continue;
+		v[0] = c->x; v[1] = c->y; v[2] = c->z;
+		return 1;
+	}
+	return 0;
+}
+
+static int shoot_choose(bc_bot *b, const char *name, float reach)
+{
+	bc_engine *e = b->e;
+	const bl_player *me = bc_me(b);
 	char full[48];
-	int k, best = 0, n_on;
+	cut_ask q;
 
 	if (!e->blueprints || (me->team != 1 && me->team != 2))
 		return 0;
+	memset(&q, 0, sizeof q);
 	snprintf(full, sizeof full, "%.40s@%d", name, me->team == 1 ? 2 : 1);
-	if (!(bp = bc_blueprint_get(e->blueprints, full)))
+	if (!(q.bp = bc_blueprint_get(e->blueprints, full)))
 		return 0;
-	n_on = bc_team_floors(b, on);
-	b->bld.n_cut = 0;
-	for (k = 0; k < bp->n; k++) {
-		const bc_bp_cell *c = &bp->cells[k];
-		float dx = (float)c->x + 0.5f - me->pos.x, dy = (float)c->y + 0.5f - me->pos.y, dz = (float)c->z + 0.5f - me->pos.z;
-		int n, mate;
-
-		if (!bc_map_solid(e->map, c->x, c->y, c->z) || (ours && bc_nav_protect_has(ours, c->x, c->y, c->z)) ||
-		    dx * dx + dy * dy + dz * dz > reach * reach || !line_hits(e, me->pos, c->x, c->y, c->z, NULL))
-			continue;
-		n = bc_cull_would_drop_on(e->map, e->cull, c->x, c->y, c->z, -1, -1, -1, on, n_on, &mate);
-		if (mate || n <= best)
-			continue;
-		best = n;
-		b->bld.cut[0].x = c->x; b->bld.cut[0].y = c->y; b->bld.cut[0].z = c->z;
-		b->bld.n_cut = 1;
-	}
-	return best;
+	q.next = cells_next;
+	q.least = 1;
+	q.reach = reach;
+	return cut_choose(b, &q, cells_restart);
 }
 
 /* THE TRIGGER ON A BLOCK: the gun out, loaded, and the round's line along
