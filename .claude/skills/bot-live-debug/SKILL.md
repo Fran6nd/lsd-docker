@@ -253,6 +253,16 @@ or spread over all of them.
 with the step he was on and whether its end held a floor in the truth and in
 the engine's map -- to tell a missed jump from a floor taken.
 
+`stairs` counts a stair whole by its steps (the way up is there); the line
+under it, whole to its every voxel -- a corridor climbed with its walls
+unfinished is in the first, not the second. `builders` (while a stair is
+not whole: parts free, men on build_part) says under it what those men are
+at -- a part claimed and at hand, on the way to one, one named and no
+route, none -- and what the stair's own builders (babel_stair_up) run when
+they hold no part: their guard at the stair's top is a man with no part
+he could take. `-k corridor` / `-k straight` force the stair kind (the
+server's babel_stairs is random: half the games each).
+
 `by team` sets the two teams against each other in the games where one
 had a whole stair and the other not: builders at once, blocks laid on its
 stairs and lost from them, its stairs cut, its men dead, its best stair a
@@ -272,6 +282,7 @@ is read in his story (`-w`).
     build/bin/babelgames -n 32                        # from nothing, 300 s each, some 12 minutes
     BC_TREES=/tmp/trees build/bin/babelgames -n 32    # the same games with other trees
     build/bin/babelgames -n 16 -t 180 -u              # each first stair up at the start
+    build/bin/babelgames -n 32 -k corridor            # every stair a corridor (babel_stairs; -k straight: none)
     build/bin/babelgames -n 8 -m some.vxl -v          # a real map, a line a game
     build/bin/babelgames -n 1 -w "do fight" | grep ^back:   # each turn back with a fight in it: what he ran, from where to where
 

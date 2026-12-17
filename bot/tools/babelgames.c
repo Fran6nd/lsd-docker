@@ -27,8 +27,11 @@
  *   BC_TREES=/tmp/trees build/bin/babelgames -n 32 > b; diff a b
  *
  * What it says, over all the games:
- *   stairs    of the teams, how many had a whole stair and when the first
- *             was; the steps of the best stair at the end (a share of it);
+ *   stairs    of the teams, how many had a whole stair -- by its steps --
+ *             and when the first was; the steps of the best stair at the
+ *             end (a share of it); and how many had one whole to its every
+ *             voxel (a corridor's walls too: steps up to the platform with
+ *             walls unfinished behind them count in the first, not here);
  *   play      captures, kills, the intel picked up, a team's first man on
  *             the platform;
  *   cuts      stairs cut -- 5 steps or more of a team's gone at once --, by
@@ -74,6 +77,12 @@
  *             stair (3 voxels or more over the ground), on the platform and
  *             on the ground, and what they ran out and back (backforth.h
  *             says what that is and what it misses);
+ *   builders  while a team's stair is not whole: its parts free at once,
+ *             its men on build_part, and what those are at -- a part claimed
+ *             and at hand, on the way to one (named, a route), one named
+ *             and no route, none --; and what the stair's builders (the
+ *             tree babel_stair_up) run when they hold no part (its guard
+ *             at the top: no part they could take);
  *   while a team's stair is not whole, what its living men ran: the action
  *             with the tree it is written in;
  *   by team   in the games where one team had a whole stair and the other
@@ -92,8 +101,8 @@ enum { MEN = 2 * 32, WHAT = 400, GAMES = 256 };
 typedef struct { char name[96]; int n; } tally;
 static tally what[WHAT];
 static int whats, what_all;
-static int team_n, whole_n, up_n, pick_n, caps, kills, kills_by[2], falls, lives, life_near[3], life_shot, life_fell, part_still;
-static double whole_s[GAMES * 2], share, up_s, stale_s[GAMES], longest, life_s, cap_g[GAMES], alive_s, unfinished_s;
+static int team_n, all_n, whole_n, up_n, pick_n, caps, kills, kills_by[2], falls, lives, life_near[3], life_shot, life_fell, part_still;
+static double whole_s[GAMES * 2], all_s[GAMES * 2], share, up_s, stale_s[GAMES], longest, life_s, cap_g[GAMES], alive_s, unfinished_s;
 static char longest_why[160];
 static int corridor;                        /* -k corridor */
 static double high_s, plat_s, lived_s;
@@ -282,11 +291,27 @@ static void tg_print(const char *who, const team_game *g, double n, double secs)
  * it, no part of the stair still to come under it) against its men on
  * build_part; after a cut, its 30 s */
 static double bq_free, bq_builders, bq_secs, bq_over;
+/* the same seconds: the men on build_part, by what they are at -- a part
+ * claimed and at hand, one named and a route to it, one named and no
+ * route, none --; and what the stair's builders (its tree, babel_stair_up)
+ * run when they hold no part */
+static double bq_at[4];
+static tallies bq_idle;
 static double rp_cuts, rp_back, rp_dist, rp_dist_n, rp_idle, rp_on, rp_secs;
 
 /* a part free now, as build_part asks (skill_build.c): not there, a solid
  * face beside it, and no earlier part of its blueprint still to come under
  * it in its column (waits_on_below) */
+/* every voxel of one of a team's stairs there (a corridor's walls too) */
+static int every_voxel(const bs_sim *s, const bw_stairs *st, int t, int w)
+{
+	int j;
+
+	for (j = 0; j < st->ncell[t][w]; j++)
+		if (!bw_solid(s, st->cell[t][w][j][0], st->cell[t][w][j][1], st->cell[t][w][j][2])) return 0;
+	return st->ncell[t][w] > 0;
+}
+
 static int bq_part_free(const bs_sim *s, const bw_stairs *st, int team, int w, int i)
 {
 	static const int F[6][3] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
@@ -343,7 +368,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 	double cut_t[2] = { -1e9, -1e9 };
 	int i, k, t, had[2][2] = { { 0, 0 }, { 0, 0 } }, cut = 0, fell = 0, stale = 0, alive = 0, cells[2] = { -1, -1 };
 	team_game tg[2];
-	double whole[2] = { -1, -1 }, first_up[2] = { -1, -1 }, pick = -1, end[2], lng = 0;
+	double whole[2] = { -1, -1 }, all[2] = { -1, -1 }, first_up[2] = { -1, -1 }, pick = -1, end[2], lng = 0;
 	static struct { char left[100]; int alive, raider, nades, floor[4][3], floors, high; double from, air, shot_at; int hp0, routed, dropped, so; float near, lx, ly, lz; int to[3], tok, tofloor; bc_v3 at; const taken *lost; int kept; taken lost_to; } m[MEN];
 
 	memset(m, 0, sizeof m);
@@ -571,6 +596,10 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 				runs(b, r, sizeof r);
 				building = strstr(r, "do build_part") != NULL;
 				nb += building;
+				if (!whole_now && building)
+					bq_at[b->slot.name[0] && s->e->now - b->slot.at <= 2.0 ? 0 : b->slot.name[0] && b->mv.has_route ? 1 : b->slot.name[0] ? 2 : 3] += 1.0;
+				else if (!whole_now && !strncmp(r, "babel_stair_up ", 15))
+					tally_add(&bq_idle, r);
 				if (now - cut_t[t] <= 30.0 && cut_k[t] >= 0) {
 					float dx = p->body.pos.x - (float)bw_step_x(t + 1, cut_k[t]) - 0.5f, dy = p->body.pos.y - (float)bw_row(&st, cut_w[t]) - 0.5f;
 
@@ -617,6 +646,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 		}
 		for (t = 0; t < 2; t++) {
 			if (whole[t] < 0 && (bw_whole(s, t + 1, 0, &st) || bw_whole(s, t + 1, 1, &st))) whole[t] = now;
+			if (all[t] < 0 && (every_voxel(s, &st, t, 0) || every_voxel(s, &st, t, 1))) all[t] = now;
 		}
 		for (i = 0; i < 2 * team_size; i++) {
 			const bs_player *p = &s->p[i];
@@ -649,6 +679,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 		share += end[t];
 		team_n++;
 		if (whole[t] >= 0) whole_s[whole_n++] = whole[t];
+		if (all[t] >= 0) all_s[all_n++] = all[t];
 		if (first_up[t] >= 0) { up_n++; up_s += first_up[t]; }
 	}
 	pick_n += pick >= 0;
@@ -725,11 +756,14 @@ int main(int argc, char **argv)
 		if (!play(seed + (uint32_t)i, secs, size, up, map, i, verbose)) return 1;
 	for (i = 0; i < n; i++) { cs += cap_g[i]; cs2 += cap_g[i] * cap_g[i]; ss += stale_s[i]; if (stale_s[i] > sm) sm = stale_s[i]; }
 	qsort(whole_s, (size_t)whole_n, sizeof whole_s[0], by_time);
+	qsort(all_s, (size_t)all_n, sizeof all_s[0], by_time);
 	qsort(what, (size_t)whats, sizeof what[0], by_count);
 	printf("babel, %d games of %d s, %d bots a team (guns: %s), %s, %s stairs %s\n", n, secs, size, gun, map ? map : "generated hills",
 	       corridor ? "corridor" : "straight", up ? "up at the start" : "from nothing");
 	printf("stairs: %d of %d teams had a whole one, the median of those at %.0f s; the best stair at the end %.0f%% of its steps\n",
 	       whole_n, team_n, whole_n ? whole_s[whole_n / 2] : -1.0, 100 * share / team_n);
+	printf("  whole, every voxel of it (a corridor's walls too): %d of %d teams, the median of those at %.0f s\n", all_n, team_n,
+	       all_n ? all_s[all_n / 2] : -1.0);
 	printf("play: captures %d (%.1f a game, sd %.1f), intel picked up in %d games, kills %d (%d and %d by team); on the platform %d of %d teams, the mean of those at %.0f s\n",
 	       caps, cs / n, sqrt(cs2 / n - cs / n * cs / n), pick_n, kills, kills_by[0], kills_by[1], up_n, team_n, up_n ? up_s / up_n : -1.0);
 	for (c = cut_unknown, i = 0; i < HOWS; i++) c += cut_by[0][i] + cut_by[1][i];
@@ -775,6 +809,10 @@ int main(int argc, char **argv)
 	if (bq_secs > 0) {
 		printf("builders: while a stair is not whole (%.0f team-seconds), parts free at once %.1f, men on build_part %.1f -- more men than parts %.0f%% of the time\n",
 		       bq_secs, bq_free / bq_secs, bq_builders / bq_secs, 100 * bq_over / bq_secs);
+		printf("  the men on build_part at once: at a part %.2f, on the way to one %.2f, one named and no route %.2f, none %.2f\n",
+		       bq_at[0] / bq_secs, bq_at[1] / bq_secs, bq_at[2] / bq_secs, bq_at[3] / bq_secs);
+		if (bq_idle.count)
+			tally_print(&bq_idle, "  the stair's builders holding no part, what they ran (man-seconds):", 8);
 		if (rp_cuts > 0)
 			printf("repairs: %.0f cuts; in the 30 s after one, steps back %.1f; its builders %.1f from the cut; its men on the stair's steps %.1f, of them not building %.1f\n",
 			       rp_cuts, rp_back / rp_cuts, rp_dist_n ? rp_dist / rp_dist_n : -1.0, rp_on / (rp_secs > 0 ? rp_secs : 1), rp_idle / (rp_secs > 0 ? rp_secs : 1));
