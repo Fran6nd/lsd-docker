@@ -457,6 +457,7 @@ struct bc_engine {
 	int16_t by_pid[BL_MAX_PLAYERS];
 
 	bc_map *map;
+	bc_built *built;                /* who built each voxel of it (bc_block_team) */
 	bc_cull *cull;
 	int have_map;
 	uint32_t map_seq;
@@ -687,6 +688,10 @@ void bc_fire_at_will(bc_bot *b);
  * "own_base", "enemy_intel", "own_intel", "cover", "hot", "self".
  * 0 when the bot knows of no such place now. */
 int bc_place_of(bc_bot *b, const char *name, bl_vec3 *out);
+/* the team whose man built that solid voxel: 1, 2; 0 the map's own, the
+ * world's or a script's, one built before the map came, or no voxel there
+ * (lib_block_filter's block_team, kept here from the block events) */
+int bc_block_team(const bc_engine *e, int x, int y, int z);
 /* an errand at that place is over: a ping it answered there (the place
  * `ping` or `caller`) is answered, and is nobody's now */
 void bc_ping_answered(bc_bot *b, const char *place);

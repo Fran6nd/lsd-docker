@@ -656,6 +656,7 @@ bc_engine *bc_engine_new(const bc_engine_host *host, int max_bots)
 	e->bots = calloc((size_t)max_bots, sizeof *e->bots);
 	e->turn = calloc((size_t)max_bots, sizeof *e->turn);
 	e->map = malloc(sizeof *e->map);
+	e->built = malloc(sizeof *e->built);
 	e->cull = malloc(sizeof *e->cull);
 	e->blueprints = calloc(1, sizeof *e->blueprints);
 	e->structures = calloc(1, sizeof *e->structures);
@@ -668,7 +669,7 @@ bc_engine *bc_engine_new(const bc_engine_host *host, int max_bots)
 		e->search_mem[i] = malloc(bc_nav_search_size(SEARCH_NODES));
 		e->search_owner[i] = -1;
 	}
-	if (!e->bots || !e->turn || !e->map || !e->cull || !e->moves || !e->vocab) {
+	if (!e->bots || !e->turn || !e->map || !e->built || !e->cull || !e->moves || !e->vocab) {
 		bc_engine_free(e);
 		return NULL;
 	}
@@ -689,6 +690,7 @@ bc_engine *bc_engine_new(const bc_engine_host *host, int max_bots)
 	bc_map_clear(e->map);
 	bc_nav_moves_measure(e->moves, e->map);
 	bc_map_clear(e->map);
+	bc_built_clear(e->built);
 	bc_cull_init(e->cull);
 	bc_nav_fail_clear(&e->fail);
 	bc_nav_protect_clear(&e->protect);
@@ -748,6 +750,7 @@ void bc_engine_free(bc_engine *e)
 	free(e->bots);
 	free(e->turn);
 	free(e->map);
+	free(e->built);
 	free(e->cull);
 	if (e->blueprints) {
 		bc_blueprints_free(e->blueprints);
@@ -785,6 +788,7 @@ int bc_engine_map(bc_engine *e, const uint8_t *vxl, size_t bytes, uint32_t map_s
 
 	e->map->cull_personality = e->cull_personality;
 	e->have_map = ok;
+	bc_built_clear(e->built);       /* (what was built before it came: nobody's) */
 	e->map_seq = map_seq;
 	/* what was learned of the last map goes */
 	bc_nav_fail_clear(&e->fail);
@@ -1819,6 +1823,18 @@ static int beyond_the_fight(const bc_engine *e, int team, bl_vec3 from)
 	return 1;
 }
 
+/* the team a build by `by` is for: a player's (at the build); nobody's
+ * for the server (lib_block_filter's builder_team) */
+static int builder_team(const bc_engine *e, int by)
+{
+	return by != BL_NO_PLAYER && by < BL_MAX_PLAYERS && e->have_world ? e->w.players[by].team : 0;
+}
+
+int bc_block_team(const bc_engine *e, int x, int y, int z)
+{
+	return e->have_map ? bc_built_team(e->built, e->map, x, y, z) : 0;
+}
+
 void bc_engine_event(bc_engine *e, const bl_record *rec)
 {
 	const void *pl = rec + 1;
@@ -1830,20 +1846,34 @@ void bc_engine_event(bc_engine *e, const bl_record *rec)
 		bl_ev_block ev;
 		bc_map_change c;
 
+		int was;
+
 		if (n < sizeof ev || !e->have_map) break;
 		memcpy(&ev, pl, sizeof ev);
+		was = bc_map_solid(e->map, ev.x, ev.y, ev.z);
 		bc_map_change_init(&c, e->chg_cells, BC_CHANGE_CELLS);
 		bc_map_apply(e->map, e->cull, ev.action, ev.x, ev.y, ev.z, &c);
+		if (ev.action == BC_BLOCK_BUILD && !was && bc_map_solid(e->map, ev.x, ev.y, ev.z))
+			bc_built_set(e->built, ev.x, ev.y, ev.z, builder_team(e, ev.by));
 		map_changed(e, &c, ev.by);
 		break;
 	}
 	case BL_EV_LINE: {
 		bl_ev_line ev;
+		bc_map_change c;
+		int k, team;
 
 		if (n < sizeof ev || !e->have_map) break;
 		memcpy(&ev, pl, sizeof ev);
-		if (bc_map_in(ev.x1, ev.y1, ev.z1) && bc_map_in(ev.x2, ev.y2, ev.z2))
-			bc_map_line(e->map, ev.x1, ev.y1, ev.z1, ev.x2, ev.y2, ev.z2, NULL);
+		if (!bc_map_in(ev.x1, ev.y1, ev.z1) || !bc_map_in(ev.x2, ev.y2, ev.z2)) break;
+		/* every voxel of it that was air (block_line builds no other) */
+		bc_map_change_init(&c, e->chg_cells, BC_CHANGE_CELLS);
+		bc_map_line(e->map, ev.x1, ev.y1, ev.z1, ev.x2, ev.y2, ev.z2, &c);
+		team = builder_team(e, ev.by);
+		for (k = 0; k < c.n; k++)
+			if (c.cells[k] & BC_CELL_BUILT)
+				bc_built_set(e->built, (int)(c.cells[k] & 511u), (int)((c.cells[k] >> 9) & 511u),
+				             (int)((c.cells[k] >> 18) & 63u), team);
 		break;
 	}
 	case BL_EV_KILL: {

@@ -169,6 +169,24 @@ void bc_map_set(bc_map *m, int x, int y, int z, int solid);
 int bc_map_apply(bc_map *m, struct bc_cull *cull, int action, int x, int y, int z,
                  bc_map_change *chg);
 
+/* WHO BUILT A VOXEL: the team of the player who built it (a block or a
+ * line), as the server's lib_block_filter keeps it (block_team) -- a bit a
+ * team, laid out as the map, 4 MiB. A voxel the world or a script built
+ * is nobody's. It is read together with the map, as block_team answers:
+ * a voxel that is not solid (dug, broken, fallen) is nobody's whatever
+ * the record says, and its next build writes it anew; so a destroy needs
+ * nothing done here. What was built before the map came (an engine that
+ * attaches late) is nobody's. */
+typedef struct bc_built {
+	uint64_t col[2][BC_MAP_XY];     /* [team - 1][y * 512 + x], bit z */
+} bc_built;
+
+void bc_built_clear(bc_built *b);
+/* the voxel was built by a man of `team` (1, 2; anything else: nobody) */
+void bc_built_set(bc_built *b, int x, int y, int z, int team);
+/* the team that built that solid voxel of the map: 1, 2; 0 nobody */
+int bc_built_team(const bc_built *b, const bc_map *m, int x, int y, int z);
+
 /* A line of blocks built between two voxels, both included (BL_EV_LINE):
  * the server's block_line. Returns how many voxels became solid. */
 int bc_map_line(bc_map *m, int x1, int y1, int z1, int x2, int y2, int z2,

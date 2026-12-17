@@ -38,6 +38,38 @@ void bc_map_clear(bc_map *m)
 	m->line_chg_ = NULL;
 }
 
+void bc_built_clear(bc_built *b)
+{
+	memset(b->col, 0, sizeof b->col);
+}
+
+void bc_built_set(bc_built *b, int x, int y, int z, int team)
+{
+	long xy;
+	uint64_t bit;
+
+	if (!bc_map_in(x, y, z))
+		return;
+	xy = (long)y * BC_MAP_X + x;
+	bit = (uint64_t)1 << z;
+	b->col[0][xy] &= ~bit;
+	b->col[1][xy] &= ~bit;
+	if (team == 1 || team == 2)
+		b->col[team - 1][xy] |= bit;
+}
+
+int bc_built_team(const bc_built *b, const bc_map *m, int x, int y, int z)
+{
+	long xy;
+	uint64_t bit;
+
+	if (!bc_map_in(x, y, z) || !bc_map_solid(m, x, y, z))
+		return 0;
+	xy = (long)y * BC_MAP_X + x;
+	bit = (uint64_t)1 << z;
+	return (b->col[0][xy] & bit) ? 1 : (b->col[1][xy] & bit) ? 2 : 0;
+}
+
 void bc_map_fill_flat(bc_map *m, int ground_z)
 {
 	uint64_t c;
