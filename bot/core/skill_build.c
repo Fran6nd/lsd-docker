@@ -1435,12 +1435,18 @@ static int laid_from_beside(const bc_map *m, const bc_bp_cell *c)
 	return 0;
 }
 
-/* Start part i. The FIRST part left -- the structure's edge, that
- * nothing before it will make a floor for -- when it is stood on
- * (stood_on) and can be a floor laid
+/* Start part i. The FIRST part left that is stood on (stood_on) -- the
+ * structure's edge, the climb's next floor or riser, that nothing before
+ * it will make a floor for -- when it can be a floor laid
  * with one block from a floor beside it (laid_from_beside) is made as
  * build_at makes one: stood on, the route building it as it climbs, the
- * quickest way up a stair. Any other part
+ * quickest way up a stair. A part no body stands on (a corridor's wall)
+ * is no edge, even first in the list: the climb goes on past it, and it
+ * is put from the floors behind (build_test, corridor climb: with the
+ * edge the list's first part, a step's walls before the next step, the
+ * next riser waited on its walls and was laid from a stand that saw its
+ * face, 28 of 114 looks; the steps on the platform at 134 s with two
+ * builders, at 101 s by the climb). Any other part
  * is put from a floor that sees a face for it (edit_stand); the first too
  * when it cannot be a floor, or the way onto it was not found last time.
  * A later part no floor sees waits for the parts before it (not looked at
@@ -1452,7 +1458,7 @@ static int part_start(bc_bot *b, bc_blueprint *bp, int i, int first)
 	bc_bp_cell *c = &bp->cells[i];
 
 	b->bld.until = e->now + EDIT_SECS;
-	if (first && !c->climb_failed && stood_on(bp, c->x, c->y, c->z) && laid_from_beside(e->map, c)) {
+	if (first && !c->climb_failed && laid_from_beside(e->map, c)) {
 		b->bld.started = 2;
 		return 1;
 	}
@@ -1508,7 +1514,7 @@ static bt_status build_part_tick(bc_bot *b, const bt_args *a, float dt)
 			can += face_neighbour(e->map, c->x, c->y, c->z);
 			if (cur >= 0 || e->now < c->bad_until)
 				continue;
-			if (first < 0)
+			if (first < 0 && stood_on(bp, c->x, c->y, c->z))
 				first = i;
 			if (e->now < c->noway_until && (c->noway[b->pid >> 6] >> (b->pid & 63) & 1u))
 				continue;

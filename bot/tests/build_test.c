@@ -1335,6 +1335,78 @@ static void test_corridor_room(void)
 	bs_free(s);
 }
 
+/* the cell of the corridor's climb still to come (corridor_cell's index):
+ * its first step cell not solid, bottom up, a riser before its floor; -1
+ * with the steps all there */
+static int corridor_edge(const bs_sim *s)
+{
+	int n, x, y, z, fl;
+
+	for (n = 0; corridor_cell(n, &x, &y, &z, &fl); n++)
+		if (y == SY && !bc_map_solid(s->truth, x, y, z))
+			return n;
+	return -1;
+}
+
+/* THE CLIMB GOES BY WHAT IS STOOD ON: the corridor from nothing, two
+ * builders. Its list puts a step's walls before the next step; the climb's
+ * next riser or floor is still its edge, made as the route climbs onto it,
+ * and the walls are put from the floors behind. Each step's walls before
+ * the next riser in the list made that riser wait for them and then be laid
+ * from a stand that saw its face: held off the climb 28 of 114 looks, the
+ * steps on the platform at 134 s; by the climb, 0 of 89, at 101 s. */
+static void test_corridor_climb(void)
+{
+	bs_sim *s = tower_field();
+	int i, x, y, z, fl, n, pid, len = 0, made = 0, held = 0, off = 0;
+	double steps_at = -1.0, all_at = -1.0;
+	char *text = calloc(1, 1 << 16), *msg;
+
+	printf("the corridor from nothing, two builders: its steps laid by the climb, its walls from behind\n");
+	for (n = 0; corridor_cell(n, &x, &y, &z, &fl); n++)
+		len += snprintf(text + len, (1 << 16) - (size_t)len, "%s%d %d %d%s", n ? "; " : "", x, y, z, fl ? " floor" : "");
+	bs_start(s);
+	bs_set(s, BL_NO_PLAYER, "edit=all");
+	bs_set(s, BL_NO_PLAYER, "leaders.per=0");
+	msg = malloc((size_t)len + 32);
+	sprintf(msg, "blueprint.stair@1=%s", text);
+	bs_set(s, BL_NO_PLAYER, msg);
+	free(msg); free(text);
+	bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo build_part stair\n\twait 1\n");
+	for (pid = 0; pid < 2; pid++)
+		bs_add(s, pid, 1, 1, 6, BL_GUN_RIFLE, 500u + (uint32_t)pid * 13u, (float)(SX0 - base_k()) - 4.5f,
+		       (float)SY - 1.5f + (float)pid * 1.5f, 1, 0);
+	for (i = 0; i < 60 * 300; i++) {
+		int edge;
+
+		for (pid = 0; pid < 2; pid++) s->p[pid].blocks = 50;
+		bs_step(s);
+		if (i % 30 != 0) continue;
+		if ((made = corridor_made(s, &n)) == n) { all_at = s->time; break; }
+		if ((edge = corridor_edge(s)) < 0) {
+			if (steps_at < 0) steps_at = s->time;
+			continue;
+		}
+		for (pid = 0; pid < 2; pid++) {
+			const bc_bot *b = bc_engine_bot(s->e, pid);
+			char want[BC_CLAIM_NAME];
+
+			snprintf(want, sizeof want, "stair@1#%d", edge);
+			if (b && !strcmp(b->slot.name, want)) {
+				held++;
+				off += b->bld.started != 2;
+			}
+		}
+	}
+	if (steps_at < 0) steps_at = all_at;
+	printf("  steps all there at %.0f s, every voxel at %.0f s (%d of %d); the climb's next cell held %d looks, %d of them not by the climb\n",
+	       steps_at, all_at, made, n, held, off);
+	CHECK(all_at > 0);
+	CHECK(held > 0);
+	CHECK(off == 0);
+	bs_free(s);
+}
+
 /* Ours cut in the middle by the other team: what stood above fell. The
  * script names the next missing step from the ground, as babel_plus does,
  * and the builders lay it again. */
@@ -1722,6 +1794,7 @@ int main(void)
 	test_corridor();
 	test_corridor_top();
 	test_corridor_room();
+	test_corridor_climb();
 	test_focus();
 	test_far_man();
 	test_brace();
