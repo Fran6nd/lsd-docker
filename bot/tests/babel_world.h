@@ -15,7 +15,9 @@
  *     Straight (babel_stairs=straight): what WIDENS the first on 256.
  *     Corridor (bw_lay_kind): with each step its walls on the rows either
  *     side, from its level to three over it, and nothing to widen; the
- *     second on 251, a row apart from the first's walls. And once a second
+ *     second on 251, a row apart from the first's walls. The row BETWEEN
+ *     the two (254; a corridor's, 253) is a straight band told with what
+ *     widens the first (bw_lay_between). And once a second
  *     (bw_tell) the places and the facts as the stairs stand;
  *   - the refusals (bw_may_edit): nobody breaks the platform, a grenade by
  *     it does nothing, nobody digs in his own tower area or builds in the
@@ -235,6 +237,26 @@ static inline void bw_lay_one(const bs_sim *s, int team, int which, bw_stairs *s
 	}
 }
 
+/* THE ROWS BETWEEN a team's two stairs (babel_plus, between): a straight
+ * stair's band on each row between the nearest rows of the two -- the
+ * whatever is laid on them (rows_of) --, its steps said floors, put after
+ * what widens the first */
+static inline void bw_lay_between(const bs_sim *s, int team, bw_stairs *st)
+{
+	int lo = bw_row(st, 1) + (st->corridor ? 1 : 0), hi = bw_row(st, 0) - (st->corridor ? 1 : 0), row, k, n;
+
+	for (row = lo + 1; row < hi; row++) {
+		for (n = 0; n < BW_STEPS; n++)
+			if (2 + n >= bw_ground(s, bw_step_x(team, n), row) - 1) { n++; break; }
+		for (k = n - 1; k >= 0; k--) {
+			int x = bw_step_x(team, k), g = bw_ground(s, x, row);
+
+			if (3 + k < g) bw_put(st, team, 2, x, row, 3 + k, 0);
+			if (2 + k < g) bw_put(st, team, 2, x, row, 2 + k, 1);
+		}
+	}
+}
+
 /* what babel refuses: of an action where it is made, and of each voxel a
  * spade or a grenade takes, asked as a BL_B_DESTROY (babel.lua and
  * babel_protect.lua, legal_pos; babel_plus.lua, may_edit_block) */
@@ -285,6 +307,7 @@ static inline void bw_lay_kind(bs_sim *s, int built, int corridor, bw_stairs *st
 	for (t = 1; t <= 2; t++) {
 		st->cut_at[t - 1] = -1e9;
 		for (w = 0; w < 2; w++) bw_lay_one(s, t, w, st);
+		bw_lay_between(s, t, st);
 		for (k = 0; built && k < st->ncell[t - 1][0]; k++) {
 			const int16_t *c = st->cell[t - 1][0][k];
 

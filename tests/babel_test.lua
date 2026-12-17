@@ -324,6 +324,30 @@ do
 	check(second ~= nil and second ~= "" and not string.find(second, " 254 ", 1, true)
 		and not string.find(second, " 253 ", 1, true) and not string.find(second, " 255 ", 1, true),
 		"and a second stair for the team, a row apart at least", second and string.sub(second, 1, 24));
+	-- the rows between the two are filled, with what widens the first: one
+	-- broad stair when both are up, not two with a slot between them
+	do
+		local function rows_in(text)
+			local rows = {};
+			for y in string.gmatch(text, "%d+ (%d+) %d+") do rows[tonumber(y)] = true; end
+			return rows;
+		end
+		local r1, r2, wide = rows_in(first), rows_in(second), rows_in(last("blueprint.widen@1", nil));
+		local lo, hi;
+		for ya in pairs(r1) do
+			for yb in pairs(r2) do
+				if (lo == nil or math.abs(yb - ya) < math.abs(hi - lo)) then lo, hi = ya, yb; end
+			end
+		end
+		local n, filled = 0, true;
+		for y = math.min(lo, hi) + 1, math.max(lo, hi) - 1 do
+			n = n + 1;
+			filled = filled and wide[y] == true;
+		end
+		check(n >= 1 and filled, "the rows between the two stairs: with what widens the first, to be filled",
+			string.format("%d between rows %d and %d", n, lo, hi));
+		eq(last("fact.widen@1", nil), "1", "and said to build");
+	end
 	check(string.find(table.concat(LOGGED, "\n"), "was cut", 1, true) ~= nil, "said in the log, with why");
 	eq(last("fact.stairs_wanted@1", nil), "1", "and its leaders are told a stair is wanted (a bot leader orders one)");
 	eq(last("fact.stairs_wanted@2", nil), "0", "team 2: none wanted");

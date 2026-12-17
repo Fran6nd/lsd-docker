@@ -427,6 +427,32 @@ local function first_stair(team)
 		or string.format("no clear place for a kind preferred to it (%s)", table.concat(order, ", ")));
 end
 
+-- THE ROWS BETWEEN a team's two stairs, filled: a straight stair's band on
+-- each row that lies between the two (they are laid a row apart at least:
+-- `apart`), so that once both are up the team has one broad stair, not two
+-- with a slot between them (owner, live, 17 Dec: "a stair 2 block wide and
+-- a stair 1 block wide, with one block space between them: at this point
+-- they should fill this space"). Told with what widens the first
+-- (blueprint.widen), which the trees build beside the stairs themselves:
+-- the two are laid apart and grow into one -- a cut must then take the
+-- whole breadth. A row where no band may go is left out.
+local function between(team, a, b)
+	local ra, rb = rows_of(a), rows_of(b);
+	local lo, hi = nil, nil;        -- the nearest rows of the two, a's under b's or over
+	for ya in pairs(ra) do
+		for yb in pairs(rb) do
+			if (lo == nil or math.abs(yb - ya) < math.abs(hi - lo)) then lo, hi = ya, yb; end
+		end
+	end
+	local cells = {};
+	if (lo == nil) then return cells; end
+	for y = math.min(lo, hi) + 1, math.max(lo, hi) - 1 do
+		local st = stair_lay("straight", stair_spec(team, y));
+		for _, c in ipairs(st ~= nil and st.cells or {}) do cells[#cells + 1] = c; end
+	end
+	return cells;
+end
+
 -- looked for once a map: the room for it does not grow
 local function second_stair(team, why)
 	local t = stairs[team];
@@ -437,6 +463,7 @@ local function second_stair(team, why)
 		return;
 	end
 	lay(team, 2, st, n > 0 and string.format("%s; the least in its way (%d voxels)", why, n) or why);
+	t.between = between(team, t[1], st);
 end
 
 -- A CUT -- a step that was built is air: the other team broke it
@@ -681,8 +708,16 @@ local function tell_bots()
 			-- ours: what widens the first (the links where a cut would drop
 			-- the most, the bots choose themselves: `brace stair`, by the
 			-- server's own collapse)
-			tell_blueprint(team, "widen", t[1].widen);
-			tell_team(team, "fact.widen", first_missing(t[1].widen) and 1 or 0);
+			-- and, with a second stair, the rows between the two (`between`)
+			local widen = t[1].widen;
+			if (t.between ~= nil and #t.between > 0) then
+				widen = {};
+				for _, list in ipairs({t[1].widen, t.between}) do
+					for _, c in ipairs(list) do widen[#widen + 1] = c; end
+				end
+			end
+			tell_blueprint(team, "widen", widen);
+			tell_team(team, "fact.widen", first_missing(widen) and 1 or 0);
 		end
 		-- theirs: their best stair where it is weakest (its foot, if every
 		-- stretch is held)
