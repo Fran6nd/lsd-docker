@@ -1235,7 +1235,7 @@ static void test_corridor(void)
 static void test_corridor_top(void)
 {
 	bs_sim *s = tower_field();
-	int i, x, y, z, fl, n, pid, len = 0, beside = 0, on_wall = 0, looks = 0, made0, made;
+	int i, x, y, z, fl, n, k, pid, len = 0, beside = 0, room = 0, on_wall = 0, looks = 0, made0, made;
 	char *text = calloc(1, 1 << 16), *msg;
 
 	printf("a corridor laid but its top, a builder under it: up by the corridor, no pillar of his own\n");
@@ -1277,10 +1277,18 @@ static void test_corridor_top(void)
 			for (z = 0; z < G; z++)
 				if (y != SY && bc_map_solid(s->truth, x, y, z) && !is_corridor_cell(x, y, z))
 					beside++;
+	/* nor in its own row over a floor, in the room a body climbs it
+	 * through: a block there stops the stair for everybody (one put by a
+	 * route to the platform's edge from the corridor's top, its BUILD
+	 * step and PILLAR into the room over the floor at SX0 - 2) */
+	for (k = 0; k <= base_k(); k++)
+		for (z = step_z(k) - 3; z < step_z(k); z++)
+			room += z >= 0 && bc_map_solid(s->truth, SX0 - k, SY, z) && !is_corridor_cell(SX0 - k, SY, z);
 	made = corridor_made(s, &n);
-	printf("  %d voxels laid of %d left in 60 s; blocks beside the corridor %d; a builder standing on a wall %d of %d looks\n",
-	       made - made0, n - made0, beside, on_wall, looks);
+	printf("  %d voxels laid of %d left in 60 s; blocks beside the corridor %d, in the room over its floors %d; "
+	       "a builder standing on a wall %d of %d looks\n", made - made0, n - made0, beside, room, on_wall, looks);
 	CHECK(beside == 0);
+	CHECK(room == 0);
 	CHECK(on_wall == 0);
 	CHECK(made == n);
 	bs_free(s);

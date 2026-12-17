@@ -1115,6 +1115,33 @@ static int waits_on_below(const bc_engine *e, const bc_blueprint *bp, int i)
 	return 0;
 }
 
+/* AN EARLIER FLOOR OF THE STRUCTURE, not laid yet, within the server's
+ * reach (5) of this part: the part is put from that floor, as the
+ * structure is climbed, and waits for it. Its other stands are no stand
+ * for it: a builder sent there before the structure reaches it builds his
+ * own way up (build_test's corridor: its last walls, before its last
+ * floors, were seen only from the platform's edge, and three builders
+ * climbed to it by a step and a pillar in the corridor's head room). Of a
+ * blueprint that says its floors; one nobody could make (bad_until) is
+ * not waited for. */
+static int waits_on_floor(const bc_engine *e, const bc_blueprint *bp, int i)
+{
+	const bc_bp_cell *c = &bp->cells[i];
+	int j;
+
+	if (!bp->floors)
+		return 0;
+	for (j = 0; j < i; j++) {
+		const bc_bp_cell *u = &bp->cells[j];
+		float dx = (float)(u->x - c->x), dy = (float)(u->y - c->y), dz = (float)u->z - 2.25f - ((float)c->z + 0.5f);
+
+		if (u->floor && dx * dx + dy * dy + dz * dz <= 5.0f * 5.0f && e->now >= u->bad_until &&
+		    !bc_map_solid(e->map, u->x, u->y, u->z))
+			return 1;
+	}
+	return 0;
+}
+
 /* the part of bp this bot works at -- holds, or is on its way to (named
  * in its slot, not claimed yet: slot.since kept fresh, slot.at not) --,
  * or -1 */
@@ -1371,7 +1398,7 @@ static bt_status build_part_tick(bc_bot *b, const bt_args *a, float dt)
 			if (e->now < c->noway_until && (c->noway[b->pid >> 6] >> (b->pid & 63) & 1u))
 				continue;
 			if (!face_neighbour(e->map, c->x, c->y, c->z) || zoned(b, c->x, c->y, c->z, 0) ||
-			    bc_body_in(e, b, c->x, c->y, c->z) || waits_on_below(e, bp, i))
+			    bc_body_in(e, b, c->x, c->y, c->z) || waits_on_below(e, bp, i) || waits_on_floor(e, bp, i))
 				continue;
 			part_name(bp, i, name, sizeof name);
 			if (bc_claim(b, name, 1, 0) && part_start(b, bp, i, i == first))
