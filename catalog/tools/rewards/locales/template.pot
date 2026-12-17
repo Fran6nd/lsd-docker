@@ -58,6 +58,10 @@ msgid "%(what) is only for the night."
 msgstr ""
 
 #: catalog/tools/rewards/lib_rewards.lua
+msgid "%(what) does not work with the weapon you carry."
+msgstr ""
+
+#: catalog/tools/rewards/lib_rewards.lua
 msgid "No such reward. Your rewards are in your inventory: /inv."
 msgstr ""
 

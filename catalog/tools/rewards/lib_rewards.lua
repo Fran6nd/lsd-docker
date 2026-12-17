@@ -37,6 +37,11 @@
 --                                     -- and given only then: never
 --                                     -- drawn, nor held free, by day
 --
+-- A REWARD ABOUT ONE GUN (its effect's `gun`: the railgun is the rifle's)
+-- is drawn only for a player who carries that gun, held free only by
+-- him, and one earned before a change of weapon is kept, not used up,
+-- until he carries that gun again.
+--
 -- BOTS earn and hold rewards like anybody. When one should USE what it
 -- holds is the reward's own to say: `bot` is the conditions, then the
 -- use, in the bot engine's words (bot/core/vocab.h) -- every `if` must
@@ -139,6 +144,7 @@ local earned_you = {en = "You earned: %(what). Use it with /inv, or the pie menu
 local earned_all = {en = "%(name) earned a reward"};
 local dead_msg = {en = "Rewards are for the living."};
 local night_msg = {en = "%(what) is only for the night."};
+local gun_msg = {en = "%(what) does not work with the weapon you carry."};
 local unknown_msg = {en = "No such reward. Your rewards are in your inventory: /inv."};
 local failed_msg = {en = "%(what) could not be used right now; you keep it."};
 local none_msg = {en = "You have no %(what): rewards come every %(kills) kills, and with every capture."};
@@ -179,10 +185,20 @@ local function offered(e)
 	return PlayerEffect.get(e.effect) ~= nil;
 end
 
--- is it to be given now: offered, and a night one only at night (night
--- vision earned by day was an item nobody could use until dark)
-local function given_now(e)
-	return offered(e) and not (e.night and not is_night());
+-- does the reward work with the weapon the player carries: an effect
+-- that is about one gun (its PlayerEffect's `gun`: the railgun is the
+-- rifle's) does nothing in another's hands (the owner: "a shotgun class
+-- must not receive rifle reward like railgun and vice versa")
+local function fits(pid, e)
+	local fx = PlayerEffect.get(e.effect);
+	return fx == nil or fx.gun == nil or get_gun(pid) == fx.gun;
+end
+
+-- is it to be given to this player now: offered, a night one only at
+-- night (night vision earned by day was an item nobody could use until
+-- dark), and one that is about a gun only to who carries that gun
+local function given_now(e, pid)
+	return offered(e) and not (e.night and not is_night()) and fits(pid, e);
 end
 
 local function say_what(pid, e)
@@ -228,11 +244,12 @@ local function held(pid)
 	return n;
 end
 
--- one reward at random, the costlier the rarer; nil with none to give
-local function draw()
+-- one reward at random for this player, the costlier the rarer; nil
+-- with none to give
+local function draw(pid)
 	local pool, total = {}, 0;
 	for _, e in ipairs(menu()) do
-		if (given_now(e)) then
+		if (given_now(e, pid)) then
 			local w = 1 / math.max(1, tonumber(e.cost));
 			pool[#pool+1] = {e = e, w = w};
 			total = total + w;
@@ -261,7 +278,7 @@ local function award(pid, n)
 		if (held(pid) >= rewards_max) then
 			break;
 		end
-		local e = draw();
+		local e = draw(pid);
 		if (e == nil) then
 			break;
 		end
@@ -377,6 +394,8 @@ local function apply(pid, e, pos)
 		why = {dead_msg};
 	elseif (e.night and not is_night()) then
 		why = {night_msg, {what = what}};
+	elseif (not fits(pid, e)) then
+		why = {gun_msg, {what = what}};        -- earned with another weapon: kept
 	elseif (not give(pid, e, fx, pos)) then
 		why = {failed_msg, {what = what}};
 	end
@@ -411,7 +430,8 @@ register_command(cmd, mod);
 
 -- rewards_free: everybody holds every reward, unlimited -- whoever
 -- joins too, within the second -- taken back when it is turned off; a
--- night one held from nightfall, taken back at daybreak
+-- night one held from nightfall, taken back at daybreak; one that is
+-- about a gun held while that gun is carried
 local was_free = false;
 local function free_for(pid)
 	if (not rewards_for(pid)) then
@@ -419,9 +439,9 @@ local function free_for(pid)
 	end
 	for _, e in ipairs(menu()) do
 		local held = inventory_count(pid, e.key);
-		if (given_now(e) and held ~= INFINITE) then
+		if (given_now(e, pid) and held ~= INFINITE) then
 			inventory_give(pid, e.key, INFINITE);
-		elseif (offered(e) and not given_now(e) and held == INFINITE) then
+		elseif (offered(e) and not given_now(e, pid) and held == INFINITE) then
 			inventory_set(pid, e.key, 0);
 		end
 	end

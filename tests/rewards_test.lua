@@ -27,6 +27,8 @@ local TEAM = {[0] = 1, [1] = 1, [2] = 2};
 local ALIVE = {[0] = true, [1] = true, [2] = true};
 function get_team(p) return TEAM[p]; end
 function is_alive(p) return ALIVE[p]; end
+local GUN = {};            -- the weapon carried: 0 rifle (the default), 1 smg, 2 shotgun
+function get_gun(p) return GUN[p] or 0; end
 function is_connected() return true; end
 function get_name(p) return "P" .. p; end
 -- the core's: one player's id is that player, a group is everybody here
@@ -273,6 +275,38 @@ check(triggered.rocket == nil and inventory_count(0, "rocket") == 1 and last().t
 	"dead: kept");
 ALIVE[0] = true;
 
+print("\n7b. a reward about one gun goes to who carries it (the railgun is the rifle's)");
+GUN[1] = 2;
+local rails = 0;
+for _ = 1, 300 do
+	empty(1);
+	capture(1);
+	if (inventory_count(1, "railgun") > 0) then rails = rails + 1; end
+end
+local others = 0;
+for _, k in ipairs(KEYS) do others = others + inventory_count(1, k); end
+empty(1);
+check(rails == 0, "a shotgun is never drawn the railgun", rails);
+check(others > 0, "and is drawn the others", others);
+GUN[1] = 0;
+rails = 0;
+for _ = 1, 300 do
+	empty(1);
+	capture(1);
+	if (inventory_count(1, "railgun") > 0) then rails = rails + 1; end
+end
+empty(1);
+check(rails > 0, "a rifle is", rails);
+inventory_give(0, "railgun");
+GUN[0] = 2;
+cmds.inv.func(0, {"railgun"});
+check(inventory_count(0, "railgun") == 1
+	and last().text == "Railgun does not work with the weapon you carry.",
+	"earned with the rifle, the shotgun in hand: kept, not used up", last().text);
+GUN[0] = 0;
+cmds.inv.func(0, {"railgun"});
+check(rail:has(0) and inventory_count(0, "railgun") == 0, "the rifle again: it works");
+
 print("\n8. rewards_free: everybody holds every reward, unlimited");
 rewards_free = true;
 NOW = NOW + 2; mod.after.tick();
@@ -284,6 +318,13 @@ check(inventory_count(1, "nightvision") == math.huge, "held from nightfall");
 night = false;
 NOW = NOW + 2; mod.after.tick();
 check(inventory_count(1, "nightvision") == 0, "taken back at daybreak");
+GUN[2] = 2;
+NOW = NOW + 2; mod.after.tick();
+check(inventory_count(2, "railgun") == 0 and inventory_count(2, "rocket") == math.huge and inventory_count(1, "railgun") == math.huge,
+	"free: the railgun not in a shotgun's hands, the rest as before");
+GUN[2] = 0;
+NOW = NOW + 2; mod.after.tick();
+check(inventory_count(2, "railgun") == math.huge, "the rifle taken again: held");
 triggered.rocket = nil;
 cmds.inv.func(1, {"rocket"});
 check(triggered.rocket ~= nil and inventory_count(1, "rocket") == math.huge, "used, never used up");
