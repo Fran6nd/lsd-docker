@@ -322,6 +322,12 @@ void bc_do_stop(void *bot, const bt_args *a)
 	bc_move_stop(b);
 }
 
+void bc_ping_answered(bc_bot *b, const char *place)
+{
+	if (place && (!strcmp(place, "ping") || !strcmp(place, "caller")))
+		b->ping.taken = 0;
+}
+
 /* --- go_to <place> [radius] -------------------------------------------- */
 
 bt_status bc_do_go_to(void *bot, const bt_args *a, float dt)
@@ -341,8 +347,7 @@ bt_status bc_do_go_to(void *bot, const bt_args *a, float dt)
 	bc_fire_at_will(b);
 	if (st != BC_MV_ARRIVED && st != BC_MV_FAILED) return BT_RUNNING;
 	/* a ping gone to (or that cannot be) is answered */
-	if (a->count > 0 && (!strcmp(a->text[0], "ping") || !strcmp(a->text[0], "caller")))
-		b->ping.taken = 0;
+	bc_ping_answered(b, a->count > 0 ? a->text[0] : NULL);
 	return st == BC_MV_ARRIVED ? BT_SUCCESS : BT_FAILURE;
 }
 

@@ -2099,7 +2099,7 @@ static void decide(bc_engine *e, bc_bot *b, float dt)
 	b->wish.tool = BL_TOOL_GUN;
 	b->wish.fire_pid = b->wish.look_pid = -1;
 	b->wish.crouch = b->wish.sneak = b->wish.jump = b->wish.sprint = 0;
-	b->wish.hold_fire = b->wish.fire_block = 0;
+	b->wish.hold_fire = b->wish.fire_block = b->wish.fire_place = 0;
 	b->wish.mx = b->wish.my = 0.0f;
 	b->following = 0;
 
@@ -2720,7 +2720,8 @@ static void act(bc_engine *e, bc_bot *b, float dt)
 	 * sweep, wherever it stands): the nearest way round from there it can
 	 * see open ground -- a man posted to watch watches (the owner: "0
 	 * percent stale bots"; a guard looked into a hill for minutes) */
-	if (!nav && look == BC_LOOK_POINT && b->wish.move == BC_MOVE_NONE && e->now >= b->guide.until && e->have_map)
+	if (!nav && look == BC_LOOK_POINT && b->wish.move == BC_MOVE_NONE && e->now >= b->guide.until && e->have_map &&
+	    !b->wish.fire_place)        /* (a place it fires at is looked at: it is in its sight) */
 		look_open(e, me->pos, me->ori, &look_at);
 
 	/* --- the head */
@@ -2822,6 +2823,8 @@ static void act(bc_engine *e, bc_bot *b, float dt)
 		mouse = bc_fight_trigger(b, on_target, dist);
 	else if (tool == b->wish.tool && look == BC_LOOK_POINT && b->wish.fire_block && !e->hold_fire)
 		mouse = bc_block_trigger(b, ori);       /* a block it shoots out (shoot_out) */
+	else if (tool == b->wish.tool && look == BC_LOOK_POINT && b->wish.fire_place && !e->hold_fire)
+		mouse = bc_place_trigger(b, ori);       /* a place it fires at (suppress) */
 	if (bc_reload_act(b) || b->reload_pulse) {
 		flags |= BL_I_RELOAD;
 		if (b->reload_pulse && e->now >= b->fight.reloading_until)

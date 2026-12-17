@@ -94,6 +94,8 @@ typedef struct bc_wish {
 	                           a carrier's run): not even a man in sight (engine.c) */
 	uint8_t fire_block;     /* its errand fires at a block, bld.cut[0] (shoot_out), the
 	                           head on look_at: when the round's line meets it first */
+	uint8_t fire_place;     /* its errand fires at a place, fight.sup_at (suppress), the
+	                           head on look_at about it: when the round's line reaches it */
 	int16_t fire_pid;       /* shoot him when the head is on him; -1 */
 	int16_t look_pid;
 	bl_vec3 goal;           /* GOTO */
@@ -165,6 +167,11 @@ typedef struct bc_fight {
 	double here_at;         /* `fight here` last ran */
 	bl_vec3 stand;          /* and where it took its stand */
 	double sprint_was;
+	/* suppress: the place it fires at, the point about it the head is on,
+	 * when that point is chosen again and when the errand ends */
+	bl_vec3 sup_at, sup_aim;
+	double sup_next, sup_until;
+	uint8_t sup_on;         /* an errand under way */
 } bc_fight;
 
 /* The head while travelling with nothing to aim at (skill_look.c). */
@@ -638,6 +645,13 @@ uint8_t bc_fight_trigger(bc_bot *b, int on_target, float dist);
 /* the trigger on the block bld.cut[0] a word shoots out (shoot_out), the
  * head along `ori`: when the round's line meets it first (skill_build.c) */
 uint8_t bc_block_trigger(bc_bot *b, bl_vec3 ori);
+/* the trigger on the place a word fires at (suppress: fight.sup_at), the
+ * head along `ori`: when the round's line reaches it and no team-mate is
+ * in that line, in the gun's own bursts */
+uint8_t bc_place_trigger(bc_bot *b, bl_vec3 ori);
+/* a point is in its gun's reach and in its sight (the air before it, for
+ * a point on a surface): what it can fire at (suppress) */
+int bc_place_in_reach(const bc_bot *b, bl_vec3 p);
 /* A team-mate in the line of fire to a man `dist` off: 1 and the way to
  * step for a clear line (a unit across it, safe to walk), else 0 */
 int bc_fight_clear_line(const bc_bot *b, float dist, float *mx, float *my);
@@ -673,6 +687,9 @@ void bc_fire_at_will(bc_bot *b);
  * "own_base", "enemy_intel", "own_intel", "cover", "hot", "self".
  * 0 when the bot knows of no such place now. */
 int bc_place_of(bc_bot *b, const char *name, bl_vec3 *out);
+/* an errand at that place is over: a ping it answered there (the place
+ * `ping` or `caller`) is answered, and is nobody's now */
+void bc_ping_answered(bc_bot *b, const char *place);
 int bc_item_count(const bc_bot *b, const char *name);
 bc_item *bc_item_find(bc_bot *b, const char *name, int make);
 /* the centre of the tightest group of >= n known enemies within radius */

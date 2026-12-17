@@ -258,6 +258,9 @@ For `do`. Each says what it answers: RUNNING while it goes on, SUCCESS or FAILUR
 - **`hold [place] [secs]`** -- go to the place (default: here) and watch from it, sweeping the head, crouched if careful. SUCCESS after secs (default 8)
   - `place`: a [place](#places); left out: `self`
   - `secs`: a number; left out: 8
+- **`suppress <place> [secs]`** -- covering fire on a place, a man seen there or not: it stands, the gun out, the head on points about the place (within a voxel and a half, across the line of fire, a new one each burst), and fires in its gun's own bursts when the round's line reaches the place -- not stopped short by a wall -- and no team-mate is in that line. A man in sight in reach is still shot at first. A round passing close by a man is one he is shot at by. RUNNING while it fires; SUCCESS after secs (default 8); FAILURE no such place, the place out of its sight or beyond its gun's reach, no round left. A ping it answers (`ping`, `caller`) is answered when it ends
+  - `place`: a [place](#places); must be given
+  - `secs`: a number; left out: 8
 - **`throw_grenade [place]`** -- throw at the place, or at what is worth one: stands, turns to the arc, lets go -- never where the blast's crater (the server's 3x3x3, and what falls with it) takes the floor of a team-mate: the server's blast hurts nobody of its team but the thrower, the fall does. SUCCESS thrown, FAILURE no arc, too near, none left, a team-mate would fall
   - `place`: a [place](#places); left out: what is worth one: a group, a far man, a place just lost
 - **`evade`** -- run from the grenade that threatens it. RUNNING until it has burst
