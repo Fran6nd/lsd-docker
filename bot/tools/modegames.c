@@ -2,7 +2,7 @@
  * as a table (babel has its own: babelgames.c)
  *
  *   modegames [-g tree] [-n games] [-s first seed] [-t seconds] [-b bots a team]
- *             [-v] [-w word]
+ *             [-c secs] [-v] [-w word]
  *
  *     -g ctf   the tree the bots run, and so the game: `ctf` has the two
  *              intels and lsd/scripts/ctf.lua's rules for them; any other
@@ -11,6 +11,12 @@
  *     -s 11    the first game's seed
  *     -t 300   simulated seconds a game
  *     -b 10    bots a team, level 10, a gun of each kind in turn
+ *     -c 20    a person of team 1 at its base calls every that many seconds,
+ *              "Suppress" where he last saw a man of theirs whom none of
+ *              his team sees now and "Destroy this" on a structure of
+ *              theirs in turn (caller.h); -c 0: he stands there and calls
+ *              nothing (the table to read a calling one against); without
+ *              it there is no such man
  *     -v       a line a game too
  *     -w WORD  the story of every turn back (backforth.h) in which an action
  *              with that in it was run
@@ -20,11 +26,13 @@
  * it from bot/. Said from 16 games or more, two builds or two trees over the
  * SAME seeds, as babelgames. It says: captures and kills by team; rounds
  * fired and hits; the engine's stale share, its mean, the worst game, the
- * longest stretch; who camps by gun and what it gets him (campgun.h); and
- * the walking back and forth (backforth.h). */
+ * longest stretch; who camps by gun and what it gets him (campgun.h); the
+ * walking back and forth (backforth.h); and with -c, the calls and what came
+ * of them (caller.h). */
 #include "../tests/town_world.h"
 #include "backforth.h"
 #include "campgun.h"
+#include "caller.h"
 #include <unistd.h>
 
 enum { MEN = 2 * 32, GAMES = 256 };
@@ -42,6 +50,8 @@ static bs_sim *field(int men, int ctf)
 	if (ctf) bs_ctf(s, 172, 262, 178, 268, 332, 244, 338, 250);
 	return s;
 }
+
+static double call_every = -1.0;   /* no caller; 0 a silent one */
 
 static void play(const char *tree, uint32_t seed, int secs, int size, int game, int verbose)
 {
@@ -61,10 +71,12 @@ static void play(const char *tree, uint32_t seed, int secs, int size, int game, 
 	}
 	snprintf(set, sizeof set, "tree=%s", tree);
 	bs_set(s, BL_NO_PLAYER, set);
+	cl_start(s, 2 * size, 172.5f, 256.5f, 2 * size, 1 << CL_SUPPRESS | 1 << CL_DESTROY, call_every);
 	for (k = 0; k < 60 * secs; k++) {
 		cg_look(s, 2 * size);
 		bs_step(s);
 		cg_tally(s, 2 * size);
+		cl_tick(s);
 		stale += (int)s->e->stale_n; alive += (int)s->e->alive_n;
 		s->e->stale_n = s->e->alive_n = 0;
 		for (i = 0; i < 2 * size; i++) {
@@ -85,6 +97,7 @@ static void play(const char *tree, uint32_t seed, int secs, int size, int game, 
 			}
 		}
 	}
+	cl_finish(s);
 	for (i = 0; i < 2 * size; i++) { shots += s->p[i].shots; hits += s->p[i].hits; }
 	caps += s->caps[1] + s->caps[2];
 	kills[0] += s->kills[1]; kills[1] += s->kills[2];
@@ -104,19 +117,20 @@ int main(int argc, char **argv)
 	const char *tree = "ctf";
 	double ss = 0.0, sm = 0.0;
 
-	while ((c = getopt(argc, argv, "g:n:s:t:b:vw:")) != -1)
+	while ((c = getopt(argc, argv, "g:n:s:t:b:c:vw:")) != -1)
 		switch (c) {
 		case 'g': tree = optarg; break;
 		case 'n': n = atoi(optarg); break;
 		case 's': seed = (uint32_t)strtoul(optarg, NULL, 10); break;
 		case 't': secs = atoi(optarg); break;
 		case 'b': size = atoi(optarg); break;
+		case 'c': call_every = atof(optarg); break;
 		case 'v': verbose = 1; break;
 		case 'w': bf_tell = optarg; break;
 		default: n = 0;
 		}
 	if (n < 1 || n > GAMES || secs < 10 || size < 1 || size > 32 || strlen(tree) > 40) {
-		fprintf(stderr, "usage: modegames [-g tree] [-n 1-%d games] [-s seed] [-t seconds, 10 or more] [-b 1-32 bots a team] [-v] [-w word]\n", GAMES);
+		fprintf(stderr, "usage: modegames [-g tree] [-n 1-%d games] [-s seed] [-t seconds, 10 or more] [-b 1-32 bots a team] [-c secs] [-v] [-w word]\n", GAMES);
 		return 2;
 	}
 	for (i = 0; i < n; i++) play(tree, seed + (uint32_t)i, secs, size, i, verbose);
@@ -126,6 +140,7 @@ int main(int argc, char **argv)
 	       kills[0], kills[1], shots, shots ? 100.0 * hits / shots : 0.0);
 	printf("stale: mean %.2f%%, worst game %.2f%%, longest %.0f s: %s\n", ss / n, sm, longest, longest_why);
 	cg_print();
+	cl_print();
 	bf_print((const char *const[BF_GROUNDS]){ "the field", "-", "-" }, 16);
 	return 0;
 }

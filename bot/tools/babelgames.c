@@ -1,7 +1,7 @@
 /* babelgames.c -- many games of babel on the simulated server, as a table
  *
  *   babelgames [-n games] [-s first seed] [-t seconds] [-b bots a team]
- *              [-g guns] [-k kind] [-u] [-m map.vxl] [-v] [-w word]
+ *              [-g guns] [-k kind] [-u] [-m map.vxl] [-c secs] [-v] [-w word]
  *
  *     -n 16    games, each with its own bots (seed, seed + 1, ...)
  *     -s 11    the first game's seed
@@ -14,6 +14,11 @@
  *     -u       each team's first stair is UP when the game starts; without
  *              it they build from nothing
  *     -m FILE  a real map (.vxl); without it the tests' generated hills
+ *     -c 20    a person of team 1 at its spawn calls every that many
+ *              seconds "Destroy this" on a structure of theirs -- their
+ *              stair, as it is (caller.h); -c 0: he stands there and calls
+ *              nothing (the table to read a calling one against); without
+ *              it there is no such man
  *     -v       a line a game too
  *     -w WORD  the story of every turn back (backforth.h) in which an action
  *              with that in it was run: what he ran, from where to where
@@ -111,6 +116,7 @@
 #include "../tests/babel_world.h"
 #include "backforth.h"
 #include "campgun.h"
+#include "caller.h"
 #include <unistd.h>
 
 enum { MEN = 2 * 32, WHAT = 400, GAMES = 256 };
@@ -537,6 +543,8 @@ static int pick_guns(const char *name)
 	return 0;
 }
 
+static double call_every = -1.0;   /* no caller; 0 a silent one */
+
 static int play(uint32_t seed, int secs, int team_size, int up, const char *map, int game, int verbose)
 {
 	bs_sim *s = bs_new(BW_G, 2 * team_size);
@@ -581,6 +589,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 		bs_add(s, i, 1, team, 10, guns[j % nguns], seed * 1000u + (uint32_t)i, team == 1 ? 150.5f + (float)(j % 5) * 3.0f : 361.5f - (float)(j % 5) * 3.0f,
 		       240.5f + (float)(j / 5 % 4) * 8.0f, team == 1 ? 1.0f : -1.0f, 0.0f);
 	}
+	cl_start(s, 2 * team_size, 146.5f, 252.5f, 2 * team_size, 1 << CL_DESTROY, call_every);
 	for (k = 0; k < 60 * secs; k++) {
 		double now = k / 60.0;
 
@@ -619,6 +628,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 		cg_look(s, 2 * team_size);
 		bs_step(s);
 		cg_tally(s, 2 * team_size);
+		cl_tick(s);
 		for (i = 0; i < 2 * team_size; i++) {
 			const bc_bot *b = bc_engine_bot(s->e, i);
 
@@ -922,6 +932,7 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 		built_bytes += bytes;
 		if (bytes > built_bytes_most) built_bytes_most = bytes;
 	}
+	cl_finish(s);
 	bs_free(s);
 	return 1;
 }
@@ -933,7 +944,7 @@ int main(int argc, char **argv)
 	const char *map = NULL, *gun = "rifle";
 	double cs = 0, cs2 = 0, ss = 0, sm = 0;
 
-	while ((c = getopt(argc, argv, "n:s:t:b:g:k:um:vw:")) != -1)
+	while ((c = getopt(argc, argv, "n:s:t:b:g:k:um:c:vw:")) != -1)
 		switch (c) {
 		case 'n': n = atoi(optarg); break;
 		case 's': seed = (uint32_t)strtoul(optarg, NULL, 10); break;
@@ -949,10 +960,11 @@ int main(int argc, char **argv)
 			break;
 		case 'u': up = 1; break;
 		case 'm': map = optarg; break;
+		case 'c': call_every = atof(optarg); break;
 		case 'v': verbose = 1; break;
 		case 'w': bf_tell = optarg; break;
 		default:
-			fprintf(stderr, "usage: babelgames [-n games] [-s seed] [-t seconds] [-b bots a team] [-g rifle|smg|shotgun|mix] [-k straight|corridor] [-u] [-m map.vxl] [-v] [-w word]\n");
+			fprintf(stderr, "usage: babelgames [-n games] [-s seed] [-t seconds] [-b bots a team] [-g rifle|smg|shotgun|mix] [-k straight|corridor] [-u] [-m map.vxl] [-c secs] [-v] [-w word]\n");
 			return 2;
 		}
 	if (!pick_guns(gun)) {
@@ -986,6 +998,7 @@ int main(int argc, char **argv)
 	printf("shoot_out: %.0f man-seconds running it; its rounds broke %d blocks and %d voxels fell with them, %d of them stair cuts; %d died running it\n",
 	       so_secs, so_blocks, so_fell, so_cuts, so_died);
 	cg_print();
+	cl_print();
 	printf("stranded: man-seconds by gun, rifle %.0f, smg %.0f, shotgun %.0f; blocks put off every blueprint, rifle %d, smg %d, shotgun %d (on a way out %d %d %d)\n",
 	       strand_s[0], strand_s[1], strand_s[2], off_blocks[0], off_blocks[1], off_blocks[2], out_blocks[0], out_blocks[1], out_blocks[2]);
 	printf("rounds: %d blocks broken by rounds -- %d the other team built, %d nobody (the map's, the world's)\n",

@@ -339,6 +339,33 @@ put 47 blocks off the stairs, 271 by shotguns in all against 242 before;
 SMGs' and rifles' figures moved by 10-20% with nothing of theirs changed,
 which is the noise of the line.
 
+CALLS: `-c secs` in modegames and babelgames puts in a person of team 1
+(`bot/tools/caller.h`) who stands at his base and pings every that many
+seconds, as the pie's wedges send it: "Suppress" where he last saw, within
+3 s, a man of theirs whom none of his bots sees now (behind a window, round
+a wall's edge, gone to cover; modegames only, babel has no such wedge),
+"Destroy this" on a block of theirs open to the air, nearest his bots.
+`-c 0` puts the same man there calling nothing: he is one more of team 1,
+so a calling table is read against a silent one on the same seeds, never
+against one without him. The `calls:` line gives by kind the calls made
+and those without a target, those some bot took and the takers a call,
+the man-seconds they ran the word (`do suppress`, `do destroy`) with their
+rounds, hits and deaths, the man called on hit by the team, for destroy
+the blocks of the structures taken on (face-joined, at most 256 a call)
+and those down when the call ended; under it, what the takers left for
+the call. On 32 games each, a call every 20 s against silent
+(2026-12-22): play does not move (tdm kills 7047 silent, 7013 calling;
+ctf 5694 and 5685, 3 captures both -- the man alone took ctf from 6170
+kills and 9 captures). Suppress: in tdm 70 calls made (154 with nobody
+lost from sight), 20 taken, and the takers ran `do suppress` 15
+man-seconds in all, 21 rounds -- 17 of the 20 left a fight for it and
+went back to one; in ctf 52 made, 12 taken, 23 man-seconds. Destroy: in
+tdm 14 calls (the town has little built), 12 of 43 blocks down; in ctf 38
+calls, 338 man-seconds, 27 of 114 blocks down, the takers mostly men on
+`fetch` (29) and `follow` (15). In babel (mix, the earlier caller, read
+against no man) all 283 destroy calls were taken, 2.0 takers, 5039
+man-seconds on it, 540 of 28360 blocks down at a call's end.
+
 WHERE A SHOTGUN MAY WAIT BY THE ENEMY'S SPAWN is `bot/tools/ambushscan.c`
 (`make -C bot tools`; run it from `bot/`, seconds): on each ground -- the
 tests' open field, walled yard and alley, modegames' town
