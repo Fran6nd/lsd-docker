@@ -8,7 +8,7 @@ Everything the server keeps lives on the `/data` volume:
 | `/data/maps/` | the maps (`.vxl`, and their `.txt` metadata) |
 | `/data/rw/` | bans, accounts, the admin console socket |
 | `/data/catalog/` | your own catalog entries (optional, see below) |
-| `/data/trees/` | your own bot behaviour trees, `<name>.bt` (optional; read at each map load: [writing one, step by step](../bot/trees/README.md)) |
+| `/data/trees/` | your own bot behaviour trees, `<name>.bt` (optional; read at each map load: [writing one, step by step](https://github.com/Fran6nd/aos-bots/blob/main/trees/README.md)) |
 | `/data/scripts/` | loose Lua modules that override any other (optional) |
 
 ## Administer
@@ -141,7 +141,7 @@ lsdctl set engine_bots_level_spread 0               # how far each may fall from
 ```
 
 A level is how WELL a bot aims, reacts, hears and moves, never what it
-chooses to do: [the table](../bot/TREES.md#11-characters-traits-archetypes-weights).
+chooses to do: [the table](https://github.com/Fran6nd/aos-bots/blob/main/TREES.md#11-characters-traits-archetypes-weights).
 
 Each client is sent the world 30 times a second to start with
 (`ups_default_rate`: 60, 30, 20, 15, 12 or 10); a player changes theirs with
@@ -184,8 +184,8 @@ With `--json` they answer, and fail, in JSON (what the tree editor in
 
 (From the host: `docker exec -i lsd lsdctl bots save mine < mine.bt`.)
 Writing a tree, from an empty file to one running here:
-[bot/trees/README.md](../bot/trees/README.md); everything else about
-them: [bot/TREES.md](../bot/TREES.md).
+[bot/trees/README.md](https://github.com/Fran6nd/aos-bots/blob/main/trees/README.md); everything else about
+them: [bot/TREES.md](https://github.com/Fran6nd/aos-bots/blob/main/TREES.md).
 
 ## Update
 

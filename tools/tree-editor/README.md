@@ -6,7 +6,7 @@ playing on it, checks the tree as you type, applies it to the bots while
 they play, and gives you the address to watch them in ZeroSpades.
 
 It is a front end over the server's own tools (`lsdctl bots ...`, see
-[bot/TREES.md](../../bot/TREES.md), section 16). It never reads or
+[bot/TREES.md](https://github.com/Fran6nd/aos-bots/blob/main/TREES.md), section 16). It never reads or
 writes a tree by itself: checking, formatting and the outline all come
 from the engine in the image, so what the editor shows is what a bot
 runs.

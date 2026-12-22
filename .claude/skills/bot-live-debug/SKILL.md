@@ -107,7 +107,9 @@ folder; copy it out with a read-only mount of the volume, never through
 the demo's container). The map check is that the rotation holds one map:
 the server writes its own copy, never byte for byte the file. For a
 before/after, build master into an image of its own (`git archive
-<commit> | tar -x -C <dir>`, copy `lsd/` in, `docker build -t
+<commit> | tar -x -C <dir>`, copy `lsd/` in, the engine of that commit
+with `mkdir -p <dir>/bot && git -C bot archive $(git rev-parse <commit>:bot) | tar -x -C <dir>/bot`,
+`docker build -t
 lsd-docker:<yours>`) and pass `IMAGE=`.
 
 Other cases (another map, another mode): try them first with

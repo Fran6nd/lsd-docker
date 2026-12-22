@@ -34,6 +34,7 @@ last commit instead:
 W=<scratchpad>/wt; rm -rf $W; git worktree prune
 git worktree add -q --detach $W HEAD
 rsync -a --exclude .git --exclude '*.o' lsd/ $W/lsd/     # the submodule's files
+git -C bot archive $(git rev-parse HEAD:bot) | tar -x -C $W/bot   # the engine, as committed here
 docker build -q -t lsd-docker:demo $W
 git worktree remove --force $W
 docker rm -f lsd-demo

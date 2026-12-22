@@ -1570,3 +1570,14 @@ DONE (commit), BLOCKED (on what).
   dead in 32 games. Open with the owner: item 52's version; the seat
   count announced; the HELLOLAN reply; which zerospades branch he meant
   ("a branch implements it on zerospades, is it up to date?").
+- 2026-12-22 (late): the engine split out. bot/ is now the submodule
+  aos-bots (github.com/Fran6nd/aos-bots), its files as of 7dbd69a, no
+  history (the history stays here, before the split). Optional: an image
+  built with bot/ not checked out has no engine, the Lua bots still play.
+  Its Makefile names LSD (../lsd) and CATALOG (../catalog), so it builds
+  outside this tree too. An engine change: commit and push in bot/, then
+  commit the pointer here, with the catalog's side of it. Not carried
+  over, to redo in bot/ if wanted: the unmerged branch
+  worktree-agent-a3ccc8379e5863d7b (`do script`, 2 commits), and the
+  parked patches under .claude/worktrees/ (their paths start bot/: apply
+  them in bot/ with -p2).

@@ -122,22 +122,25 @@ RUN cc -O2 -fPIC -shared /deps/linenoise.c -o exec/liblinenoise.so \
  && cc -O2 -fPIC -shared $(pkg-config --cflags luajit) \
         /deps/lfs.c -o exec/lfs.so
 
-# The bot engine (bot/): the link library the server loads through ffi,
-# the header it reads for the struct layouts, and botd, the host process
-# that runs beside the server (the entrypoint starts it). bot/ reaches
-# the server's source as ../lsd/src -- the patched tree built above.
-# botd exists only once bot/core/engine.c does; bot/trees/ and
-# bot/structures/ (the .kv6 models tools/mkstructures.py writes) may be empty.
+# The bot engine (bot/, the submodule aos-bots): the link library the
+# server loads through ffi, the header it reads for the struct layouts, and
+# botd, the host process that runs beside the server (the entrypoint starts
+# it). bot/ reaches the server's source as ../lsd/src -- the patched tree
+# built above. The engine is optional: with the submodule not checked out
+# (bot/ empty), the image has no botd and lib_botlink stays inert -- the
+# Lua bots still play. bot/trees/ and bot/structures/ may be empty.
 COPY bot/ /src/bot/
-RUN ln -s /build /src/lsd \
+RUN mkdir -p /out/bin /out/exec /out/trees /out/structures \
+ && if [ -f /src/bot/Makefile ]; then \
+    ln -s /build /src/lsd \
  && make -C /src/bot CFLAGS=-O2 all tools \
- && mkdir -p /out/bin /out/exec /out/trees /out/structures \
  && cp /src/bot/build/libbotlink.so /src/bot/link/botlink.h /out/exec/ \
  && if [ -f /src/bot/build/bin/botd ]; then cp /src/bot/build/bin/botd /out/bin/; fi \
  && if [ -f /src/bot/build/bin/bttree ]; then cp /src/bot/build/bin/bttree /out/bin/; fi \
  && if ls /src/bot/trees/*.bt >/dev/null 2>&1; then cp /src/bot/trees/*.bt /out/trees/; fi \
  && if [ -f /src/bot/trees/archetypes.txt ]; then cp /src/bot/trees/archetypes.txt /out/trees/; fi \
- && if ls /src/bot/structures/*.kv6 >/dev/null 2>&1; then cp /src/bot/structures/*.kv6 /out/structures/; fi
+ && if ls /src/bot/structures/*.kv6 >/dev/null 2>&1; then cp /src/bot/structures/*.kv6 /out/structures/; fi; \
+    fi
 
 
 FROM alpine:3.22

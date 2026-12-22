@@ -3,6 +3,7 @@
 ```sh
 git clone --recurse-submodules git@github.com:Fran6nd/lsd-docker.git
 git config core.hooksPath githooks
+git -C bot config core.hooksPath ../githooks
 dev/test.sh                 # Lua tests
 dev/test.sh --image         # and build + smoke-test the image (docker)
 dev/bump-lsd.sh             # move the lsd submodule to upstream master
@@ -15,12 +16,17 @@ dev/demo-clean.sh           # the demo gone: container, volume, image
 | path | |
 |---|---|
 | `lsd/` | upstream LSd, a pristine submodule |
+| `bot/` | the bot engine, the submodule [aos-bots](https://github.com/Fran6nd/aos-bots) (optional: not checked out, the image has no engine and the Lua bots still play) |
 | `catalog/core/` | `catalog.lua` (the classes, load order), `settings_format.lua` (the one parser), `lib_server` |
 | `catalog/<category>/` | the scripts |
 | `catalog/overrides/` | patched upstream modules (`sel.lua`, pending upstream) |
 | `image/` | `config.lua`, the entrypoint/supervisor, `lsdctl`, `update` |
 | `tests/` | run on the host with luajit, no server needed |
 | `dev/` | test, smoke, bump and release scripts |
+
+An engine change is committed in `bot/` and pushed to aos-bots, then
+taken here by committing the pointer (`git add bot`), with the catalog's
+side of the same change when it has one.
 
 Versions are the release date plus a counter (`2026.11.17.1`), in
 `VERSION`. `dev/release.sh` sets it, tags `v<version>` and pushes;
@@ -60,9 +66,9 @@ trees (`bot/trees/*.bt`, and the kinds of bot, `archetypes.txt`) in
 in the data volume's `trees/` and `structures/`, read after them -- with
 `bttree` to look at
 and check them (how a tree is written, compiled and run, and how to give
-bots your own: [bot/trees/README.md](../bot/trees/README.md) step by
-step, [bot/TREES.md](../bot/TREES.md) for reference; the other bot
-documents are indexed in [bot/README.md](../bot/README.md)). The link file is
+bots your own: [bot/trees/README.md](https://github.com/Fran6nd/aos-bots/blob/main/trees/README.md) step by
+step, [bot/TREES.md](https://github.com/Fran6nd/aos-bots/blob/main/TREES.md) for reference; the other bot
+documents are indexed in [bot/README.md](https://github.com/Fran6nd/aos-bots/blob/main/README.md)). The link file is
 `/dev/shm/lsd-botlink` (setting `botlink_file`, read when botd starts), the
 map dumps `$LSD_DATA/rw/botlink-map-N.vxl`. botd is built only once
 `bot/core/engine.c` exists.

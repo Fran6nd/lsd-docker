@@ -34,6 +34,13 @@ that everything else is read-only; headers others build on (`nav.h`,
 Agents do not run git: the main session reviews, runs the tests in
 place, and commits each part's files by name.
 
+The engine is a repository of its own, aos-bots, checked out here as the
+submodule `bot/`. An engine change is committed there (`git -C bot
+commit`, `git -C bot push`), then taken here by committing the pointer
+(`git add bot`) -- in the same commit as the catalog's side of the
+change, when it has one, so lsd-docker's master never holds an engine
+and a catalog that disagree on the link or the vocabulary.
+
 ## How to brief an agent
 
 Give it: the files to read first (above), its files, the owner's request

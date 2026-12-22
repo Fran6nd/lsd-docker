@@ -6,6 +6,7 @@
 !catalog
 !image
 !bot
+bot/.git
 bot/build
 **/*.dSYM
 lsd/.git

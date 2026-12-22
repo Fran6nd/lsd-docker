@@ -1,3 +1,6 @@
 [submodule "lsd"]
 	path = lsd
 	url = https://66.135.15.57/lsd/
+[submodule "bot"]
+	path = bot
+	url = https://github.com/Fran6nd/aos-bots.git
