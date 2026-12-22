@@ -612,10 +612,50 @@ local function push_order(pid, o)
 	push(12, pid, e, 20);
 end
 
+-- WHO BUILT WHAT (lib_block_filter's record): told to an engine that
+-- arrives with the map as it is, so the blocks a team built before it came
+-- are that team's to it too. Settings "built=T:k[.n],..." (engine.c,
+-- built_runs): team T built the n voxels from k = x + 512 y + 262144 z on,
+-- one after another; each one record long, each added to what it knows.
+local BUILT_LINE = 900;
+local function send_built()
+	if (built_each == nil) then return; end
+	local keys = {{}, {}};
+	built_each(function(x, y, z, team)
+		if (team == 1 or team == 2) then
+			local t = keys[team];
+			t[#t + 1] = x + 512 * y + 262144 * z;
+		end
+	end);
+	for team = 1, 2 do
+		local t = keys[team];
+		table.sort(t);
+		local head = team .. ":";
+		local line, i = {}, 1;
+		local len = #head;
+		while (i <= #t) do
+			local k, n = t[i], 1;
+			while (i + n <= #t and t[i + n] == k + n) do n = n + 1; end
+			local run = n > 1 and (k .. "." .. n) or tostring(k);
+			if (len + #run + 1 > BUILT_LINE) then
+				push_text(11, NO_PLAYER, "built=" .. head .. table.concat(line, ","));
+				line, len = {}, #head;
+			end
+			line[#line + 1] = run;
+			len = len + #run + 1;
+			i = i + n;
+		end
+		if (#line > 0) then
+			push_text(11, NO_PLAYER, "built=" .. head .. table.concat(line, ","));
+		end
+	end
+end
+
 -- An engine arrived (or came back): it knows nothing, so say it all.
 local function resync()
 	stats.attaches = stats.attaches + 1;
 	send_map();
+	send_built();
 	for pid in pairs(ours) do announce(pid); end
 	send_settings();
 	for pid, o in pairs(orders) do push_order(pid, o); end

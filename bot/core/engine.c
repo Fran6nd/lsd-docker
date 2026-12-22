@@ -46,6 +46,9 @@
  *   spend=<n>                blocks a route may use (50)
  *   water=lethal|safe
  *   water.damage=<n>         health a second a wading body loses (0)
+ *   built=T:k[.n],...        the blocks standing that team T built, for an
+ *                            engine that came late: added to what it knows
+ *                            (built_runs)
  *   zone=x0 y0 x1 y1 [nodig] [nobuild] [team N][; ...]   the rectangles
  *                            where routes do not edit (both, when neither
  *                            is said), for everybody or for team N's bots;
@@ -1496,6 +1499,46 @@ static void part_add(bc_engine *e, int pid, const char *text)
 	ev_set(e, pid, e->part.buf);
 }
 
+/* WHO BUILT WHAT, FOR AN ENGINE THAT CAME LATE (lib_botlink, resync): the
+ * blocks standing that players built, as lib_block_filter keeps them,
+ * "T:k[.n],k[.n],..." -- team T built the n voxels (1 unsaid) from k on,
+ * k = x + 512 y + 262144 z, one after another. Each setting adds to the record
+ * (the map clears it); as many as it takes, each one record long. */
+static void built_runs(bc_engine *e, const char *val)
+{
+	char *end;
+	long team = strtol(val, &end, 10);
+	const char *r = end;
+
+	if ((team != 1 && team != 2) || *r != ':')
+		return;
+	r++;
+	while (*r) {
+		long k = strtol(r, &end, 10), n = 1, i;
+
+		if (end == r || k < 0)
+			return;
+		r = end;
+		if (*r == '.') {
+			n = strtol(r + 1, &end, 10);
+			if (end == r + 1 || n < 1)
+				return;
+			r = end;
+		}
+		for (i = 0; i < n; i++) {
+			long v = k + i;
+			int x = (int)(v % 512), y = (int)(v / 512 % 512), z = (int)(v / 262144);
+
+			if (z < BC_MAP_Z)
+				bc_built_set(e->built, x, y, z, (int)team);
+		}
+		if (*r == ',')
+			r++;
+		else if (*r)
+			return;
+	}
+}
+
 static void ev_set(bc_engine *e, int pid, const char *text)
 {
 	char key[64];
@@ -1634,6 +1677,8 @@ static void ev_set(bc_engine *e, int pid, const char *text)
 		e->ping_takers = atoi(val);
 	} else if (!strcmp(key, "ping_radius")) {
 		e->ping_radius = (float)atof(val);
+	} else if (!strcmp(key, "built")) {
+		built_runs(e, val);
 	} else if (!strcmp(key, "zone")) {
 		/* the whole list, each set: rectangles separated by ";" (one
 		 * setting a key: what lib_botlink keeps and sends again to an

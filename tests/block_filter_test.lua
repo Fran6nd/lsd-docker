@@ -456,8 +456,20 @@ check(block_team(100, 120, 30) == nil, "taken, then put again by the world: nobo
 player_action(2, {x = 101, y = 120, z = 30}, 0);
 player_action(2, {x = 101, y = 120, z = 30}, 0);
 check(block_team(101, 120, 30) == 2, "built on itself again: still its team's");
+-- the whole record, for an engine that attaches late (lib_botlink)
+local each, each_ok = {}, true;
+built_each(function(x, y, z, team)
+	each[k(x, y, z)] = team;
+	each_ok = each_ok and block_team(x, y, z) == team;
+end);
+check(each_ok and each[k(101, 120, 30)] == 2 and each[k(100, 121, 30)] == 2 and each[k(103, 121, 30)] == 2
+	and each[k(100, 120, 30)] == nil and each[k(100, 123, 30)] == nil,
+	"built_each: every block standing a player built, with his team; none of nobody's");
 filter.after.load_map();
 check(block_team(101, 120, 30) == nil, "a new map: nobody's");
+local any = false;
+built_each(function() any = true; end);
+check(not any, "...and built_each has nothing to say");
 
 print("\n11. a bot's round wears a block as a client's does: never its own team's");
 -- lib_bot, as the server has it: its round goes in as a client's

@@ -896,17 +896,21 @@ check(botlink_alive() and #of(evs, 1) == 1 and dumps > d0, "alive again: a fresh
 check(#of(evs, 9) == 1 and of(evs, 9)[1].pid == pid, "...the bot announced again");
 local sets = of(evs, 11);
 local texts = {};
-local saw_nv = false;
+local saw_nv, saw_built = false, false;
 for _, s in ipairs(sets) do
 	local line = (s.pid == 255 and "*" or s.pid) .. ":" .. ffi.string(s.raw);
-	-- every bot's night vision is a setting of its own (section 9c)
-	if (line:find(":night_vision=", 1, true)) then saw_nv = true; else texts[#texts + 1] = line; end
+	-- every bot's night vision is a setting of its own (section 9c); who
+	-- built what, the record's own (section 9a')
+	if (line:find(":night_vision=", 1, true)) then saw_nv = true;
+	elseif (line:find("^%*:built=")) then saw_built = true;
+	else texts[#texts + 1] = line; end
 end
 table.sort(texts);
 check(#texts == 5 and texts[1] == "*:friendly_fire=true" and texts[2] == "*:water.damage=0" and texts[3] == "*:water=safe"
 	and texts[4] == pid .. ":difficulty=3" and texts[5]:find("^" .. pid .. ":name=Bot%d+$") ~= nil,
 	"...the settings, global and the bot's (its name among them), the map's water too", table.concat(texts, ","));
 check(saw_nv, "...and whether the bot sees in the dark");
+check(saw_built == (built_each ~= nil), "...and who built the blocks standing (lib_block_filter's record)");
 local od = of(evs, 12);
 check(#od == 1 and od[1].pid == pid and as(od[1], "bl_ev_order").order == 1 and as(od[1], "bl_ev_order").pos.y == 2
 	and as(od[1], "bl_ev_order").secs == 5, "...and its order");
@@ -926,6 +930,42 @@ check(#of(evs, 11) >= 5, "...and the settings", #of(evs, 11));
 step(1);
 evs = engine_events();
 check(#of(evs, 9) == 0, "the same engine next tick: nothing said twice");
+
+print("\n9a'. an engine that comes late is told who built what (lib_block_filter's record)");
+-- the very record bot/tests/built_test.c holds its lines to (bs_built_lines)
+local real_built_each = built_each;
+function built_each(fn)
+	fn(11, 20, 30, 2); fn(0, 1, 40, 1); fn(5, 6, 7, 2); fn(10, 20, 30, 2);
+	fn(511, 0, 40, 1); fn(12, 20, 30, 2); fn(3, 3, 3, 0);
+end
+E.header.engine_pid = 4243;
+step(1);
+local built_lines = {};
+for _, e in ipairs(of(engine_events(), 11)) do
+	local line = ffi.string(e.raw);
+	if (line:find("^built=")) then built_lines[#built_lines + 1] = line; end
+end
+check(table.concat(built_lines, "|") == "built=1:10486271.2|built=2:1838085,7874570.3",
+	"...in settings built=T:k[.n],..., team 1's then team 2's, the runs one after another in k", table.concat(built_lines, "|"));
+function built_each(fn)
+	for i = 0, 299 do fn(i * 2, 0, 1, 1); end
+end
+E.header.engine_pid = 4244;
+step(1);
+local n_lines, longest, voxels = 0, 0, 0;
+for _, e in ipairs(of(engine_events(), 11)) do
+	local line = ffi.string(e.raw);
+	if (line:find("^built=")) then
+		n_lines, longest = n_lines + 1, math.max(longest, #line);
+		for _ in line:gmatch("%d+,") do voxels = voxels + 1; end
+		voxels = voxels + 1;
+	end
+end
+check(n_lines == 3 and longest <= 906 and voxels == 300, "...a record too long for one line in several, none past one record",
+	n_lines .. " " .. longest .. " " .. voxels);
+built_each = real_built_each;
+step(1);
+engine_events();
 
 print("\n9b. what a bot holds, and what each item is for, reach the engine");
 local INV;

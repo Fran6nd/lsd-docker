@@ -53,6 +53,9 @@
 --   block_team(x, y, z)      the team that built that block, or nil: the
 --                            map's own, one the world or a script put
 --                            (server_edit, an anonymous build), or air
+--   built_each(fn)           fn(x, y, z, team) for every block standing
+--                            that a player built (what lib_botlink tells
+--                            an engine that attaches late)
 --
 -- says so. Every block that comes to be solid comes to be so here (main.c:
 -- block_action's build and block_line are the only two that create one, and
@@ -166,6 +169,16 @@ function mod.impl.block_team(x, y, z)
 		return nil;
 	end
 	return built[key(x, y, z)];
+end
+
+-- every block standing that a player built: fn(x, y, z, team), in no order
+function mod.impl.built_each(fn)
+	for k, team in pairs(built) do
+		local x, y, z = k % 512, math.floor(k / 512) % 512, math.floor(k / 262144);
+		if (is_solid({x = x, y = y, z = z})) then
+			fn(x, y, z, team);
+		end
+	end
 end
 
 function mod.after.load_map()

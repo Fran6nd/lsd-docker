@@ -604,6 +604,52 @@ static inline void bs_built(bs_sim *s, int x, int y, int z, int team)
 	if (s->built) s->built[(size_t)z * BC_MAP_XY + (size_t)y * 512 + (size_t)x] = (uint8_t)team;
 }
 
+/* WHO BUILT WHAT, AS lib_botlink TELLS AN ENGINE THAT ATTACHES LATE
+ * (send_built): "built=T:k[.n],..." lines of at most BS_BUILT_LINE bytes
+ * after "built=", team 1's then team 2's, k = x + 512 y + 262144 z in
+ * order, n voxels one after another (1 unsaid); each handed to fn. The
+ * same text both sides: tests/botlink_test.lua and built_test.c hold one
+ * record's lines to the same string. The bytes, all lines together. */
+enum { BS_BUILT_LINE = 900 };
+
+static inline long bs_built_lines(const bs_sim *s, void (*fn)(void *ctx, const char *line), void *ctx)
+{
+	char line[BS_BUILT_LINE + 64];
+	long total = 0, k, n, all = (long)BC_MAP_XY * 64;
+	int team;
+
+	if (!s->built) return 0;
+	for (team = 1; team <= 2; team++) {
+		size_t len = (size_t)snprintf(line, sizeof line, "built=%d:", team), head = len;
+
+		for (k = 0; k < all; k += n) {
+			char run[32];
+			int rn;
+
+			n = 1;
+			if (!(s->built[k] == team && bc_map_solid(s->truth, (int)(k % 512), (int)(k / 512 % 512), (int)(k / BC_MAP_XY))))
+				continue;
+			while (k + n < all && s->built[k + n] == team &&
+			       bc_map_solid(s->truth, (int)((k + n) % 512), (int)((k + n) / 512 % 512), (int)((k + n) / BC_MAP_XY)))
+				n++;
+			rn = n > 1 ? snprintf(run, sizeof run, "%ld.%ld", k, n) : snprintf(run, sizeof run, "%ld", k);
+			if (len - 6 + (size_t)rn + 1 > BS_BUILT_LINE && len > head) {
+				line[len - 1] = 0;      /* (the last comma) */
+				fn(ctx, line);
+				total += (long)len - 1;
+				len = head;
+			}
+			len += (size_t)snprintf(line + len, sizeof line - len, "%s,", run);
+		}
+		if (len > head) {
+			line[len - 1] = 0;
+			fn(ctx, line);
+			total += (long)len - 1;
+		}
+	}
+	return total;
+}
+
 /* A ROUND ON A BLOCK: lib_bot's bot_round_on_block, the same numbers
  * (tests/block_filter_test.lua reads them here and there and holds them
  * equal; bot/tests/round_block_test.c runs lib_bot's cases on this). 1 when

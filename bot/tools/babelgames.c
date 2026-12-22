@@ -53,6 +53,9 @@
  *             nobody (the map's, the world's) -- never the shooter's own;
  *             and where nobody's were: the platform, the hills (a column
  *             solid down to the bottom), the rest (a laid stair's);
+ *   built     the blocks standing at the end that a player built, and
+ *             the bytes lib_botlink would tell an engine attaching then
+ *             (the settings built=: bs_built_lines);
  *   falls     deaths by falling: whether the floor was still there, or who
  *             took it and by what; of those with the floor still there,
  *             what he ran as he left it and how: by a route's step (which
@@ -125,6 +128,13 @@ static double high_s, plat_s, lived_s;
 enum { H_SPADE, H_NADE, H_OTHER_NADE, H_ROUTE, H_OTHER, H_ROUND, HOWS };
 static const char *const HOW[HOWS] = { "a raider's spade", "a raider's grenade", "another's grenade", "a route's dig", "another dig", "a round" };
 static int round_breaks[2];                 /* blocks rounds broke: nobody's, the other team's */
+/* WHO BUILT WHAT, AT THE END: the blocks standing that a player built (the
+ * record lib_block_filter keeps), a game: the sum, the most; and the bytes
+ * lib_botlink would tell an engine that attaches then (bs_built_lines) */
+static long built_sum, built_bytes, built_bytes_most;
+static int built_most;
+
+static void no_line(void *ctx, const char *line) { (void)ctx; (void)line; }
 static double so_secs;                      /* shoot_out: man-seconds running it */
 static double strand_s[3];                  /* stranded: man-seconds by gun (`stranded`, and on a way out) */
 static int off_blocks[3], out_blocks[3];    /* blocks put off every blueprint, by gun; of them on a way out (get_out) */
@@ -899,6 +909,19 @@ static int play(uint32_t seed, int secs, int team_size, int up, const char *map,
 		if (s->e->blueprints && (bp = bc_blueprint_get(s->e->blueprints, bn)))
 			ed_end(s, t, bp);
 	}
+	{
+		int x, y, z, b = 0;
+
+		for (z = 0; z < 64; z++)
+			for (y = 0; y < 512; y++)
+				for (x = 0; x < 512; x++) b += bs_block_team(s, x, y, z) != 0;
+		long bytes = bs_built_lines(s, no_line, NULL);
+
+		built_sum += b;
+		if (b > built_most) built_most = b;
+		built_bytes += bytes;
+		if (bytes > built_bytes_most) built_bytes_most = bytes;
+	}
 	bs_free(s);
 	return 1;
 }
@@ -968,6 +991,8 @@ int main(int argc, char **argv)
 	printf("rounds: %d blocks broken by rounds -- %d the other team built, %d nobody (the map's, the world's)\n",
 	       round_breaks[0] + round_breaks[1], round_breaks[1], round_breaks[0]);
 	printf("  nobody's: the platform %d, the hills %d, the rest (a laid stair's) %d\n", round_where[0], round_where[1], round_where[2]);
+	printf("built: blocks standing that a player built, at the end of a game: %.0f on average, %d the most; told an engine that attaches then, %.0f bytes on average, %ld the most\n",
+	       (double)built_sum / n, built_most, (double)built_bytes / n, built_bytes_most);
 	printf("falls: %d; the floor still there %d", falls, fell_kept);
 	for (c = 0; c < 3; c++)
 		for (i = 0; i < HOWS; i++)

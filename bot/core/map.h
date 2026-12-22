@@ -175,8 +175,8 @@ int bc_map_apply(bc_map *m, struct bc_cull *cull, int action, int x, int y, int 
  * is nobody's. It is read together with the map, as block_team answers:
  * a voxel that is not solid (dug, broken, fallen) is nobody's whatever
  * the record says, and its next build writes it anew; so a destroy needs
- * nothing done here. What was built before the map came (an engine that
- * attaches late) is nobody's. */
+ * nothing done here. What was built before the map came, the map clears;
+ * an engine that attaches late is told it (the setting built=, engine.c). */
 typedef struct bc_built {
 	uint64_t col[2][BC_MAP_XY];     /* [team - 1][y * 512 + x], bit z */
 } bc_built;
