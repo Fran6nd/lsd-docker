@@ -60,10 +60,18 @@ enum {
 	                        /* voxels, one seen through a gate: ambush_test) */
 	AMB_FLOOR_SPAN = 6,     /* floors within this of the spawn's, looked at */
 	AMB_APART = 5,          /* two spots nearer than this are one */
-	AMB_WALL_H = 3          /* a face this high over the floor is a wall */
+	AMB_WALL_H = 3,         /* a face this high over the floor is a wall */
+	AMB_FOUND_SECS = 120,   /* a spot found: nobody of the team takes it */
+	AMB_AGAIN_SECS = 90     /* a spot left: not taken again by the same man */
 };
+#define AMB_LOOKED_AT 0.94f     /* his facing within 20 degrees of it: he looks at it */
 #define AMB_SHARE 0.75f
 #define AMB_CROUCH_EYE 1.35f    /* a crouched eye over the floor (body.h) */
+
+static float clampf(float v, float lo, float hi)
+{
+	return v < lo ? lo : v > hi ? hi : v;
+}
 
 static float flat(bl_vec3 a, bl_vec3 b)
 {
@@ -296,7 +304,7 @@ int bc_ambush_pick(bc_bot *b, int claim)
 	for (i = 0; i < BC_AMBUSH_MAX; i++) {
 		bc_perch *p = &a->p[i];
 
-		if (!p->valid || e->now < p->bad_until)
+		if (!p->valid || e->now < p->bad_until || (i == b->amb.avoid && e->now < b->amb.avoid_until))
 			continue;
 		if (p->claim >= 0 && p->claim != (int16_t)b->pid && e->now < p->claim_until)
 			continue;
@@ -308,4 +316,191 @@ int bc_ambush_pick(bc_bot *b, int claim)
 		a->p[best].claim_until = e->now + 45.0;
 	}
 	return best;
+}
+
+static bc_perch *my_spot(bc_bot *b)
+{
+	int team = bc_me(b)->team;
+	bc_perch *p;
+
+	if (team < 1 || team > 2 || b->amb.spot < 0)
+		return NULL;
+	p = &b->e->ambush[team - 1].p[b->amb.spot];
+	return p->valid && p->claim == (int16_t)b->pid ? p : NULL;
+}
+
+/* gives the spot up; `found`: the enemy knows it, nobody of the team takes
+ * it for a while; else this man does not take it again at once */
+static void spot_leave(bc_bot *b, int found)
+{
+	bc_perch *p = my_spot(b);
+
+	if (p) {
+		p->claim = -1;
+		if (found) p->bad_until = b->e->now + AMB_FOUND_SECS;
+	}
+	b->amb.avoid = b->amb.spot;
+	b->amb.avoid_until = b->e->now + AMB_AGAIN_SECS;
+	b->amb.spot = b->amb.held = -1;
+	b->amb.waiting = 0;
+}
+
+void bc_ambush_bot_gone(bc_bot *b)
+{
+	bc_engine *e = b->e;
+	int t, i;
+
+	for (t = 0; t < 2; t++)
+		for (i = 0; i < BC_AMBUSH_MAX; i++)
+			if (e->ambush[t].p[i].valid && e->ambush[t].p[i].claim == (int16_t)b->pid)
+				e->ambush[t].p[i].claim = -1;
+	b->amb.spot = b->amb.held = -1;
+	b->amb.waiting = 0;
+}
+
+/* a man in its sight, beyond `reach`, looking at it: its spot is known */
+static int seen_from_afar(const bc_bot *b, float reach)
+{
+	const bc_engine *e = b->e;
+	const bl_player *me = bc_me(b);
+	int i;
+
+	for (i = 0; i < BL_MAX_PLAYERS; i++) {
+		const bl_player *o = &e->w.players[i];
+		float dx, dy, dz, l;
+
+		if (!b->senses.k[i].visible || o->state != BL_ALIVE || o->team == me->team)
+			continue;
+		dx = me->pos.x - o->pos.x; dy = me->pos.y - o->pos.y; dz = me->pos.z - o->pos.z;
+		l = sqrtf(dx * dx + dy * dy + dz * dz);
+		if (l <= reach || l < 1.0f)
+			continue;
+		if ((o->ori.x * dx + o->ori.y * dy + o->ori.z * dz) / l >= AMB_LOOKED_AT &&
+		    bc_sight_body(e->have_map ? e->map : NULL, o->pos, me->pos, (me->flags & BL_F_CROUCH) != 0))
+			return 1;
+	}
+	return 0;
+}
+
+/* a man in its sight within `reach` */
+static int one_within(const bc_bot *b, float reach)
+{
+	const bc_engine *e = b->e;
+	const bl_player *me = bc_me(b);
+	int i;
+
+	for (i = 0; i < BL_MAX_PLAYERS; i++) {
+		const bl_player *o = &e->w.players[i];
+
+		if (b->senses.k[i].visible && o->state == BL_ALIVE && o->team != me->team && flat(o->pos, me->pos) <= reach)
+			return 1;
+	}
+	return 0;
+}
+
+/* --- take_ambush [secs] [kills] -------------------------------------------
+ *
+ * To the best free ambush spot by the enemy's spawn, and there down and
+ * still, its fire held -- not a round, not a turn of the head at a man
+ * beyond its gun's reach (the gun table's: a shotgun's 35), who would see
+ * it first -- until a man is within that reach (then the engine's own fire,
+ * as everywhere), or it is shot at, or a man beyond reach looks at it in
+ * the face. It leaves after `kills` kills (default 2), when found (shot at,
+ * looked at: nobody of the team takes the spot for AMB_FOUND_SECS), or when
+ * its patience is out (secs; by character with none: 40 to 120 s), and
+ * does not take the same spot again for AMB_AGAIN_SECS. */
+bt_status bc_do_take_ambush(void *bot, const bt_args *a, float dt)
+{
+	bc_bot *b = bot;
+	bc_engine *e = b->e;
+	const bl_player *me = bc_me(b);
+	const float *t = b->persona.trait;
+	bc_ambush *am;
+	bc_perch *p;
+	bl_vec3 at;
+	float reach = bc_gun(me->gun)->reach;
+	int st, i;
+
+	(void)dt;
+	if (bc_in_harmful_water(b) || me->team < 1 || me->team > 2) {
+		spot_leave(b, 0);
+		return BT_FAILURE;
+	}
+	am = &e->ambush[me->team - 1];
+	if (!(p = my_spot(b))) {
+		b->amb.waiting = 0;
+		if ((i = bc_ambush_pick(b, 1)) < 0)
+			return BT_FAILURE;
+		b->amb.spot = (int8_t)i;
+		p = &am->p[i];
+	}
+	p->claim_until = e->now + 45.0;
+	at.x = (float)p->n.x + 0.5f; at.y = (float)p->n.y + 0.5f; at.z = (float)p->n.z - 2.25f;
+	if (!b->amb.waiting) {
+		float patience;
+
+		st = bc_move_to(b, at, 0.5f);
+		bc_fire_at_will(b);
+		if (st == BC_MV_FAILED) {
+			p->bad_until = e->now + 120.0;      /* no way there after all */
+			spot_leave(b, 0);
+			return BT_FAILURE;
+		}
+		if (st != BC_MV_ARRIVED)
+			return BT_RUNNING;
+		b->amb.waiting = 1;
+		if (b->amb.held != b->amb.spot) {
+			/* a new wait; one broken off (a fight, a flinch) is taken up
+			 * where it was: what happened meanwhile counts */
+			patience = a->count > 0 && a->num[0] > 0.0f ? a->num[0] : clampf(40.0f + 40.0f * t[BC_T_CAUTION], 40.0f, 120.0f);
+			b->amb.held = b->amb.spot;
+			b->amb.since = e->now;
+			b->amb.kills0 = b->kills;
+			b->amb.patience_until = e->now + (double)(patience * (a->count > 0 && a->num[0] > 0.0f ? 1.0f : bc_rng_range(&b->rng, 0.8f, 1.2f)));
+		}
+	}
+	if (b->senses.shot_at >= b->amb.since || seen_from_afar(b, reach)) {
+		spot_leave(b, 1);
+		return BT_SUCCESS;
+	}
+	if (b->kills >= b->amb.kills0 + (a->count > 1 && a->num[1] >= 1.0f ? (uint32_t)a->num[1] : 2u) || e->now >= b->amb.patience_until) {
+		spot_leave(b, 0);
+		return BT_SUCCESS;
+	}
+	b->wish.move = BC_MOVE_NONE;
+	b->wish.crouch = 1;
+	if (one_within(b, reach)) {
+		bc_fire_at_will(b);
+		return BT_RUNNING;
+	}
+	b->wish.hold_fire = 1;
+	{
+		/* its eyes on his way out of the spawn, swept as camp's, a look at
+		 * a noise now and then */
+		float yaw = atan2f(am->spawn.y - me->pos.y, am->spawn.x - me->pos.x) + 0.7f * sinf(0.7f * (float)fmod(e->now, 1000.0) + b->sweep_phase);
+		bl_vec3 n;
+
+		b->wish.look = BC_LOOK_POINT;
+		if (bc_senses_search(&b->senses, &e->sense, e->now, &n, NULL) && fmod(e->now + (double)b->sweep_phase, 6.0) < 2.0) {
+			b->wish.look_at = n;
+		} else {
+			b->wish.look_at.x = me->pos.x + cosf(yaw) * 30.0f;
+			b->wish.look_at.y = me->pos.y + sinf(yaw) * 30.0f;
+			b->wish.look_at.z = me->pos.z;
+		}
+	}
+	return BT_RUNNING;
+}
+
+void bc_do_ambush_stop(void *bot, const bt_args *a)
+{
+	bc_bot *b = bot;
+
+	(void)a;
+	b->e->stats.action_stops++;
+	/* broken off (a fight, a flinch): the spot is kept (its claim runs
+	 * out by itself), and its wait, taken up again on it, with what came
+	 * meanwhile -- a hit, a kill -- counted */
+	b->amb.waiting = 0;
+	bc_move_stop(b);
 }

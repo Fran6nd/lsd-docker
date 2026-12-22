@@ -43,6 +43,13 @@ static void hills(bs_sim *s)
 }
 static void compound(bs_sim *s) { as_compound(s, NULL, G, SX, SY, HALF, GATE); }
 static void alley(bs_sim *s) { as_alley(s, NULL, G, SX, SY, 80); }
+/* the yard, and a tower east of it 20 high: a man on it sees into the yard
+ * from some 50 away, beyond a shotgun's reach */
+static void yard_tower(bs_sim *s)
+{
+	compound(s);
+	bs_box(s, 394, 255, G - 20, 396, 257, G - 1, 1);
+}
 
 static int spots(const bs_sim *s, int team)
 {
@@ -164,10 +171,141 @@ static void test_walk(void)
 	CHECK(x < 301.0f);
 }
 
+static bc_bot *bot_of(bs_sim *s, int pid) { return &s->e->bots[s->e->by_pid[pid]]; }
+
+/* the ambusher (team 1, a bot, `gun`, `tree`) on the yard's spots, a man of
+ * the other team (no bot: the test places him and turns his head) on the
+ * tower, facing away; run until the ambusher waits on its spot */
+static bs_sim *waiting(int gun, const char *tree)
+{
+	bs_sim *s = scene(yard_tower);
+	int i;
+
+	bs_set(s, BL_NO_PLAYER, tree);
+	bs_add(s, 0, 1, 1, 6, gun, 11, 300.5f, 256.5f, 1, 0);
+	bs_add(s, 1, 0, 2, 6, BL_GUN_RIFLE, 12, 395.5f, 256.5f, 1, 0);
+	bc_body_place(&s->p[1].body, s->truth, 395.5f, 256.5f, G - 20, 0);
+	for (i = 0; i < 60 * 60 && !bot_of(s, 0)->amb.waiting; i++) bs_step(s);
+	return s;
+}
+
+static void face(bs_sim *s, int who, int whom)
+{
+	bl_vec3 d = { s->p[whom].body.pos.x - s->p[who].body.pos.x, s->p[whom].body.pos.y - s->p[who].body.pos.y,
+	              s->p[whom].body.pos.z - s->p[who].body.pos.z };
+	float l = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+
+	s->p[who].ori.x = d.x / l; s->p[who].ori.y = d.y / l; s->p[who].ori.z = d.z / l;
+}
+
+/* run `secs`: did 0 see 1 at all, and the rounds 0 fired */
+static int run_seeing(bs_sim *s, double secs, int *saw)
+{
+	int i, shots = s->p[0].shots;
+
+	*saw = 0;
+	for (i = 0; i < (int)(secs * 60.0); i++) {
+		bs_step(s);
+		*saw |= s->e->bots[s->e->by_pid[0]].senses.k[1].visible;
+	}
+	return s->p[0].shots - shots;
+}
+
+static void test_wait(void)
+{
+	static const char *const AMBUSH = "tree=tree t:\nselect\n\tdo take_ambush\n\twait 1\n";
+	bs_sim *s;
+	bc_bot *b;
+	int saw, fired, spot;
+	double since;
+
+	printf("take_ambush: the wait on the spot\n");
+
+	/* a man beyond reach (on the tower, some 50 off), in sight, his back
+	 * turned: the shotgun on the spot holds -- no round, its head on his
+	 * way out (the tower is on that bearing: its sweep passes over him),
+	 * never held on him */
+	s = waiting(BL_GUN_SHOTGUN, AMBUSH);
+	b = bot_of(s, 0);
+	CHECK(b->amb.waiting);
+	spot = b->amb.spot;
+	{
+		int i, on_him = 0;
+
+		fired = s->p[0].shots;
+		saw = 0;
+		for (i = 0; i < 600; i++) {
+			bs_step(s);
+			saw |= b->senses.k[1].visible;
+			on_him += b->wish.look == BC_LOOK_TARGET && b->wish.look_pid == 1;
+		}
+		fired = s->p[0].shots - fired;
+		printf("  a shotgun on the spot, a man on the tower 50 off, back turned: seen %d, rounds fired %d in 10 s, its head held on him %d of 600 ticks, "
+		       "still there %d\n", saw, fired, on_him, b->amb.spot == spot && b->amb.waiting);
+		CHECK(saw);
+		CHECK(fired == 0);
+		CHECK(on_him == 0);
+		CHECK(b->amb.spot == spot && b->amb.waiting);
+	}
+	/* he turns to it: found, it leaves, the spot is nobody's for a while */
+	face(s, 1, 0);
+	since = s->time;
+	while (s->time - since < 3.0 && b->amb.avoid != spot) bs_step(s);
+	printf("  he turns his head to it: gone from the spot after %.1f s; the spot barred to the team %d\n", s->time - since,
+	       s->e->ambush[0].p[spot].bad_until > s->e->now);
+	CHECK(b->amb.avoid == spot && b->amb.spot != spot);
+	CHECK(s->e->ambush[0].p[spot].bad_until > s->e->now);
+	bs_free(s);
+
+	/* a shotgun: the man comes within reach -- it fires; one kill asked,
+	 * one made: it leaves, the spot not barred to the team (nobody lives
+	 * who saw it) */
+	s = waiting(BL_GUN_SHOTGUN, "tree=tree t:\nselect\n\tdo take_ambush 0 1\n\twait 1\n");
+	b = bot_of(s, 0);
+	CHECK(b->amb.waiting);
+	spot = b->amb.spot;
+	bc_body_place(&s->p[1].body, s->truth, (float)SX + 0.5f, (float)SY + 0.5f, G, 0);
+	fired = run_seeing(s, 3.0, &saw);
+	printf("  a shotgun on the spot, the man in the yard within reach: rounds fired %d in 3 s, he %s; it left the spot %d, barred %d\n", fired,
+	       s->p[1].alive ? "lives" : "dead", b->amb.avoid == spot, s->e->ambush[0].p[spot].bad_until > s->e->now);
+	CHECK(fired > 0 && !s->p[1].alive);
+	CHECK(b->amb.avoid == spot && s->e->ambush[0].p[spot].bad_until <= s->e->now);
+	bs_free(s);
+
+	/* shot at from beyond reach: found, it leaves, the spot barred */
+	s = waiting(BL_GUN_SHOTGUN, AMBUSH);
+	b = bot_of(s, 0);
+	spot = b->amb.spot;
+	{
+		bl_vec3 from = { s->p[1].body.pos.x, s->p[1].body.pos.y, s->p[1].body.pos.z };
+
+		bs_hurt(s, 0, 20, 1, from, 0);
+	}
+	bs_run(s, 0.5);
+	printf("  a shotgun on the spot hit from the tower: left the spot %d, barred %d\n", b->amb.avoid == spot, s->e->ambush[0].p[spot].bad_until > s->e->now);
+	CHECK(b->amb.avoid == spot && s->e->ambush[0].p[spot].bad_until > s->e->now);
+	bs_free(s);
+
+	/* patience out: it leaves, and takes another spot, not that one */
+	s = waiting(BL_GUN_SHOTGUN, "tree=tree t:\nselect\n\tdo take_ambush 5\n\twait 1\n");
+	b = bot_of(s, 0);
+	bc_body_place(&s->p[1].body, s->truth, 150.5f, 256.5f, G, 0);
+	spot = b->amb.spot;
+	since = s->time;
+	while (s->time - since < 8.0 && b->amb.avoid != spot) bs_step(s);
+	bs_run(s, 1.0);
+	printf("  a shotgun, 5 s of patience: left after %.1f s; now on spot %d (it left %d); the spot free to the team %d\n", s->time - since - 1.0,
+	       b->amb.spot, spot, s->e->ambush[0].p[spot].bad_until <= s->e->now);
+	CHECK(b->amb.avoid == spot && b->amb.spot != spot);
+	CHECK(s->e->ambush[0].p[spot].bad_until <= s->e->now);    /* not found: only he leaves it be */
+	bs_free(s);
+}
+
 int main(void)
 {
 	test_scenes();
 	test_walk();
+	test_wait();
 	printf("%d checks, %d failed\n", checks, failed);
 	return failed != 0;
 }

@@ -234,6 +234,9 @@ For `do`. Each says what it answers: RUNNING while it goes on, SUCCESS or FAILUR
 - **`flank [place]`** -- to the place (default: the enemy's area) the long way round, by a side of its own choosing, so as to come at it from behind. SUCCESS there; FAILURE too near to go round, no ground either side, no way
   - `place`: a [place](#places); left out: `enemy_area`
 - **`hunt_noise`** -- go to the freshest rumour of the enemy (see the score). SUCCESS on seeing the place from near; FAILURE none, no way
+- **`take_ambush [secs] [kills]`** -- claim the best free ambush spot by the enemy's spawn (the score `ambush`) and go to it, then wait there crouched and still, its eyes on his way out, its fire held -- no round, no turn of the head at a man beyond its gun's reach (the gun table's), who would see it first -- until a man in sight is within that reach (then it fires, as anywhere). SUCCESS after `kills` kills (default 2), when found -- shot at, or a man beyond reach looking straight at it: nobody of the team takes the spot for 2 minutes --, or when its patience is out (secs; 0: 40 to 120 s by character); it does not take the same spot again for 90 s. FAILURE no spot free, no way to it
+  - `secs`: a number; left out: its patience: 40 to 120 s by its caution
+  - `kills`: a number; left out: 2
 - **`take_high_ground`** -- claim the best free perch for its gun and go up to it. SUCCESS on it; FAILURE none free, no way up
 - **`camp [secs] [kills]`** -- stay where it is, crouched, sweeping the arc toward the enemy, firing at what appears. SUCCESS after `kills` kills (default 2), when shot at, or when its patience is out (25 to 120 s by character, or secs; 0: by character): it then gives up its perch and takes another next time
   - `secs`: a number; left out: its patience: 25 to 120 s by its caution and marksmanship

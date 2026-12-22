@@ -347,7 +347,8 @@ seeds, 8 by default) -- every floor within the shotgun's reach of each
 spawn, by how many of its 32 bearings meet a wall (a face 3 high over the
 ground followed out: skill_ambush.c's bar is 6/8), the same with 16 and 64
 bearings, and the engine's own scan there (floors, close quarters, seen
-from beyond reach, spots kept). Whether a ground has close quarters at all
+from beyond reach, spots kept, and the dearest think with two bots doing
+nothing else: what the scan costs a think on that ground). Whether a ground has close quarters at all
 is the MAP's, never the mode's: on 2026-12-17 the hills had none (no
 ambush in babel), the town its most walled corners, the yard all of it. A
 new ground for the ambush is a scene there.

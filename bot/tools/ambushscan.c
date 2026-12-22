@@ -19,7 +19,9 @@
  *             verdict changes (32 is AMB_BEARINGS);
  *   engine    the engine's own scan there (bc_ambush_think, one bot a team,
  *             6 s): floors looked at, close quarters, of them seen from
- *             beyond reach and seeing nothing of the way, spots kept.
+ *             beyond reach and seeing nothing of the way, spots kept; and
+ *             the dearest think, two bots doing nothing else: what the
+ *             scan costs a think on that ground.
  *
  * Run from bot/. What set AMB_SHARE and AMB_BEARINGS is in skill_ambush.c's
  * header; a new ground for the ambush is a scene here. */
@@ -86,6 +88,8 @@ static void engine(const char *name, bs_sim *s)
 		printf("%-12s engine, by spawn %d: %s; %u floors looked at, close %u, seen from beyond reach %u, seeing none of the way %u; spots %d\n",
 		       name, 2 - t, a->done ? "done" : "NOT DONE", a->looked, a->close, a->seen_far, a->blind, spots);
 	}
+	printf("%-12s engine: the dearest think %.2f ms of CPU (two bots doing nothing else: the scan's cost), %.3f ms a think\n", name,
+	       s->think_max_cpu_us / 1000.0, s->think_us / 1000.0 / (6.0 * 60.0));
 }
 
 static void ground(const char *name, bs_sim *s)

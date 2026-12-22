@@ -338,6 +338,12 @@ typedef struct bc_bot {
 	struct { uint8_t phase, pad_[7]; bl_vec3 place, done_pos; double done_until, cd_until; } hunt;
 	struct { int8_t perch, avoid; uint8_t camping, pad_; uint32_t kills0;
 	         double cd_until, since, patience_until; } camp;
+	/* take_ambush (skill_ambush.c): the spot it holds ([team - 1] of its
+	 * team's), whether on it now, the spot its wait is about (since, its
+	 * kills then, its patience: kept when the wait is broken off and taken
+	 * up again), and the one it left, not taken again before avoid_until */
+	struct { int8_t spot, avoid, held; uint8_t waiting; uint32_t kills0;
+	         double since, patience_until, avoid_until; } amb;
 	struct { uint8_t leg, fails, pad_[6]; double leg_since, roam_until; } seek;
 	/* the objects of the game (skill_objective.c) */
 	struct { uint8_t n, pad_[7]; bc_nav_danger avoid[BC_AVOID_MAX]; double plan_at; } carry;
@@ -787,6 +793,7 @@ void bc_ambush_map(bc_engine *e);
 int bc_ambush_pick(bc_bot *b, int claim);
 /* the reach that makes a spot close quarters: the shotgun's (the gun table) */
 float bc_ambush_reach(void);
+void bc_ambush_bot_gone(bc_bot *b);         /* died or left: its spot goes */
 /* of `bearings` level bearings from a floor, how many meet a wall within
  * that reach (a face 3 high over the ground followed out; skill_ambush.c) */
 int bc_ambush_walls(const bc_map *m, int x, int y, int z, int bearings);

@@ -994,6 +994,8 @@ static void bot_new_life(bc_bot *b, const bl_player *p)
 	memset(&b->hunt, 0, sizeof b->hunt);
 	memset(&b->camp, 0, sizeof b->camp);
 	b->camp.perch = b->camp.avoid = -1;
+	memset(&b->amb, 0, sizeof b->amb);
+	b->amb.spot = b->amb.avoid = b->amb.held = -1;
 	memset(&b->seek, 0, sizeof b->seek);
 	memset(&b->unstick, 0, sizeof b->unstick);
 	memset(&b->area, 0, sizeof b->area);
@@ -1041,6 +1043,7 @@ static void bot_died(bc_bot *b)
 	b->alive = 0;
 	bot_forget_route(b);
 	bc_tactics_bot_gone(b);
+	bc_ambush_bot_gone(b);
 	if (b->forest && b->bt) {
 		bot_ctx(b, &c, 0.0f);
 		bt_reset(b->forest, b->bt, &c);
@@ -1088,6 +1091,7 @@ static void ev_bot(bc_engine *e, int pid, const bl_ev_bot *ev)
 		b->fight.target = -1;
 		b->follow.leader = -1;
 		b->camp.perch = b->camp.avoid = -1;
+		b->amb.spot = b->amb.avoid = b->amb.held = -1;
 	}
 	bc_rng_seed(&b->rng, b->seed, 0x62726169);
 	roll_persona(e, b);
@@ -1104,6 +1108,7 @@ static void ev_unbot(bc_engine *e, int pid)
 	bot_leave_tree(b);
 	bc_engine_search_release(e, b);
 	bc_tactics_bot_gone(b);
+	bc_ambush_bot_gone(b);
 	bot_drop_own(b);
 	b->used = 0;
 	b->alive = 0;
