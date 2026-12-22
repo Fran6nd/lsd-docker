@@ -1545,3 +1545,28 @@ DONE (commit), BLOCKED (on what).
   (about 55 of 128 whole against the straight's 102). Open with the
   owner: item 52's version; the seat count announced; whether the
   server's HELLOLAN reply should carry the list's fields (it answers {}).
+- 2026-12-22 (night): released 2026.12.22.2 (abf798e, image checked):
+  item 55 whole but for one fix -- the ping kinds and the trees
+  (fdf121c), the built record on attach (dd4c877), the wedges (f98999e),
+  the scripted caller (02f6e74) -- and take_ambush (bf1600c, item 53 b).
+  After it: a suppress call taken is run (`ping_ahead`; Mac suite and
+  dev/test.sh green, the Alpine suite NOT run on it: stopped by the
+  pause, to run first on resume). Paused by the owner, all agents
+  stopped. Parked, to take up on resume:
+  - item 53 c, the shotgun's ambusher role in tdm, ctf, default
+    (engine-link/parked/item53_ambush_c.f98999e.patch; suites green on
+    f98999e): in ambush kills beat deaths but for tdm on the plain town
+    (12/13), 0.15 to 0.45 kills a minute; the same men over their games
+    level with master. The owner was asked: as measured, or rarer.
+  - item 46, the climb's edge first (agent-a3ab4c9c2c12768d6/parked/
+    item46-edge-first-on-abf798e.patch): corridor 11-42 whole 25 -> 59
+    of 64, captures 70 -> 171, but falls 39 -> 130, 0.03 -> 0.06 a
+    man-minute up high: not only the longer time up there, to explain
+    before it is taken. Left: its side of corridor 43-74, both straight
+    sets, tdm, ctf; the suites on abf798e.
+  - not made, measured: a grenade rule for own-team blocks (1 blast in
+    1372), the fight trigger's one-tick lag (ping/lag/README).
+  Babel's destroy call is weak: 540 of 28360 blocks down, 463 takers
+  dead in 32 games. Open with the owner: item 52's version; the seat
+  count announced; the HELLOLAN reply; which zerospades branch he meant
+  ("a branch implements it on zerospades, is it up to date?").
