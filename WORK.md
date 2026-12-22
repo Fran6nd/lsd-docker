@@ -1529,3 +1529,19 @@ DONE (commit), BLOCKED (on what).
   floors 1-2 wide (evade sprints, bc_walk_safe checks a walk without the
   sprint key); the fix on 82b1a7a. babelgames gives every man 50 blocks a
   tick: refill walks are unmeasured.
+- 2026-12-22: released 2026.12.17.2 (7d3fb04) and 2026.12.22.1 (2233221,
+  image checked). In them: the stair fill (item 54, 82b1a7a), rewards
+  follow the gun (item 56, e178a9c), item 53's shotgun gate (4d394ef),
+  get_out (72e0679) and the ambush scan (cf6c2fd, piece a), item 55's
+  pieces 1 to 3 (suppress 813e634, the built record 95af84c, destroy
+  0f08442), the pace under FOOTING (6e28202). After the release: evade's
+  way (eabebae). The fall guard gave nothing in 128 games and is parked
+  with a README (agent-a3ab4c9c2c12768d6/parked). In hand: item 55 piece
+  4 (ping kinds and the trees; parked/item55-4-ping-kinds.patch in the
+  ping worktree), then 2b, 5 (wedges: Suppress in the Mark pie in place
+  of ctf's Build here, Destroy this in the Build pie), 6; item 53 piece b
+  (take_ambush, engine-link/parked/item53_ambush_b.cf6c2fd.patch) and c
+  (the rare shotgun role in tdm, ctf, default); item 46's corridor gap
+  (about 55 of 128 whole against the straight's 102). Open with the
+  owner: item 52's version; the seat count announced; whether the
+  server's HELLOLAN reply should carry the list's fields (it answers {}).
