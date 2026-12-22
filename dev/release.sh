@@ -18,6 +18,14 @@ dry=
 [ -z "$(git status --porcelain)" ] || { echo "commit or stash your changes first" >&2; exit 1; }
 
 git fetch --tags --quiet origin
+
+# A release carries the engine (bot/, the submodule aos-bots), and CI
+# fetches it from aos-bots: the commit this one points to must be there.
+[ -f bot/Makefile ] || { echo "bot/ is not checked out: git submodule update --init bot" >&2; exit 1; }
+git -C bot fetch --quiet origin
+git -C bot merge-base --is-ancestor "$(git rev-parse HEAD:bot)" origin/main \
+	|| { echo "bot/ points to a commit not on aos-bots' main: git -C bot push" >&2; exit 1; }
+
 today=$(date +%Y.%m.%d)
 n=1
 while git rev-parse -q --verify "refs/tags/v$today.$n" >/dev/null; do

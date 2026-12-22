@@ -58,6 +58,10 @@ jobs:
             LSD_COMMIT=${{ steps.v.outputs.lsd }}
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+      # The engine is optional to a build, never to a release: a published
+      # image without botd would update every server to one with no bots.
+      - name: It has the bot engine
+        run: docker run --rm --entrypoint sh lsd-docker:smoke -c 'command -v botd && command -v bttree && ls /lsd/exec/libbotlink.so /opt/botd/trees/*.bt'
       # The exact build about to be published comes up, and no more.
       - name: It starts
         run: |
