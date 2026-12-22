@@ -123,6 +123,11 @@ float bc_hold_range(const bc_bot *b)
 	return hold > engage * 0.8f ? engage * 0.8f : hold;
 }
 
+float bc_close_range(const bc_bot *b)
+{
+	return bc_hold_range(b) * 1.35f;
+}
+
 static float rank(const bl_player *me, bl_vec3 p)
 {
 	float dx = p.x - me->pos.x, dy = p.y - me->pos.y, dz = 0.5f * (p.z - me->pos.z);
@@ -354,7 +359,7 @@ bt_status bc_do_fight(void *bot, const bt_args *a, float dt)
 	b->wish.look_pid = (int16_t)t;
 	b->wish.fire_pid = (int16_t)t;
 
-	if (!here && flat > (melee ? 2.0f : hold * 1.35f) && !(f->strafing && flat < hold * 1.6f)) {
+	if (!here && flat > (melee ? 2.0f : bc_close_range(b)) && !(f->strafing && flat < hold * 1.6f)) {
 		float gx = b->wish.goal.x - k->pos.x, gy = b->wish.goal.y - k->pos.y;
 		float radius = melee ? 1.0f : clampf(hold * 0.8f, 2.0f, 12.0f);
 

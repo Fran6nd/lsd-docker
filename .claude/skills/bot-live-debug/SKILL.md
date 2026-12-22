@@ -359,7 +359,13 @@ ctf 5694 and 5685, 3 captures both -- the man alone took ctf from 6170
 kills and 9 captures). Suppress: in tdm 70 calls made (154 with nobody
 lost from sight), 20 taken, and the takers ran `do suppress` 15
 man-seconds in all, 21 rounds -- 17 of the 20 left a fight for it and
-went back to one; in ctf 52 made, 12 taken, 23 man-seconds. Destroy: in
+went back to one; in ctf 52 made, 12 taken, 23 man-seconds. Since the
+trees answer a taken call ahead of a man in sight farther off than the
+taker would close to (`ping_ahead suppress`, the same day): in tdm 20
+taken, 82 man-seconds on it, 176 rounds, 14 men of theirs hit, the man
+called on hit in 13 calls (9 before); in ctf 11 taken, 72 man-seconds, 54
+rounds; the team's kills and deaths as before (tdm 3500 / 3533 against
+3468 / 3545, ctf 2868 / 2802 against 2878 / 2807). Destroy: in
 tdm 14 calls (the town has little built), 12 of 43 blocks down; in ctf 38
 calls, 338 man-seconds, 27 of 114 blocks down, the takers mostly men on
 `fetch` (29) and `follow` (15). In babel (mix, the earlier caller, read

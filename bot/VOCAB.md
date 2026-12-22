@@ -48,6 +48,8 @@ For `if` and `unless`: true or false. One marked *short for* a comparison of a [
   - `level`: one of `calm|suspicious|engaged`; must be given
 - **`ping_called [enemy|help|go|suppress|destroy]`** -- a team-mate's ping was given to this bot to answer (of that kind, if said): `suppress` covering fire on the place (given to who sees it within its gun's reach), `destroy` the other team's structure there
   - `kind`: one of `enemy|help|go|suppress|destroy`; left out: any kind
+- **`ping_ahead [enemy|help|go|suppress|destroy]`** -- a team-mate's ping is this bot's to answer (`ping_called`) and no man of theirs in sight is nearer than it would close to (its hold range and the margin inside which `fight` strafes): a call it answers ahead of a fight with a man farther off
+  - `kind`: one of `enemy|help|go|suppress|destroy`; left out: any kind
 - **`has_order`** -- the server gave it an order that stands
 - **`is_night`** -- it is night
 - **`has_night_vision`** -- it sees by night as by day (the setting night_vision)
@@ -142,6 +144,8 @@ For `option <trait> <score>`: 0 to 1, how much the situation calls for the optio
 - **`level`** -- how good the bot is: 0 at level 1, 1 at level 10 (an option the able lean to)
 - **`search`** -- how fresh the place most worth searching is: 1 just now, 0 none
 - **`ping_called [enemy|help|go|suppress|destroy]`** -- 1 while a team-mate's ping is this bot's to answer (of that kind, if said)
+  - `kind`: one of `enemy|help|go|suppress|destroy`; left out: any kind
+- **`ping_ahead [enemy|help|go|suppress|destroy]`** -- 1 while the condition holds: a call to answer and nobody of theirs close; else 0
   - `kind`: one of `enemy|help|go|suppress|destroy`; left out: any kind
 - **`has_order`** -- 1 while an order stands
 - **`alone [voxels]`** -- 0 beside a team-mate, rising to 1 at that distance (default 40) or with none alive

@@ -719,6 +719,9 @@ float bc_gun_reach(const bc_bot *b);
  * spawn: 1 full, 0 none */
 float bc_ammo_left(const bc_bot *b);
 float bc_hold_range(const bc_bot *b);
+/* a man nearer than this is close: inside it the fight drops its route
+ * and strafes (the hold range and a margin past it) */
+float bc_close_range(const bc_bot *b);
 /* the man it would fight is in sight, in its engaging range, and it has a
  * round: it would fire at him now */
 int bc_would_fire(const bc_bot *b);

@@ -29,10 +29,10 @@ pick every=1 sticky=0.2 noise=0
 		tree ctf_stranded
 	option none under_fire x10                # being shot at
 		tree ctf_under_fire
+	option none ping_ahead suppress x7        # a team-mate called for covering fire on a place it sees from here: rounds at it a while, a third of a load kept -- ahead of a man in sight farther off than it would close to (shot at first if in reach)
+		do suppress ping 8 0.3
 	option none enemy_visible x5              # somebody in sight
 		tree ctf_contact
-	option none ping_called suppress x3       # a team-mate called for covering fire on a place it sees from here: rounds at it a while, a third of a load kept
-		do suppress ping 8 0.3
 	option none ping_called destroy x3        # a team-mate asked for a structure of theirs taken down
 		do destroy ping
 	option none leader_ordered x2             # its leader (a person's build ping, or a bot leader) ordered a structure: a part of it each; none free for this one: by him
@@ -238,14 +238,15 @@ select
 tree ctf_stranded:
 select
 	seq
+		if ping_ahead suppress                # covering fire asked of it, from up here: a camper with sight the best of answers -- unless a man is close or shooting at it
+		unless under_fire
+		do suppress ping 8 0.3
+	seq
 		if enemy_visible
 		do fight
 	seq
 		if under_fire
 		do crouch 3
-	seq
-		if ping_called suppress               # covering fire asked of it, from up here: a camper with sight the best of answers
-		do suppress ping 8 0.3
 	pick every=30 sticky=0.5 noise=0
 		option marksman gun_is rifle smg      # its height a vantage: a walkway toward their base, and camp there
 			select

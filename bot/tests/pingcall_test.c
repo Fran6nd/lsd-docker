@@ -8,6 +8,9 @@
  *     within their gun's reach -- one on a roof he is stranded on, from up
  *     there --, not by a nearer one behind a wall; they fire at it, from
  *     where they are, a while, and let it go;
+ *   - "Suppress" taken with a man of theirs in sight: one far off does not
+ *     stop it -- it runs the call its seconds --, one nearer than the
+ *     taker would close to does: it fights him (ping_ahead);
  *   - "Suppress" with shotguns: the one within his reach answers, the one
  *     beyond it does not; his pellets, drawn as the server draws them,
  *     against the trigger's line by the place;
@@ -225,6 +228,72 @@ static void test_suppress(void)
 		CHECK(w.released[0] && w.released[2]);
 		/* the same scene, the same game */
 		CHECK(!memcmp(&w, &again, sizeof w));
+	}
+}
+
+/* a keen rifleman in the open takes "Suppress" on a place 30 off with a
+ * man of theirs in sight `off` north of him (a person: he does not shoot
+ * back) */
+typedef struct contact_seen {
+	int took, close, halves, at_it, shots;
+	float dist, close_range;
+} contact_seen;
+
+static contact_seen contact_scene(const char *tree, float off)
+{
+	enum { MAN = 3 };
+	bs_sim *s = field();
+	bl_vec3 p = { 240.5f, 230.5f, (float)G - 1.0f };
+	contact_seen w;
+	const bc_bot *b;
+	int k, last;
+
+	memset(&w, 0, sizeof w);
+	bs_start(s);
+	players(s, tree);
+	bs_add(s, 0, 1, 1, 6, BL_GUN_RIFLE, seed_with(BC_T_TEAMWORK, 1.0f, 1.2f, 101), 210.5f, 230.5f, 1, 0);
+	bs_add(s, MAN, 0, 2, 5, BL_GUN_RIFLE, 4, 210.5f, 230.5f - off, 0, 1);
+	bs_run(s, 1.0);
+	b = bc_engine_bot(s->e, 0);
+	w.dist = off;
+	w.close_range = bc_close_range(b);
+	w.close = off <= w.close_range;
+	bs_ping(s, CALLER, p.x, p.y, p.z, "Suppress");
+	bs_run(s, 0.1);
+	w.took = b->ping.taken != 0;
+	last = s->p[0].shots;
+	/* the call's seconds (8), while the man lives */
+	for (k = 0; k < 60 * 8 && s->p[MAN].alive; k++) {
+		bs_step(s);
+		if (k % 30 == 0) {
+			char leaf[64];
+
+			leaf_of(s, 0, leaf, sizeof leaf);
+			w.halves++;
+			w.at_it += !strcmp(leaf, "suppress");
+		}
+	}
+	w.shots = s->p[0].shots - last;
+	bs_free(s);
+	return w;
+}
+
+static void test_suppress_contact(void)
+{
+	static const char *const trees[2] = { "tdm", "ctf" };
+	int t;
+
+	for (t = 0; t < 2; t++) {
+		contact_seen far = contact_scene(trees[t], 80.0f), near = contact_scene(trees[t], 3.5f);
+
+		printf("suppress (%s): taken with a man of theirs in sight, 80 off and 3.5 off (it closes to %.1f / %.1f)\n",
+		       trees[t], far.close_range, near.close_range);
+		printf("  far: took %d, half-seconds at the call %d of %d, rounds %d; near: took %d, at the call %d of %d, rounds %d\n",
+		       far.took, far.at_it, far.halves, far.shots, near.took, near.at_it, near.halves, near.shots);
+		CHECK(!far.close && near.close);        /* the scene is that */
+		CHECK(far.took && near.took);
+		CHECK(far.halves == 16 && far.at_it >= 14);  /* the call, its seconds (a half-second to turn to it) */
+		CHECK(near.at_it == 0 && near.shots > 0);    /* the man: fought */
 	}
 }
 
@@ -453,6 +522,7 @@ static void test_destroy_cap(void)
 int main(void)
 {
 	test_suppress();
+	test_suppress_contact();
 	test_suppress_shotgun();
 	test_destroy();
 	test_destroy_nades();

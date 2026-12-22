@@ -615,7 +615,14 @@ static float standoff(const bc_bot *b)
 {
 	float d = near_enemy(b);
 
-	return d < 0.55f * bc_engage_range(b) && d > 1.35f * bc_hold_range(b) ? 1.0f : 0.0f;
+	return d < 0.55f * bc_engage_range(b) && d > bc_close_range(b) ? 1.0f : 0.0f;
+}
+
+/* a man of theirs in sight nearer than it would close to: a fight it
+ * cannot put off */
+static int enemy_close(const bc_bot *b)
+{
+	return near_enemy(b) <= bc_close_range(b);
 }
 
 static int c_gun_is(void *bot, const bt_args *a) { return gun_named(bot, a, 0); }
@@ -643,6 +650,10 @@ static float s_gun_is(void *bot, const bt_args *a) { return gun_named(bot, a, 0)
 static float s_under_fire(void *bot, const bt_args *a) { return fire_fresh(bot, arg(a, 0, 4.0f)); }
 static float s_pressed(void *bot, const bt_args *a) { (void)a; return pressed(bot); }
 static float s_standoff(void *bot, const bt_args *a) { (void)a; return standoff(bot); }
+/* a call it answers ahead of a fight with a man farther off */
+static int ping_ahead(bc_bot *b, const bt_args *a) { return ping_is(b, a) && !enemy_close(b); }
+static int c_ping_ahead(void *bot, const bt_args *a) { return ping_ahead(bot, a); }
+static float s_ping_ahead(void *bot, const bt_args *a) { return ping_ahead(bot, a) ? 1.0f : 0.0f; }
 static float s_enemy_in_reach(void *bot, const bt_args *a)
 {
 	bc_bot *b = bot;
@@ -1002,6 +1013,7 @@ static const word WORDS[] = {
 	{ VK_C, "has_search", NOARGS, "there is a place worth searching: a lost man, a hit's source, a noise, a told sighting", c_has_search, NULL, NULL, NULL, NULL },
 	{ VK_C, "alert", 1, { ONE("level", "calm|suspicious|engaged") }, "its alertness is that", c_alert, NULL, NULL, NULL, NULL },
 	{ VK_C, "ping_called", 1, { ONE_NOTE("kind", "enemy|help|go|suppress|destroy", "any kind") }, "a team-mate's ping was given to this bot to answer (of that kind, if said): `suppress` covering fire on the place (given to who sees it within its gun's reach), `destroy` the other team's structure there", c_ping_called, NULL, NULL, NULL, NULL },
+	{ VK_C, "ping_ahead", 1, { ONE_NOTE("kind", "enemy|help|go|suppress|destroy", "any kind") }, "a team-mate's ping is this bot's to answer (`ping_called`) and no man of theirs in sight is nearer than it would close to (its hold range and the margin inside which `fight` strafes): a call it answers ahead of a fight with a man farther off", c_ping_ahead, NULL, NULL, NULL, NULL },
 	{ VK_C, "has_order", NOARGS, "the server gave it an order that stands", c_has_order, NULL, NULL, NULL, NULL },
 	{ VK_C, "is_night", NOARGS, "it is night", c_is_night, NULL, NULL, NULL, NULL },
 	{ VK_C, "has_night_vision", NOARGS, "it sees by night as by day (the setting night_vision)", c_has_night_vision, NULL, NULL, NULL, NULL },
@@ -1032,6 +1044,7 @@ static const word WORDS[] = {
 	{ VK_S, "level", NOARGS, "how good the bot is: 0 at level 1, 1 at level 10 (an option the able lean to)", NULL, s_level, NULL, NULL, NULL },
 	{ VK_S, "search", NOARGS, "how fresh the place most worth searching is: 1 just now, 0 none", NULL, s_search, NULL, NULL, NULL },
 	{ VK_S, "ping_called", 1, { ONE_NOTE("kind", "enemy|help|go|suppress|destroy", "any kind") }, "1 while a team-mate's ping is this bot's to answer (of that kind, if said)", NULL, s_ping_called, NULL, NULL, NULL },
+	{ VK_S, "ping_ahead", 1, { ONE_NOTE("kind", "enemy|help|go|suppress|destroy", "any kind") }, "1 while the condition holds: a call to answer and nobody of theirs close; else 0", NULL, s_ping_ahead, NULL, NULL, NULL },
 	{ VK_S, "has_order", NOARGS, "1 while an order stands", NULL, s_has_order, NULL, NULL, NULL },
 	{ VK_S, "alone", 1, { NOPT("voxels", 40.0f) }, "0 beside a team-mate, rising to 1 at that distance (default 40) or with none alive", NULL, s_alone, NULL, NULL, NULL },
 	{ VK_S, "grenade_worth", NOARGS, "1 when a grenade is worth throwing now (see the condition)", NULL, s_grenade_worth, NULL, NULL, NULL },
