@@ -331,9 +331,11 @@ float bc_grenade_threat(bc_bot *b, bl_vec3 *burst)
 bt_status bc_do_evade(void *bot, const bt_args *a, float dt)
 {
 	bc_bot *b = bot;
+	const bc_engine *e = b->e;
 	const bl_player *me = bc_me(b);
 	bl_vec3 at;
-	float dx, dy, l;
+	float dx, dy, l, way[9][2], gain[9], d0;
+	int n = 0, i, j;
 
 	(void)a; (void)dt;
 	if (bc_grenade_threat(b, &at) < 25.0f)
@@ -342,17 +344,69 @@ bt_status bc_do_evade(void *bot, const bt_args *a, float dt)
 	l = sqrtf(dx * dx + dy * dy);
 	if (l > 0.3f) { dx /= l; dy /= l; }
 	else { dx = me->ori.x; dy = me->ori.y; }
+	/* the ways he may run: straight away from the burst, and toward the
+	 * middle of each column around him whose floor he can walk to -- on
+	 * open ground the first, on a stair or a beam the ways along it, up
+	 * or down. Each is ranked by the distance a step of two along it
+	 * gains from the burst, and the first that gains and that he can walk
+	 * is the one he takes (the way straight away and the two square to it
+	 * were all he tried: off a beam or a stair whenever the grenade was
+	 * not on its line, and he stood beside it) */
+	way[n][0] = dx; way[n][1] = dy; n++;
+	if (e->have_map) {
+		int cx = (int)floorf(me->pos.x), cy = (int)floorf(me->pos.y), fz = (int)floorf(me->pos.z + 2.75f), ox, oy;
+
+		for (oy = -1; oy <= 1; oy++)
+			for (ox = -1; ox <= 1; ox++) {
+				float vx = (float)(cx + ox) + 0.5f - me->pos.x, vy = (float)(cy + oy) + 0.5f - me->pos.y, vl = sqrtf(vx * vx + vy * vy);
+
+				if ((ox || oy) && vl > 0.3f && bc_floor_near(e->map, cx + ox, cy + oy, fz) >= 0) {
+					way[n][0] = vx / vl; way[n][1] = vy / vl; n++;
+				}
+			}
+	}
+	d0 = sqrtf((me->pos.x - at.x) * (me->pos.x - at.x) + (me->pos.y - at.y) * (me->pos.y - at.y));
+	for (i = 0; i < n; i++) {
+		float gx = me->pos.x + way[i][0] * 2.0f - at.x, gy = me->pos.y + way[i][1] * 2.0f - at.y;
+
+		gain[i] = sqrtf(gx * gx + gy * gy) - d0;
+	}
+	for (i = 1; i < n; i++)                 /* the most gained first; the way straight away ahead of a tie */
+		for (j = i; j > 0 && gain[j] > gain[j - 1]; j--) {
+			float t0 = way[j][0], t1 = way[j][1], tg = gain[j];
+
+			way[j][0] = way[j - 1][0]; way[j][1] = way[j - 1][1]; gain[j] = gain[j - 1];
+			way[j - 1][0] = t0; way[j - 1][1] = t1; gain[j - 1] = tg;
+		}
+	for (i = 0; i < n && gain[i] > 0.0f; i++)
+		if (bc_walk_safe(b, way[i][0], way[i][1]))
+			break;
 	b->wish.fire_pid = -1;
 	b->wish.crouch = 0;
-	b->wish.look = BC_LOOK_POINT;
-	b->wish.look_at.x = me->pos.x + dx * 20.0f;
-	b->wish.look_at.y = me->pos.y + dy * 20.0f;
-	b->wish.look_at.z = me->pos.z;
 	b->wish.move = BC_MOVE_FREE;
 	b->wish.sprint = 1;
-	if (bc_walk_safe(b, dx, dy)) { b->wish.mx = dx; b->wish.my = dy; }
-	else if (bc_walk_safe(b, -dy, dx)) { b->wish.mx = -dy; b->wish.my = dx; }
-	else if (bc_walk_safe(b, dy, -dx)) { b->wish.mx = dy; b->wish.my = -dx; }
-	else b->wish.mx = b->wish.my = 0.0f;
+	b->wish.look = BC_LOOK_POINT;
+	b->wish.look_at.z = me->pos.z;
+	if (i < n && gain[i] > 0.0f) {
+		/* he looks the way he runs: the keys go by where he looks, and a
+		 * head a little off the way makes a walk along a beam a forward
+		 * and a strafe that drift him off its middle */
+		b->wish.mx = way[i][0]; b->wish.my = way[i][1];
+		if (e->have_map) {
+			/* a step up that way: walked, not run (a body running does
+			 * not climb, and ran into the step and stood there) */
+			int fz = (int)floorf(me->pos.z + 2.75f);
+			int up = bc_floor_near(e->map, (int)floorf(me->pos.x + way[i][0] * 0.8f), (int)floorf(me->pos.y + way[i][1] * 0.8f), fz);
+
+			if (up >= 0 && up < fz)
+				b->wish.sprint = 0;
+		}
+		b->wish.look_at.x = me->pos.x + way[i][0] * 20.0f;
+		b->wish.look_at.y = me->pos.y + way[i][1] * 20.0f;
+	} else {
+		b->wish.mx = b->wish.my = 0.0f;
+		b->wish.look_at.x = me->pos.x + dx * 20.0f;
+		b->wish.look_at.y = me->pos.y + dy * 20.0f;
+	}
 	return BT_RUNNING;
 }

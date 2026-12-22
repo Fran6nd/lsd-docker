@@ -634,6 +634,75 @@ static void test_grenade(void)
 	bs_free(s);
 }
 
+/* AN EVADE'S WAY IS ONE ITS FLOOR OFFERS (bc_do_evade): a man on a beam one
+ * wide, or on a stair one wide (a voxel up every two), a grenade on it a
+ * little off his line. The way straight away from it and the two square
+ * to that are off the floor (bc_walk_safe refuses them), and he stood by
+ * the grenade (28 of 32); the ways along the floor, up or down, still gain
+ * him distance, and he takes the one that gains most, looking the way he
+ * runs -- up a stair walked, not run: a body running does not climb, and
+ * stood against the step. */
+static float floor_at(int stair, float x, int bz)
+{
+	if (x < 200.0f || x >= (stair ? 220.0f : 232.0f))
+		return (float)G;
+	return (float)(stair ? bz - (int)(x - 200.0f) / 2 : bz);
+}
+
+static void test_evade_way_on_floor(void)
+{
+	static const float OFF[][2] = { { 0.3f, 0.4f }, { 0.3f, -0.4f }, { -0.3f, 0.4f }, { -0.3f, -0.4f }, { 0.8f, 0.4f }, { -0.8f, -0.4f }, { 0.1f, 0.45f }, { 1.2f, -0.3f } };
+	static const float AT[] = { 205.5f, 215.5f }, STAIR[] = { 205.5f, 212.5f };
+	int o, a, st, fell = 0, stood = 0, runs = 0, bz = G - 20;
+	float far = 0.0f;
+
+	printf("an evade's way is one its floor offers: a grenade beside a man on a beam or a stair one wide\n");
+	for (st = 0; st < 2; st++)
+		for (o = 0; o < 8; o++)
+			for (a = 0; a < 2; a++) {
+				bs_sim *s = game();
+				bl_ev_grenade g;
+				bl_vec3 burst, at;
+				float dx, dy, d, dmg;
+				int i, k, down = 0, z = st ? bz - 4 : bz;
+
+				if (!st) {
+					bs_box(s, 200, 256, bz, 230, 256, bz, 1);
+					bs_box(s, 231, 256, bz, 231, 256, G - 1, 1);
+				} else
+					for (k = 0; k < 20; k++)     /* a voxel higher every two east */
+						bs_box(s, 200 + k, 256, bz - k / 2, 200 + k, 256, G - 1, 1);
+				bs_start(s);
+				bs_add(s, 0, 1, 1, 9, BL_GUN_RIFLE, 7u + (uint32_t)(st * 16 + o * 2 + a), st ? STAIR[a] : AT[a], 256.5f, 1, 0);
+				if (st)
+					z = bz - (int)(s->p[0].body.pos.x - 200.0f) / 2;
+				s->p[0].body.pos.z = (float)z - 2.25f;
+				bs_add(s, 1, 0, 2, 5, BL_GUN_RIFLE, 1, 320.5f, 300.5f, -1, 0);
+				bs_set(s, BL_NO_PLAYER, "tree=tree t:\nselect\n\tdo evade\n\tdo hold self 1\n");
+				bs_run(s, 0.5);
+				memset(&g, 0, sizeof g);
+				g.pos.x = s->p[0].body.pos.x + OFF[o][0]; g.pos.y = s->p[0].body.pos.y + OFF[o][1]; g.pos.z = (float)z - (st ? 2.0f : 1.0f);
+				g.fuse = 2.5f;
+				bs_push(s, BL_EV_GRENADE, 1, &g, sizeof g);
+				burst.x = g.pos.x; burst.y = g.pos.y; burst.z = g.pos.z;
+				for (i = 0; i < 150; i++) {
+					bs_step(s);
+					if (s->e->nnades > 0 && s->e->nades[0].valid)
+						burst = s->e->nades[0].burst;
+					down |= bc_body_feet(&s->p[0].body) > floor_at(st, s->p[0].body.pos.x, bz) + 1.5f || !s->p[0].alive;
+				}
+				dx = s->p[0].body.pos.x - burst.x; dy = s->p[0].body.pos.y - burst.y;
+				d = sqrtf(dx * dx + dy * dy);
+				at.x = s->p[0].body.pos.x; at.y = s->p[0].body.pos.y; at.z = s->p[0].body.pos.z;
+				dmg = bc_grenade_damage(s->e->map, burst, at);
+				runs++; fell += down; stood += !down && dmg >= 25.0f && d < 2.5f; far += d;
+				bs_free(s);
+			}
+	printf("  %d runs: fell %d, stood by it (within 2.5 as it bursts, and it hurts him) %d; %.1f from it on average\n", runs, fell, stood, far / (float)runs);
+	CHECK(fell == 0);
+	CHECK(stood == 0);
+}
+
 /* A JUMP TAKEN IS FINISHED (babel, 2026-12-09: men in the air on a route's
  * jump whose tree chose something else meanwhile -- a hold, a crouch, a
  * part -- let go of the keys the jump steers by in the air, came down short
@@ -966,6 +1035,7 @@ int main(void)
 	test_follow_and_retreat();
 	test_grenade();
 	test_jump_finished();
+	test_evade_way_on_floor();
 	test_there_crouched();
 	test_edits();
 	test_bridge_shot_out();
