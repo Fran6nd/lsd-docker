@@ -169,7 +169,6 @@ msgid "Digger here"
 msgstr "Копатель здесь"
 
 #: catalog/libs/callouts/callouts/babel.lua
-#: catalog/libs/callouts/callouts/ctf.lua
 #: catalog/libs/callouts/callouts/onectf.lua
 msgid "Build here"
 msgstr "Строим здесь"
@@ -195,14 +194,30 @@ msgid "Intel here"
 msgstr "Разведданные здесь"
 
 #: catalog/libs/callouts/callouts/babel.lua
+#: catalog/libs/callouts/callouts/ctf.lua
 #: catalog/libs/callouts/callouts/default.lua
+#: catalog/libs/callouts/callouts/tdm.lua
 msgid "Build stairs here"
 msgstr "Построить лестницу сюда"
 
 #: catalog/libs/callouts/callouts/babel.lua
+#: catalog/libs/callouts/callouts/ctf.lua
 #: catalog/libs/callouts/callouts/default.lua
+#: catalog/libs/callouts/callouts/tdm.lua
 msgid "Your squad of bots builds a stair up to here"
 msgstr "Твой отряд ботов строит лестницу досюда"
+
+#: catalog/libs/callouts/callouts/babel.lua
+#: catalog/libs/callouts/callouts/ctf.lua
+#: catalog/libs/callouts/callouts/tdm.lua
+msgid "Destroy this"
+msgstr "Разрушить это"
+
+#: catalog/libs/callouts/callouts/babel.lua
+#: catalog/libs/callouts/callouts/ctf.lua
+#: catalog/libs/callouts/callouts/tdm.lua
+msgid "Your team's bots take down the enemy's structure here"
+msgstr "Боты твоей команды разрушают здесь постройку врага"
 
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
@@ -314,6 +329,35 @@ msgstr "Защитите нашу базу!"
 msgid "Push forward, go for their intel!"
 msgstr "Вперёд, за их разведданными!"
 
+#: catalog/libs/callouts/callouts/ctf.lua
+#: catalog/libs/callouts/callouts/tdm.lua
+msgid "Suppress"
+msgstr "Огонь на подавление"
+
+#: catalog/libs/callouts/callouts/ctf.lua
+#: catalog/libs/callouts/callouts/default.lua
+#: catalog/libs/callouts/callouts/tdm.lua
+msgid "Build mirador here"
+msgstr "Построить вышку здесь"
+
+#: catalog/libs/callouts/callouts/ctf.lua
+#: catalog/libs/callouts/callouts/default.lua
+#: catalog/libs/callouts/callouts/tdm.lua
+msgid "Your squad of bots builds a watchtower here"
+msgstr "Твой отряд ботов строит здесь сторожевую вышку"
+
+#: catalog/libs/callouts/callouts/ctf.lua
+#: catalog/libs/callouts/callouts/default.lua
+#: catalog/libs/callouts/callouts/tdm.lua
+msgid "Build bunker here"
+msgstr "Построить бункер здесь"
+
+#: catalog/libs/callouts/callouts/ctf.lua
+#: catalog/libs/callouts/callouts/default.lua
+#: catalog/libs/callouts/callouts/tdm.lua
+msgid "Your squad of bots builds a bunker here"
+msgstr "Твой отряд ботов строит здесь бункер"
+
 #: catalog/libs/callouts/callouts/default.lua
 msgid "Need help"
 msgstr "Нужна помощь"
@@ -321,22 +365,6 @@ msgstr "Нужна помощь"
 #: catalog/libs/callouts/callouts/default.lua
 msgid "Danger"
 msgstr "Опасность"
-
-#: catalog/libs/callouts/callouts/default.lua
-msgid "Build mirador here"
-msgstr "Построить вышку здесь"
-
-#: catalog/libs/callouts/callouts/default.lua
-msgid "Your squad of bots builds a watchtower here"
-msgstr "Твой отряд ботов строит здесь сторожевую вышку"
-
-#: catalog/libs/callouts/callouts/default.lua
-msgid "Build bunker here"
-msgstr "Построить бункер здесь"
-
-#: catalog/libs/callouts/callouts/default.lua
-msgid "Your squad of bots builds a bunker here"
-msgstr "Твой отряд ботов строит здесь бункер"
 
 #: catalog/libs/callouts/callouts/ffa.lua
 #: catalog/libs/callouts/callouts/parkour.lua

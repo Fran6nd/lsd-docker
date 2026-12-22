@@ -27,9 +27,12 @@ return {
 	-- the Build pie: no prefabs in babel, its building is the tower -- a
 	-- stair: a leader (every person is one) pings the spot to reach (a
 	-- platform's edge, a pillar's top), his squad of bots builds a stair
-	-- from the ground up to it
+	-- from the ground up to it; and a structure of theirs pinged, the
+	-- nearest bots of the team take it down
 	builds = {
 		{key = "stairs", label = {en = "Build stairs here"},
 			tooltip = {en = "Your squad of bots builds a stair up to here"}},
+		{key = "destroy", label = {en = "Destroy this"},
+			tooltip = {en = "Your team's bots take down the enemy's structure here"}},
 	},
 };

@@ -55,6 +55,7 @@ mod.on_load();
 check(added.callouts ~= nil, "the callouts pie is added");
 local pings = sliced.callouts_pings;
 check(pings ~= nil and #pings == 6, "six ping wedges");
+check(pings ~= nil and pings[5].text.en == "/pingmark %h Suppress", "covering fire on a place in its fifth, where Build here was");
 check(pings[2].pie.id == "mark" and type(pings[2].text) == "table"
 	and pings[2].text.en == "/pingmark %h Intel here",
 	"into the Mark pie, as Teamplay's own /pingmark %h <reason>");
@@ -96,10 +97,14 @@ gamemode = "tdm";
 mod = dofile("catalog/libs/callouts/lib_callouts.lua");
 mod.on_load();
 local builds = sliced.callouts_builds;
-check(builds ~= nil and #builds == 3 and builds[1].pie.id == "build"
+check(builds ~= nil and #builds == 4 and builds[1].pie.id == "build"
 	and builds[1].text.en == "/pingmark %h Build mirador here"
-	and builds[3].text.en == "/pingmark %h Build stairs here",
-	"tdm (no builds of its own): the default build wedges -- mirador, bunker, stairs -- through /pingmark");
+	and builds[3].text.en == "/pingmark %h Build stairs here"
+	and builds[4].text.en == "/pingmark %h Destroy this",
+	"tdm: the default build wedges -- mirador, bunker, stairs -- and the enemy's structure taken down, through /pingmark");
+check(sliced.callouts_pings ~= nil and #sliced.callouts_pings == 6
+	and sliced.callouts_pings[6].text.en == "/pingmark %h Suppress",
+	"tdm: covering fire on a place, in the Mark pie");
 check(builds ~= nil and builds[2].show(0) == true and builds[2].show(1) == false, "shown only to a client with Teamplay");
 check(callouts_canonical("Build bunker here") == "Build bunker here", "an English reason is itself");
 check(callouts_canonical(l10n_get_str_lang("fr", {en = "Build mirador here"})) == "Build mirador here",
@@ -111,9 +116,39 @@ gamemode = "babel";
 package.loaded["callouts.babel"] = nil;
 mod = dofile("catalog/libs/callouts/lib_callouts.lua");
 mod.on_load();
-check(sliced.callouts_builds ~= nil and #sliced.callouts_builds == 1
-	and sliced.callouts_builds[1].text.en == "/pingmark %h Build stairs here",
-	"babel: its Build pie, a stair to the spot pinged (no prefabs)");
+check(sliced.callouts_builds ~= nil and #sliced.callouts_builds == 2
+	and sliced.callouts_builds[1].text.en == "/pingmark %h Build stairs here"
+	and sliced.callouts_builds[2].text.en == "/pingmark %h Destroy this",
+	"babel: its Build pie, a stair to the spot pinged (no prefabs), and their structure taken down");
+
+print("\n6a. a ping's reason in any language comes back as its English label (what the bot engine reads)");
+-- every wedge of the Mark and Build pies, in every language, of the
+-- modes whose bots answer covering fire and take structures down: the
+-- engine knows the call by the English word in it (bot/core/senses.c,
+-- bc_ping_kind: "suppress", "destroy")
+for _, name in ipairs({"tdm", "ctf", "babel"}) do
+	mod.on_unload();
+	gamemode = name;
+	package.loaded["callouts." .. name] = nil;
+	mod = dofile("catalog/libs/callouts/lib_callouts.lua");
+	mod.on_load();
+	local labels, bad, seen = {}, {}, {};
+	for _, list in ipairs({sliced.callouts_pings or {}, sliced.callouts_builds or {}}) do
+		for _, w in ipairs(list) do
+			local en = w.label.en;
+			labels[#labels + 1] = en;
+			for _, lang in ipairs(l10n_languages()) do
+				local said = l10n_get_str_lang(lang, w.label);
+				if (callouts_canonical(said) ~= en) then bad[#bad + 1] = lang .. ":" .. said; end
+			end
+			seen[en] = true;
+		end
+	end
+	check(#bad == 0, name .. ": every wedge, said in each language, is its English label again", table.concat(bad, ", "));
+	check(seen["Destroy this"] and (name == "babel") == not seen["Suppress"],
+		name .. (name == "babel" and ": Destroy this, no Suppress" or ": Suppress and Destroy this"), table.concat(labels, ", "));
+end
+
 
 print("\n7. no Build pie where nobody may build (the range, parkour: may_edit_block is no)");
 for _, name in ipairs({"range", "parkour"}) do

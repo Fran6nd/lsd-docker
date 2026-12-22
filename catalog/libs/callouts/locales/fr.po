@@ -169,7 +169,6 @@ msgid "Digger here"
 msgstr "Creuseur ici"
 
 #: catalog/libs/callouts/callouts/babel.lua
-#: catalog/libs/callouts/callouts/ctf.lua
 #: catalog/libs/callouts/callouts/onectf.lua
 msgid "Build here"
 msgstr "Construire ici"
@@ -195,14 +194,30 @@ msgid "Intel here"
 msgstr "Renseignements ici"
 
 #: catalog/libs/callouts/callouts/babel.lua
+#: catalog/libs/callouts/callouts/ctf.lua
 #: catalog/libs/callouts/callouts/default.lua
+#: catalog/libs/callouts/callouts/tdm.lua
 msgid "Build stairs here"
 msgstr "Construire un escalier ici"
 
 #: catalog/libs/callouts/callouts/babel.lua
+#: catalog/libs/callouts/callouts/ctf.lua
 #: catalog/libs/callouts/callouts/default.lua
+#: catalog/libs/callouts/callouts/tdm.lua
 msgid "Your squad of bots builds a stair up to here"
 msgstr "Ton escouade de bots construit un escalier jusqu'ici"
+
+#: catalog/libs/callouts/callouts/babel.lua
+#: catalog/libs/callouts/callouts/ctf.lua
+#: catalog/libs/callouts/callouts/tdm.lua
+msgid "Destroy this"
+msgstr "Détruire ceci"
+
+#: catalog/libs/callouts/callouts/babel.lua
+#: catalog/libs/callouts/callouts/ctf.lua
+#: catalog/libs/callouts/callouts/tdm.lua
+msgid "Your team's bots take down the enemy's structure here"
+msgstr "Les bots de ton équipe démolissent ici la structure ennemie"
 
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
@@ -314,6 +329,35 @@ msgstr "Défendez notre base !"
 msgid "Push forward, go for their intel!"
 msgstr "Avancez, visez leurs renseignements !"
 
+#: catalog/libs/callouts/callouts/ctf.lua
+#: catalog/libs/callouts/callouts/tdm.lua
+msgid "Suppress"
+msgstr "Tir de suppression"
+
+#: catalog/libs/callouts/callouts/ctf.lua
+#: catalog/libs/callouts/callouts/default.lua
+#: catalog/libs/callouts/callouts/tdm.lua
+msgid "Build mirador here"
+msgstr "Construire un mirador ici"
+
+#: catalog/libs/callouts/callouts/ctf.lua
+#: catalog/libs/callouts/callouts/default.lua
+#: catalog/libs/callouts/callouts/tdm.lua
+msgid "Your squad of bots builds a watchtower here"
+msgstr "Ton escouade de bots construit une tour de guet ici"
+
+#: catalog/libs/callouts/callouts/ctf.lua
+#: catalog/libs/callouts/callouts/default.lua
+#: catalog/libs/callouts/callouts/tdm.lua
+msgid "Build bunker here"
+msgstr "Construire un bunker ici"
+
+#: catalog/libs/callouts/callouts/ctf.lua
+#: catalog/libs/callouts/callouts/default.lua
+#: catalog/libs/callouts/callouts/tdm.lua
+msgid "Your squad of bots builds a bunker here"
+msgstr "Ton escouade de bots construit un bunker ici"
+
 #: catalog/libs/callouts/callouts/default.lua
 msgid "Need help"
 msgstr "Besoin d'aide"
@@ -321,22 +365,6 @@ msgstr "Besoin d'aide"
 #: catalog/libs/callouts/callouts/default.lua
 msgid "Danger"
 msgstr "Danger"
-
-#: catalog/libs/callouts/callouts/default.lua
-msgid "Build mirador here"
-msgstr "Construire un mirador ici"
-
-#: catalog/libs/callouts/callouts/default.lua
-msgid "Your squad of bots builds a watchtower here"
-msgstr "Ton escouade de bots construit une tour de guet ici"
-
-#: catalog/libs/callouts/callouts/default.lua
-msgid "Build bunker here"
-msgstr "Construire un bunker ici"
-
-#: catalog/libs/callouts/callouts/default.lua
-msgid "Your squad of bots builds a bunker here"
-msgstr "Ton escouade de bots construit un bunker ici"
 
 #: catalog/libs/callouts/callouts/ffa.lua
 #: catalog/libs/callouts/callouts/parkour.lua

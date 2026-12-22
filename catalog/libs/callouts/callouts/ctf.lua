@@ -21,7 +21,19 @@ return {
 		{key = "intel", label = {en = "Intel here"}},
 		{key = "attack", label = {en = "Attack"}},
 		{key = "defend", label = {en = "Defend"}},
-		{key = "build", label = {en = "Build here"}},
+		{key = "suppress", label = {en = "Suppress"}},
 		{key = "sniper", label = {en = "Sniper"}},
+	},
+	-- the Build pie: default.lua's structures, and a structure of theirs
+	-- for the team to take down
+	builds = {
+		{key = "mirador", label = {en = "Build mirador here"},
+			tooltip = {en = "Your squad of bots builds a watchtower here"}},
+		{key = "bunker", label = {en = "Build bunker here"},
+			tooltip = {en = "Your squad of bots builds a bunker here"}},
+		{key = "stairs", label = {en = "Build stairs here"},
+			tooltip = {en = "Your squad of bots builds a stair up to here"}},
+		{key = "destroy", label = {en = "Destroy this"},
+			tooltip = {en = "Your team's bots take down the enemy's structure here"}},
 	},
 };
