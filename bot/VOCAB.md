@@ -46,8 +46,8 @@ For `if` and `unless`: true or false. One marked *short for* a comparison of a [
 - **`has_search`** -- there is a place worth searching: a lost man, a hit's source, a noise, a told sighting
 - **`alert <calm|suspicious|engaged>`** -- its alertness is that
   - `level`: one of `calm|suspicious|engaged`; must be given
-- **`ping_called [enemy|help|go]`** -- a team-mate's ping was given to this bot to answer (of that kind, if said)
-  - `kind`: one of `enemy|help|go`; left out: any kind
+- **`ping_called [enemy|help|go|suppress|destroy]`** -- a team-mate's ping was given to this bot to answer (of that kind, if said): `suppress` covering fire on the place (given to who sees it within its gun's reach), `destroy` the other team's structure there
+  - `kind`: one of `enemy|help|go|suppress|destroy`; left out: any kind
 - **`has_order`** -- the server gave it an order that stands
 - **`is_night`** -- it is night
 - **`has_night_vision`** -- it sees by night as by day (the setting night_vision)
@@ -141,7 +141,8 @@ For `option <trait> <score>`: 0 to 1, how much the situation calls for the optio
 - **`healthy`** -- health left, 0 to 1
 - **`level`** -- how good the bot is: 0 at level 1, 1 at level 10 (an option the able lean to)
 - **`search`** -- how fresh the place most worth searching is: 1 just now, 0 none
-- **`ping_called`** -- 1 while a team-mate's ping is this bot's to answer
+- **`ping_called [enemy|help|go|suppress|destroy]`** -- 1 while a team-mate's ping is this bot's to answer (of that kind, if said)
+  - `kind`: one of `enemy|help|go|suppress|destroy`; left out: any kind
 - **`has_order`** -- 1 while an order stands
 - **`alone [voxels]`** -- 0 beside a team-mate, rising to 1 at that distance (default 40) or with none alive
   - `voxels`: a number; left out: 40
@@ -262,9 +263,10 @@ For `do`. Each says what it answers: RUNNING while it goes on, SUCCESS or FAILUR
 - **`hold [place] [secs]`** -- go to the place (default: here) and watch from it, sweeping the head, crouched if careful. SUCCESS after secs (default 8)
   - `place`: a [place](#places); left out: `self`
   - `secs`: a number; left out: 8
-- **`suppress <place> [secs]`** -- covering fire on a place, a man seen there or not: it stands, the gun out, the head on points about the place (within a voxel and a half, across the line of fire, a new one each burst), and fires in its gun's own bursts when the round's line reaches the place -- not stopped short by a wall -- and no team-mate is in that line. A man in sight in reach is still shot at first. A round passing close by a man is one he is shot at by. RUNNING while it fires; SUCCESS after secs (default 8); FAILURE no such place, the place out of its sight or beyond its gun's reach, no round left. A ping it answers (`ping`, `caller`) is answered when it ends
+- **`suppress <place> [secs] [keep]`** -- covering fire on a place, a man seen there or not: it stands, the gun out, the head on points about the place (within a voxel and a half, across the line of fire, a new one each burst), and fires in its gun's own bursts when the round's line reaches the place -- not stopped short by a wall -- and no team-mate is in that line. A man in sight in reach is still shot at first. A round passing close by a man is one he is shot at by. RUNNING while it fires; SUCCESS after secs (default 8); FAILURE no such place, the place out of its sight or beyond its gun's reach, no round left, or fewer left than keep (a fraction of a full load, as `ammo`; default 0). A ping it answers (`ping`, `caller`) is answered when it ends
   - `place`: a [place](#places); must be given
   - `secs`: a number; left out: 8
+  - `keep`: a number; left out: 0
 - **`throw_grenade [place]`** -- throw at the place, or at what is worth one: stands, turns to the arc, lets go -- never where the blast's crater (the server's 3x3x3, and what falls with it) takes the floor of a team-mate: the server's blast hurts nobody of its team but the thrower, the fall does. SUCCESS thrown, FAILURE no arc, too near, none left, a team-mate would fall
   - `place`: a [place](#places); left out: what is worth one: a group, a far man, a place just lost
 - **`evade`** -- run from the grenade that threatens it. RUNNING until it has burst

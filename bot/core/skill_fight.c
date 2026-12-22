@@ -33,9 +33,9 @@ static const bc_level_row LEVELS[10] = {
 /* aosbot AI.cpp:77-93 (WeaponProfile) and Ammo.cpp; the interval and the
  * spread are the server's (lib_bot WEAPON.fire, WEAPON.spread) */
 static const bc_gun_row GUNS[3] = {
-	{ 120.0f, 0.50f, 0.15f, 0.35f, 0.50f, 1.10f, 2.5f, 10, 0.006f },   /* rifle */
-	{  80.0f, 0.10f, 0.35f, 0.80f, 0.40f, 0.90f, 2.5f, 30, 0.012f },   /* smg */
-	{  35.0f, 1.00f, 0.10f, 0.20f, 0.70f, 1.40f, 0.5f, 6, 0.024f }     /* shotgun: a shell */
+	{ 120.0f, 0.50f, 0.15f, 0.35f, 0.50f, 1.10f, 2.5f, 10, 0.006f, 60 },   /* rifle */
+	{  80.0f, 0.10f, 0.35f, 0.80f, 0.40f, 0.90f, 2.5f, 30, 0.012f, 150 },  /* smg */
+	{  35.0f, 1.00f, 0.10f, 0.20f, 0.70f, 1.40f, 0.5f, 6, 0.024f, 54 }     /* shotgun: a shell */
 };
 
 const bc_level_row *bc_level(int level)
@@ -53,6 +53,13 @@ const bc_gun_row *bc_gun(int gun)
 static float clampf(float v, float lo, float hi)
 {
 	return v < lo ? lo : v > hi ? hi : v;
+}
+
+float bc_ammo_left(const bc_bot *b)
+{
+	const bl_player *me = bc_me(b);
+
+	return ((float)me->mag + (float)me->reserve) / (float)bc_gun(me->gun)->load;
 }
 
 float bc_gun_reach(const bc_bot *b)
@@ -635,7 +642,9 @@ bt_status bc_do_suppress(void *bot, const bt_args *a, float dt)
 		bc_ping_answered(b, place);
 		return BT_SUCCESS;
 	}
-	if (!bc_place_in_reach(b, p) || (me->mag == 0 && me->reserve == 0)) {
+	/* the rounds it keeps for itself (keep, a fraction of a full load) */
+	if (!bc_place_in_reach(b, p) || (me->mag == 0 && me->reserve == 0) ||
+	    (a->count > 2 && bc_ammo_left(b) < a->num[2])) {
 		f->sup_on = 0;
 		bc_ping_answered(b, place);
 		return BT_FAILURE;

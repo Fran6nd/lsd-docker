@@ -55,6 +55,7 @@ enum {
 	BC_SEARCH_MAX = 4,
 	BC_CHANGE_CELLS = 2048,
 	BC_DESTROY_MOST = 256,          /* the voxels of a structure `destroy` takes on at once */
+	BC_DESTROY_R = 2,               /* ... found from its blocks this near the place (a ping's) */
 	BC_UNREACH_MAX = 16,        /* a team's memory of goals with no way to them */
 	BC_PERCH_MAX = 16,          /* a team's vantage points on this map */
 	BC_AMBUSH_MAX = 8,          /* a team's ambush spots by the enemy's spawn (skill_ambush.c) */
@@ -324,8 +325,9 @@ typedef struct bc_bot {
 	          * stand search (edit_stand), for another */
 	         bc_nav_node nostand[4]; double nostand_until[4]; uint8_t nostand_k, pad2_[7]; } bld;    /* build_at, dig_at, build_perch, dig_weakest, fell (skill_build.c) */
 	/* destroy: the structure it takes down (the other team's blocks, joined
-	 * face to face, at most BC_DESTROY_MOST), and whether one is under way */
-	struct { uint8_t on, pad_; int16_t n, live; bc_nav_node part[BC_DESTROY_MOST]; } dst;   /* part[live..n): given up */
+	 * face to face, at most BC_DESTROY_MOST), found from the place `at`,
+	 * and whether it is at it; kept when it is stopped (n 0: none) */
+	struct { uint8_t on, pad_; int16_t n, live; bl_vec3 at; bc_nav_node part[BC_DESTROY_MOST]; } dst;   /* part[live..n): given up */
 	bc_cover_q cq;
 	struct { uint8_t phase, crouch, tries, peeking, has_peek, view, pad_[2];
 	         double until, peek_at, peek_until, seen_since, go_since, asked_at; bl_vec3 goal, peek; } tc;
@@ -707,6 +709,9 @@ int bc_team_far_shooter(const bc_engine *e, int team, bl_vec3 *from);
 /* the farthest this bot opens fire with its gun at its level, before the
  * whim of the man in hand (engage_range is this times that whim) */
 float bc_gun_reach(const bc_bot *b);
+/* rounds left, magazine and reserve, as a fraction of its gun's load at
+ * spawn: 1 full, 0 none */
+float bc_ammo_left(const bc_bot *b);
 float bc_hold_range(const bc_bot *b);
 /* the man it would fight is in sight, in its engaging range, and it has a
  * round: it would fire at him now */
@@ -726,6 +731,11 @@ int bc_place_of(bc_bot *b, const char *name, bl_vec3 *out);
  * world's or a script's, one built before the map came, or no voxel there
  * (lib_block_filter's block_team, kept here from the block events) */
 int bc_block_team(const bc_engine *e, int x, int y, int z);
+/* a block a man of `team` may take down: one the other team built, above
+ * the ground the server keeps, no zone keeping his hands off it */
+int bc_theirs_at(const bc_engine *e, int team, int x, int y, int z);
+/* ... any such within r of the place (a structure there to destroy) */
+int bc_theirs_near(const bc_engine *e, int team, bl_vec3 at, int r);
 /* an errand at that place is over: a ping it answered there (the place
  * `ping` or `caller`) is answered, and is nobody's now */
 void bc_ping_answered(bc_bot *b, const char *place);

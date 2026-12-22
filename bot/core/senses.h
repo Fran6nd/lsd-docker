@@ -136,7 +136,9 @@ enum { BC_GIFT_NIGHT = 1,      /* night vision */
        BC_GIFT_KNOWS = 2 };    /* it knows where everybody is */
 
 /* the kinds of ping a bot tells apart (see bc_ping_kind) */
-enum bc_ping_kind { BC_PING_NONE = 0, BC_PING_ENEMY, BC_PING_HELP, BC_PING_GO };
+enum bc_ping_kind { BC_PING_NONE = 0, BC_PING_ENEMY, BC_PING_HELP, BC_PING_GO,
+                    BC_PING_SUPPRESS,   /* covering fire on the place */
+                    BC_PING_DESTROY };  /* the other team's structure there taken down */
 
 typedef struct bc_known {
 	bl_vec3 pos, vel;       /* as last seen (or told) */

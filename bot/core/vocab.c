@@ -53,14 +53,6 @@ static int in_cover(const bc_bot *b, float secs)
 	return t >= 0 && !b->senses.k[t].visible && b->e->now - b->senses.k[t].seen_at < (double)secs;
 }
 
-static float ammo_frac(const bc_bot *b)
-{
-	static const float full[3] = { 60.0f, 150.0f, 54.0f };    /* magazine + reserve at spawn */
-	const bl_player *me = bc_me(b);
-
-	return ((float)me->mag + (float)me->reserve) / full[me->gun <= 2 ? me->gun : 0];
-}
-
 static int nade_worth(bc_bot *b)
 {
 	bl_vec3 p;
@@ -86,7 +78,8 @@ static int ping_is(const bc_bot *b, const bt_args *a)
 		return 1;
 	w = a->text[0];
 	return b->ping.kind == (!strcmp(w, "enemy") ? BC_PING_ENEMY :
-	       !strcmp(w, "help") ? BC_PING_HELP : BC_PING_GO);
+	       !strcmp(w, "help") ? BC_PING_HELP : !strcmp(w, "suppress") ? BC_PING_SUPPRESS :
+	       !strcmp(w, "destroy") ? BC_PING_DESTROY : BC_PING_GO);
 }
 
 static int order_stands(const bc_bot *b)
@@ -463,7 +456,7 @@ static float s_ping_called(void *bot, const bt_args *a)
 {
 	bc_bot *b = bot;
 
-	(void)a; return ping_is(b, NULL) ? 1.0f : 0.0f;
+	return ping_is(b, a) ? 1.0f : 0.0f;
 }
 
 static float s_has_order(void *bot, const bt_args *a)
@@ -526,7 +519,7 @@ static float s_ammo_low(void *bot, const bt_args *a)
 {
 	bc_bot *b = bot;
 
-	(void)a; return clamp01(1.0f - ammo_frac(b));
+	(void)a; return clamp01(1.0f - bc_ammo_left(b));
 }
 
 static int c_has_night_vision(void *bot, const bt_args *a)
@@ -881,7 +874,7 @@ static int v_enemies_in_sight(void *bot, const bt_args *a, double *out)
 }
 
 static int v_health(void *bot, const bt_args *a, double *out) { (void)a; *out = bc_me(bot)->hp; return 1; }
-static int v_ammo(void *bot, const bt_args *a, double *out) { (void)a; *out = ammo_frac(bot); return 1; }
+static int v_ammo(void *bot, const bt_args *a, double *out) { (void)a; *out = bc_ammo_left(bot); return 1; }
 static int v_level(void *bot, const bt_args *a, double *out) { (void)a; *out = ((bc_bot *)bot)->level; return 1; }
 static int v_blocks(void *bot, const bt_args *a, double *out) { (void)a; *out = bc_me(bot)->blocks; return 1; }
 static int v_grenades(void *bot, const bt_args *a, double *out) { (void)a; *out = bc_me(bot)->grenades; return 1; }
@@ -1008,7 +1001,7 @@ static const word WORDS[] = {
 	{ VK_C, "lost_enemy", NOARGS, "somebody left its sight and the place is still fresh", c_lost_enemy, NULL, NULL, NULL, NULL },
 	{ VK_C, "has_search", NOARGS, "there is a place worth searching: a lost man, a hit's source, a noise, a told sighting", c_has_search, NULL, NULL, NULL, NULL },
 	{ VK_C, "alert", 1, { ONE("level", "calm|suspicious|engaged") }, "its alertness is that", c_alert, NULL, NULL, NULL, NULL },
-	{ VK_C, "ping_called", 1, { ONE_NOTE("kind", "enemy|help|go", "any kind") }, "a team-mate's ping was given to this bot to answer (of that kind, if said)", c_ping_called, NULL, NULL, NULL, NULL },
+	{ VK_C, "ping_called", 1, { ONE_NOTE("kind", "enemy|help|go|suppress|destroy", "any kind") }, "a team-mate's ping was given to this bot to answer (of that kind, if said): `suppress` covering fire on the place (given to who sees it within its gun's reach), `destroy` the other team's structure there", c_ping_called, NULL, NULL, NULL, NULL },
 	{ VK_C, "has_order", NOARGS, "the server gave it an order that stands", c_has_order, NULL, NULL, NULL, NULL },
 	{ VK_C, "is_night", NOARGS, "it is night", c_is_night, NULL, NULL, NULL, NULL },
 	{ VK_C, "has_night_vision", NOARGS, "it sees by night as by day (the setting night_vision)", c_has_night_vision, NULL, NULL, NULL, NULL },
@@ -1038,7 +1031,7 @@ static const word WORDS[] = {
 	{ VK_S, "healthy", NOARGS, "health left, 0 to 1", NULL, s_healthy, NULL, NULL, NULL },
 	{ VK_S, "level", NOARGS, "how good the bot is: 0 at level 1, 1 at level 10 (an option the able lean to)", NULL, s_level, NULL, NULL, NULL },
 	{ VK_S, "search", NOARGS, "how fresh the place most worth searching is: 1 just now, 0 none", NULL, s_search, NULL, NULL, NULL },
-	{ VK_S, "ping_called", NOARGS, "1 while a team-mate's ping is this bot's to answer", NULL, s_ping_called, NULL, NULL, NULL },
+	{ VK_S, "ping_called", 1, { ONE_NOTE("kind", "enemy|help|go|suppress|destroy", "any kind") }, "1 while a team-mate's ping is this bot's to answer (of that kind, if said)", NULL, s_ping_called, NULL, NULL, NULL },
 	{ VK_S, "has_order", NOARGS, "1 while an order stands", NULL, s_has_order, NULL, NULL, NULL },
 	{ VK_S, "alone", 1, { NOPT("voxels", 40.0f) }, "0 beside a team-mate, rising to 1 at that distance (default 40) or with none alive", NULL, s_alone, NULL, NULL, NULL },
 	{ VK_S, "grenade_worth", NOARGS, "1 when a grenade is worth throwing now (see the condition)", NULL, s_grenade_worth, NULL, NULL, NULL },
@@ -1130,7 +1123,7 @@ static const word WORDS[] = {
 	{ VK_A, "roam", NOARGS, "walk to somewhere the team has not been lately: round where the enemy was last met, else between the two bases, else anywhere -- not round its own base. Always RUNNING: what a bot does in a world with nothing to seek", NULL, NULL, bc_do_roam, bc_do_stop, NULL },
 	{ VK_A, "follow", 1, { ONE_OPT("who", "mate|caller|order|leader", "mate") }, "keep a station 3 voxels from a player: the nearest team-mate who is going somewhere (default), the caller of the ping it answers, or the order's man. `leader`: fall in with its leader -- beside and behind him, never in front of his gun; where he is going, not at his heels; shooting what he shoots; stopping near him when he stops. RUNNING; FAILURE with nobody, or a man who stays put too long", NULL, NULL, bc_do_follow, bc_do_stop, NULL },
 	{ VK_A, "hold", 2, { PLACE_OPT("self"), NOPT("secs", 8.0f) }, "go to the place (default: here) and watch from it, sweeping the head, crouched if careful. SUCCESS after secs (default 8)", NULL, NULL, bc_do_hold, bc_do_stop, NULL },
-	{ VK_A, "suppress", 2, { PLACE, NOPT("secs", 8.0f) }, "covering fire on a place, a man seen there or not: it stands, the gun out, the head on points about the place (within a voxel and a half, across the line of fire, a new one each burst), and fires in its gun's own bursts when the round's line reaches the place -- not stopped short by a wall -- and no team-mate is in that line. A man in sight in reach is still shot at first. A round passing close by a man is one he is shot at by. RUNNING while it fires; SUCCESS after secs (default 8); FAILURE no such place, the place out of its sight or beyond its gun's reach, no round left. A ping it answers (`ping`, `caller`) is answered when it ends", NULL, NULL, bc_do_suppress, bc_do_suppress_stop, NULL },
+	{ VK_A, "suppress", 3, { PLACE, NOPT("secs", 8.0f), NOPT("keep", 0.0f) }, "covering fire on a place, a man seen there or not: it stands, the gun out, the head on points about the place (within a voxel and a half, across the line of fire, a new one each burst), and fires in its gun's own bursts when the round's line reaches the place -- not stopped short by a wall -- and no team-mate is in that line. A man in sight in reach is still shot at first. A round passing close by a man is one he is shot at by. RUNNING while it fires; SUCCESS after secs (default 8); FAILURE no such place, the place out of its sight or beyond its gun's reach, no round left, or fewer left than keep (a fraction of a full load, as `ammo`; default 0). A ping it answers (`ping`, `caller`) is answered when it ends", NULL, NULL, bc_do_suppress, bc_do_suppress_stop, NULL },
 	{ VK_A, "throw_grenade", 1, { PLACE_NOTE("what is worth one: a group, a far man, a place just lost") }, "throw at the place, or at what is worth one: stands, turns to the arc, lets go -- never where the blast's crater (the server's 3x3x3, and what falls with it) takes the floor of a team-mate: the server's blast hurts nobody of its team but the thrower, the fall does. SUCCESS thrown, FAILURE no arc, too near, none left, a team-mate would fall", NULL, NULL, bc_do_throw, bc_do_stop, NULL },
 	{ VK_A, "evade", NOARGS, "run from the grenade that threatens it. RUNNING until it has burst", NULL, NULL, bc_do_evade, bc_do_stop, NULL },
 	{ VK_A, "ping", 2, { PLACE, TEXT_REP("label") }, "ping the place for the team with one of the mode's labels (\"Enemy\", \"Need help\", \"Sniper\"). A call of an enemy is of a man it sees, where he is: the one in sight nearest the place. SUCCESS sent; FAILURE when the team has such a ping there, it pinged lately, it is not one to say (teamwork), or an enemy call with no enemy in sight", NULL, NULL, bc_do_ping, NULL, NULL },

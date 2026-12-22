@@ -1065,11 +1065,28 @@ bt_status bc_do_shoot_out(void *bot, const bt_args *a, float dt)
 
 /* the team a voxel's builder is the other one of: a block of the other
  * team's it may take out */
+int bc_theirs_at(const bc_engine *e, int team, int x, int y, int z)
+{
+	return (team == 1 || team == 2) && bc_block_team(e, x, y, z) == 3 - team && z < BC_MAP_GROUND_Z &&
+	       !zoned_for(e, team, x, y, z, 1);
+}
+
+int bc_theirs_near(const bc_engine *e, int team, bl_vec3 at, int r)
+{
+	int ax = (int)floorf(at.x), ay = (int)floorf(at.y), az = (int)floorf(at.z), x, y, z;
+
+	for (z = az - r; z <= az + r; z++)
+		for (y = ay - r; y <= ay + r; y++)
+			for (x = ax - r; x <= ax + r; x++)
+				if ((x - ax) * (x - ax) + (y - ay) * (y - ay) + (z - az) * (z - az) <= r * r &&
+				    bc_theirs_at(e, team, x, y, z))
+					return 1;
+	return 0;
+}
+
 static int theirs(const bc_bot *b, int x, int y, int z)
 {
-	int t = bc_me(b)->team;
-
-	return (t == 1 || t == 2) && bc_block_team(b->e, x, y, z) == 3 - t && z < BC_MAP_GROUND_Z && !zoned(b, x, y, z, 1);
+	return bc_theirs_at(b->e, bc_me(b)->team, x, y, z);
 }
 
 static int part_has(const bc_bot *b, int x, int y, int z)
@@ -1180,12 +1197,19 @@ bt_status bc_do_destroy(void *bot, const bt_args *a, float dt)
 		return BT_FAILURE;
 	}
 	if (!b->dst.on) {
-		if (structure_at(b, p, a->count > 1 && a->num[1] > 0.0f ? (int)(a->num[1] + 0.5f) : 2) == 0) {
-			bc_ping_answered(b, place);
-			return BT_FAILURE;
+		/* the structure found for this place before, if it was stopped
+		 * at it (the tree entered afresh): what is left of it, not what is
+		 * about the place now -- the place may be gone with the rest */
+		if (b->dst.n == 0 || fabsf(b->dst.at.x - p.x) > 0.5f || fabsf(b->dst.at.y - p.y) > 0.5f ||
+		    fabsf(b->dst.at.z - p.z) > 0.5f || part_left(b) == 0) {
+			if (structure_at(b, p, a->count > 1 && a->num[1] > 0.0f ? (int)(a->num[1] + 0.5f) : BC_DESTROY_R) == 0) {
+				bc_ping_answered(b, place);
+				return BT_FAILURE;
+			}
+			b->dst.live = b->dst.n;
+			b->dst.at = p;
 		}
 		b->dst.on = 1;
-		b->dst.live = b->dst.n;
 		b->bld.started = 0;
 	}
 	if (b->bld.started && cut_drops_mate(b))
@@ -1205,6 +1229,7 @@ bt_status bc_do_destroy(void *bot, const bt_args *a, float dt)
 			int left = part_left(b);
 
 			b->dst.on = 0;
+			b->dst.n = 0;
 			bc_ping_answered(b, place);
 			return left ? BT_FAILURE : BT_SUCCESS;
 		}

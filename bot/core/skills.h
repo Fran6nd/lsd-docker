@@ -95,11 +95,13 @@ const bc_level_row *bc_level(int level);
 
 /* A gun's handling: reach, the server's interval between rounds, burst
  * and gap (seconds), magazine; its spread (lib_bot WEAPON.spread: each
- * component of a round's way off by up to that, at random). */
+ * component of a round's way off by up to that, at random); its load,
+ * magazine and reserve at spawn. */
 typedef struct bc_gun_row {
 	float reach, interval, burst_min, burst_max, gap_min, gap_max, reload_secs;
 	int mag;
 	float spread;
+	int load;
 } bc_gun_row;
 
 const bc_gun_row *bc_gun(int gun);

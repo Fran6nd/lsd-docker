@@ -136,6 +136,8 @@ int bc_ping_kind(const char *reason)
 	static const char *const enemy[] = { "enem", "sniper", "danger", "attack", "contact",
 		"spotted", "hostile", "spawnkill", "camp", NULL };
 	static const char *const help[] = { "help", "backup", "cover", "escort", "follow", NULL };
+	static const char *const suppress[] = { "suppress", NULL };
+	static const char *const destroy[] = { "destroy", "demolish", NULL };
 	char low[72];
 	size_t i, n = 0;
 
@@ -148,6 +150,11 @@ int bc_ping_kind(const char *reason)
 	}
 	low[n++] = ' ';
 	low[n] = 0;
+	/* (before the enemy's words: "suppress the enemy" is fire on a place) */
+	for (i = 0; suppress[i]; i++)
+		if (has_word(low, suppress[i])) return BC_PING_SUPPRESS;
+	for (i = 0; destroy[i]; i++)
+		if (has_word(low, destroy[i])) return BC_PING_DESTROY;
 	for (i = 0; enemy[i]; i++)
 		if (has_word(low, enemy[i])) return BC_PING_ENEMY;
 	for (i = 0; help[i]; i++)

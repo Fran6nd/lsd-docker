@@ -420,6 +420,9 @@ select
 tree babel_answer:
 select
 	seq
+		if ping_called destroy                # a structure of theirs there: down with it
+		do destroy ping
+	seq
 		if ping_called help
 		do follow caller
 	do go_to ping 4

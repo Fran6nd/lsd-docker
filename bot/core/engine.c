@@ -1761,13 +1761,22 @@ static void ev_ping(bc_engine *e, int by, const bl_ev_ping *ev)
 	kind = bc_ping_kind(reason);
 	if (kind == BC_PING_NONE || team < 1 || team > 2)
 		return;
+	/* a call to take down what is not the other team's is nobody's */
+	if (kind == BC_PING_DESTROY && !bc_theirs_near(e, team, ev->pos, BC_DESTROY_R))
+		return;
 	pg = bc_board_ping(&e->board, team, by, ev->pos, kind, e->now,
-	                   kind == BC_PING_ENEMY ? 15.0 : kind == BC_PING_HELP ? 30.0 : 20.0);
+	                   kind == BC_PING_ENEMY || kind == BC_PING_SUPPRESS ? 15.0 : kind == BC_PING_HELP ? 30.0 :
+	                   kind == BC_PING_DESTROY ? 60.0 : 20.0);
 	if (!pg)
 		return;
 	/* The nearest few answer, not everybody (aosbot: 2 within 40), and
 	 * a bot is "nearer" the keener it is on teamwork; one with little
-	 * of it does not answer at all, and one busy with a ping stays on it. */
+	 * of it does not answer at all, and one busy with a ping stays on it.
+	 * Covering fire is asked of who can give it from where he is: the
+	 * place in his sight and his gun's reach (bc_place_in_reach), however
+	 * far -- a man up on a perch the first --, the nearest of those. A
+	 * structure to take down stands until it is: the nearest, however
+	 * far. */
 	for (round = 0; round < e->ping_takers; round++) {
 		bc_bot *best = NULL;
 		float bd = 1e30f;
@@ -1785,9 +1794,17 @@ static void ev_ping(bc_engine *e, int by, const bl_ev_ping *ev)
 			if (p->team != team || tw < 0.7f || (b->ping.taken && e->now < b->ping.until))
 				continue;
 			dx = p->pos.x - ev->pos.x; dy = p->pos.y - ev->pos.y;
-			d = sqrtf(dx * dx + dy * dy);
-			if (d > e->ping_radius)
-				continue;
+			if (kind == BC_PING_SUPPRESS) {
+				float dz = p->pos.z - ev->pos.z;
+
+				if (!bc_place_in_reach(b, ev->pos))
+					continue;
+				d = sqrtf(dx * dx + dy * dy + dz * dz);
+			} else {
+				d = sqrtf(dx * dx + dy * dy);
+				if (d > e->ping_radius && kind != BC_PING_DESTROY)
+					continue;
+			}
 			d /= tw;
 			if (d < bd) { bd = d; best = b; }
 		}
