@@ -1616,3 +1616,10 @@ DONE (commit), BLOCKED (on what).
     stop: a round's clock and scripts' own ticks run on. The owner
     said "server must like pause": if he meant the whole game, that is
     a second step in the core's tick.
+  - a callout that asks the team to him marks him for his team-mates
+    5 s and is a call for help to the team's bots (d973551).
+  - babel: our stair down, theirs whole and in use, three in five of
+    the team cut theirs from the ground (aos-bots, 1cbf3e6). Only 3 to
+    5 of the 12 chosen are on it at once: a leader's stair order (x6)
+    stands above it (x3.5); rebuild ours or cut theirs first is the
+    owner's to say. Not seen in a live game.
