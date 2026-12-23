@@ -376,20 +376,40 @@ man-seconds on it, 540 of 28360 blocks down at a call's end.
 
 WHERE A SHOTGUN MAY WAIT BY THE ENEMY'S SPAWN is `bot/tools/ambushscan.c`
 (`make -C bot tools`; run it from `bot/`, seconds): on each ground -- the
-tests' open field, walled yard and alley, modegames' town
-(`bot/tests/town_world.h`), babel's hills with platform and stairs (`-n`
-seeds, 8 by default) -- every floor within the shotgun's reach of each
-spawn, by how many of its 32 bearings meet a wall (a face 3 high over the
-ground followed out: skill_ambush.c's bar is 6/8), the same with 16 and 64
-bearings, and the engine's own scan there (floors, close quarters, seen
-from beyond reach, spots kept, and the dearest think with two bots doing
-nothing else: what the scan costs a think on that ground). Whether a ground has close quarters at all
-is the MAP's, never the mode's: on 2026-12-17 the hills had none (no
-ambush in babel), the town its most walled corners, the yard all of it. A
-new ground for the ambush is a scene there.
+tests' open field, walled yard and alley, modegames' town and the same town
+with a walled yard about each spawn (`bot/tests/town_world.h`), babel's
+hills with platform and stairs (`-n` seeds, 8 by default) -- every floor
+within the shotgun's reach of each spawn, by how many of its 32 bearings
+meet a wall (a face 3 high over the ground followed out: skill_ambush.c's
+bar is 6/8), the same with 16 and 64 bearings, and the engine's own scan
+there (floors, close quarters, seen from beyond reach, spots kept, and the
+dearest think with two bots doing nothing else: what the scan costs a think
+on that ground). Whether a ground has close quarters at all is the MAP's,
+never the mode's: on 2026-12-17 the hills had none (no ambush in babel),
+the town its most walled corners, the yard all of it. A new ground for the
+ambush is a scene there.
 
     build/bin/ambushscan            # some 6 s
     build/bin/ambushscan -n 32      # babel's hills, 32 seeds
+
+WHAT AN AMBUSH IS WORTH is modegames' `ambush:` line (`bot/tools/ambushmen.h`):
+the men who waited in ambush (`do take_ambush`) a second or more, their
+man-seconds on it, their kills and deaths on it and in their whole games.
+`-y` plays the town with a walled yard about each spawn (where the role
+has spots to wait in). To set them against THE SAME MEN without the role,
+name them on one build and read them on the other, over the same seeds
+(same seed, same pid: same gun, same character):
+
+    build/bin/modegames -g tdm -n 32 -y -A /tmp/amb.txt     # the patch: who waited
+    (master) build/bin/modegames -g tdm -n 32 -y -P /tmp/amb.txt   # what those men did there
+
+What it said when the role came in (2026-12-22, 32 games a mode, the
+town with yards): in ambush the men killed more than they died (tdm 17 to
+12, ctf 31 to 12, default 38 to 20; on the town without yards tdm 12 to
+13), but at 0.2 to 0.4 kills a minute in ambush against some 2 a minute
+in the rest of their games -- an ambush is a long wait for a kill or two;
+over their whole games the same men did as well with the role as without
+it, within the noise.
 
 HOW LONG A MAN OUT OF REACH LASTS AGAINST ZOMBIES is `bot/tools/hordegames.c`
 (same use): 20 zombies, the man on each of the scenes of
