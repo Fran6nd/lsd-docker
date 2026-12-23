@@ -1604,3 +1604,15 @@ DONE (commit), BLOCKED (on what).
   Item 55 is done. Agents idle; nothing parked that is owed. Open with
   the owner: item 52's version; the seat count announced; the HELLOLAN
   reply; which zerospades branch he meant.
+- 2026-12-23, later: release 2026.12.23.3 (5822a6b) carries the four
+  engine commits above. After it, on master and not released:
+  - the level sets itself, the whole server as one (owner chose this of
+    three: per person, per team, whole server): engine_bots_level_auto,
+    _floor, _target; a bot's level changed in its life (aos-bots
+    6fa1853 / 78b2d69). Off by default. Not tried in a live game.
+  - with nobody connected for a minute the bots stand still and the
+    engine rests (botlink_rest_secs; a word in the
+    link's header, bl_rest) (cea2e79). Only the bots and their engine
+    stop: a round's clock and scripts' own ticks run on. The owner
+    said "server must like pause": if he meant the whole game, that is
+    a second step in the core's tick.
