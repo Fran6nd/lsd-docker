@@ -352,10 +352,16 @@ so a calling table is read against a silent one on the same seeds, never
 against one without him. The `calls:` line gives by kind the calls made
 and those without a target, those some bot took and the takers a call,
 the man-seconds they ran the word (`do suppress`, `do destroy`) with their
-rounds, hits and deaths, the man called on hit by the team, for destroy
-the blocks of the structures taken on (face-joined, at most 256 a call)
-and those down when the call ended; under it, what the takers left for
-the call. On 32 games each, a call every 20 s against silent
+rounds, hits and deaths (a death counts only if he was running the word:
+one fighting meanwhile is the fight's), the man called on hit by the team,
+for destroy the blocks of the structures taken on (face-joined, at most
+256 a call) and those down when the call ended; under it, what the takers
+left for the call, and destroy's calls apart by who took them -- men who
+could take a block of it out from where they stood when it was made
+(`bc_theirs_from_here`), or the one man sent when nobody could --, each
+with the takers' man-seconds walking to a cut, at one (rounds at a block,
+a grenade, the spade) and on something else, the cuts begun, the blocks
+down and the deaths on the call's own steps. On 32 games each, a call every 20 s against silent
 (2026-12-22): play does not move (tdm kills 7047 silent, 7013 calling;
 ctf 5694 and 5685, 3 captures both -- the man alone took ctf from 6170
 kills and 9 captures). Suppress: in tdm 70 calls made (154 with nobody
@@ -372,7 +378,18 @@ tdm 14 calls (the town has little built), 12 of 43 blocks down; in ctf 38
 calls, 338 man-seconds, 27 of 114 blocks down, the takers mostly men on
 `fetch` (29) and `follow` (15). In babel (mix, the earlier caller, read
 against no man) all 283 destroy calls were taken, 2.0 takers, 5039
-man-seconds on it, 540 of 28360 blocks down at a call's end.
+man-seconds on it, 540 of 28360 blocks down at a call's end. Measured
+then: the takers took it 83 off on average, 429 of 453 walked to their
+first cut (91 off), and of the 463 who died while they held it 422 were
+running something else. Since a destroy call goes first to who can take a
+block of it from where he stands, else to one man, the nearest
+(2026-12-23, 32 mixed games, master against the change): 100 calls taken
+in reach (30 before), 459 man-seconds at a cut there (134), 199 cuts
+begun (56); the one man in 228 calls walked 2088 man-seconds and was at a
+cut 80; walking in all 2265 man-seconds against 4423, deaths on the
+call's steps 26 against 41, blocks down at a call's end 442 against 540;
+team 1's captures 140 against 131, team 2's 89 against 112, team 1's
+kills 2448 against 2383. tdm and ctf do not move.
 
 WHERE A SHOTGUN MAY WAIT BY THE ENEMY'S SPAWN is `bot/tools/ambushscan.c`
 (`make -C bot tools`; run it from `bot/`, seconds): on each ground -- the
