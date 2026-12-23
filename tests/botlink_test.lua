@@ -1370,6 +1370,99 @@ do
 		"emptied: every kind, as rolled, the gamemode's tree again", got);
 end
 
+--=================== 11c. THE LEVEL, LIVE AND BY ITSELF =============--
+print("\n11c. engine_bots: the level set live, and setting itself");
+do
+	-- what the engine is told of levels: pid -> level, how many bots,
+	-- and whether any bot was sent again (which would make it anew)
+	local function told()
+		local evs = engine_events();
+		local out, n = {}, 0;
+		for _, s in ipairs(of(evs, 11)) do
+			local v = ffi.string(s.raw):match("^level=(%d+)$");
+			if (v ~= nil and s.pid ~= 255) then out[s.pid] = tonumber(v); n = n + 1; end
+		end
+		return out, n, #of(evs, 9);
+	end
+	local function all(t, low, high)
+		for _, l in pairs(t) do if (l < low or l > high) then return false; end end
+		return true;
+	end
+	local MINUTE = 3700;
+	step(70); engine_events();
+	engine_bots_level = 7;
+	step(70);
+	local lv, n, anew = told();
+	check(n == 6 and all(lv, 5, 9) and anew == 0, "engine_bots_level set live: each bot told its level (its own draw kept), none made anew", n .. "/" .. anew);
+	step(70);
+	local _, again = told();
+	check(again == 0, "and not again while it stands", again);
+	local blue, green;
+	for q in pairs(lv) do
+		if (P[q].team == 1) then blue = q; else green = q; end
+	end
+	local hum; for i = 12, 31 do if (P[i] == nil) then hum = i; break; end end
+	new_player(hum, 1);
+	local function down_by(t, d)
+		for q, l in pairs(t) do if (l ~= math.max(1, math.min(10, lv[q] + d))) then return false; end end
+		return true;
+	end
+	-- off: kills count for nothing
+	for _ = 1, 20 do kill(hum, 0, green); end
+	step(MINUTE);
+	local t; t, n = told();
+	check(n == 0, "off: the bots' kills move nothing", n);
+	engine_bots_level_auto, engine_bots_level_floor = true, 5;
+	step(70); engine_events();
+	for _ = 1, 10 do kill(hum, 0, green); end
+	step(MINUTE);
+	t, n, anew = told();
+	check(n == 6 and down_by(t, -1) and anew == 0, "on, the bots well ahead: every bot one level down, none made anew", n);
+	for _ = 1, 3 do kill(hum, 0, green); end
+	step(MINUTE);
+	t, n = told();
+	check(n == 0, "too few kills to judge: it waits", n);
+	for _ = 1, 7 do kill(hum, 0, green); end
+	step(MINUTE);
+	t, n = told();
+	check(n == 6 and down_by(t, -2), "and judges when there are enough: down again", n);
+	for _ = 1, 10 do kill(hum, 0, green); end
+	step(MINUTE);
+	t, n = told();
+	check(n == 0, "never under the floor", n);
+	for _ = 1, 6 do kill(hum, 0, green); kill(green, 0, hum); end
+	step(MINUTE);
+	t, n = told();
+	check(n == 0, "even: it stays", n);
+	for _ = 1, 20 do kill(blue, 0, green); kill(green, 0, blue); kill(hum, 0, hum); kill(blue, 0, hum); end
+	step(MINUTE);
+	t, n = told();
+	check(n == 0, "bots on bots, one's own death, one's own side: nothing", n);
+	for _ = 1, 10 do kill(green, 0, hum); end
+	step(MINUTE);
+	t, n = told();
+	check(n == 6 and down_by(t, -1), "the people well ahead: one level up", n);
+	-- a bot that joins takes the level it has come to
+	engine_bots_level_spread = 0;
+	engine_bots_count = 4;
+	step(70);
+	local evs = engine_events();
+	local fresh = of(evs, 9);
+	check(#fresh == 2 and as(fresh[1], "bl_ev_bot").level == 6 and as(fresh[2], "bl_ev_bot").level == 6,
+		"a bot added then comes at that level", #fresh);
+	for _, b in ipairs(fresh) do P[b.pid].bot = true; end
+	engine_bots_count = 3;
+	step(70); engine_events();
+	engine_bots_level_auto = false;
+	step(70);
+	t, n = told();
+	for _, b in ipairs(fresh) do lv[b.pid] = 7; end      -- (drawn with no spread)
+	check(n == 6 and down_by(t, 0), "off again: the operator's level", n);
+	engine_bots_level, engine_bots_level_spread = 5, 2;
+	step(70); engine_events();
+	P[hum] = nil;
+end
+
 --========================= 12. THE SHUTDOWN =========================--
 print("\n12. unload and the server's shutdown take the bots down");
 local joined0 = 0;

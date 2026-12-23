@@ -138,7 +138,18 @@ lsdctl set engine_bots_traits "'aggression:1.5'"    # every bot's weights, scale
 lsdctl set engine_bots_edit "'dig'"                 # what a bot's route may do to the map: dig, build, all (empty: it only walks and jumps)
 lsdctl set engine_bots_level 8                      # how good they are, 1 to 10 (10 by default)
 lsdctl set engine_bots_level_spread 0               # how far each may fall from it, either way (0 by default)
+lsdctl set engine_bots_level_auto true              # the level sets itself by how the players do against the bots (off by default)
+lsdctl set engine_bots_level_floor 3                # the lowest it may then come down to
+lsdctl set engine_bots_level_target 1               # players' kills on bots for each kill of a bot on a player it holds them near
 ```
+
+A level set while bots play reaches them at once: they stay who and
+where they are. Setting itself, the level starts at `engine_bots_level`
+and is looked at once a minute, when players and bots have ten kills on
+each other between them: players a quarter ahead of the target puts
+every bot one level up, a quarter behind one down. It is one level for
+the whole server, said in the log at each change, and it stays where it
+is while nobody plays.
 
 A level is how WELL a bot aims, reacts, hears and moves, never what it
 chooses to do: [the table](https://github.com/Fran6nd/aos-bots/blob/main/TREES.md#11-characters-traits-archetypes-weights).

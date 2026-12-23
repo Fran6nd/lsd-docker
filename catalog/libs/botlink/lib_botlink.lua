@@ -34,6 +34,9 @@
 --        it (or on nil) the bot spawns where the gamemode puts a player.
 --        `once`: one life -- when it dies it leaves the server.
 --   botlink_remove(pid)
+--   botlink_level(pid, level) -> the level it has now | nil
+--        how good a bot of ours is (1 to 10), changed in its life: it
+--        stays who and where it is.
 --   botlink_set(key, value [, pid])      -- a rule or setting, for all or one bot
 --        A value of any length up to 60000 bytes (a tree's text): sent
 --        in pieces when it is over a record, never cut short. -> true,
@@ -695,6 +698,20 @@ function botlink_add(opts)
 		botlink_set("tree", opts.tree, pid);
 	end
 	return pid;
+end
+
+-- Its level in its life. The engine is told as a setting of that bot,
+-- not as the bot again (which would make it anew); `ours` keeps it, so
+-- a new map's or a new engine's announce says the same.
+function botlink_level(pid, level)
+	local o = ours[pid];
+	if (o == nil) then return nil; end
+	level = math.max(1, math.min(10, math.floor(tonumber(level) or o.level)));
+	if (level ~= o.level) then
+		o.level = level;
+		if (f ~= nil) then push_setting(pid, "level", level); end
+	end
+	return level;
 end
 
 -- A bot of ours gone, whichever way it went (botlink_remove, or the
