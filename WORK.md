@@ -1583,3 +1583,24 @@ DONE (commit), BLOCKED (on what).
   them in bot/ with -p2).
   Then the tree editor went with the engine: tools/tree-editor is
   bot/editor (its tests build bttree from the engine around it).
+- 2026-12-23: resumed on the split layout (engine patches against an
+  archive of bot/, paths from its root; lsd-docker's side a second
+  patch). The Alpine suite owed on the suppress fix: green. On master
+  after 2026.12.23.2, not released (engine / pointer here):
+  - item 53 c, the ambusher role, as measured (be6f520 / 663dc23).
+    Item 53 is done.
+  - a destroy call goes to the men in reach of the place, else one man,
+    the nearest (24b20d0 / 0df13b1). Babel, 32 games: calls taken in
+    reach 30 -> 100, deaths on the call 41 -> 26, the caller's team
+    131 -> 140 captures. The one far man does little (80 man-seconds at
+    a cut in 228 calls, 23 of the 26 deaths): kept so that a call is
+    answered; the owner's to drop.
+  - item 46: the climb's edge as a group, the top step's walls then the
+    next step (79a3bd8 / 5e74575): corridor whole 25 -> 32 of 64 at
+    master's fall rate, the straight stair identical. The step alone
+    gave 59 and three times the falls: not taken. The corridor stays
+    about two thirds as often whole as the straight.
+  - babelgames' where-he-stood table for falls (e57f98a / 13840ec).
+  Item 55 is done. Agents idle; nothing parked that is owed. Open with
+  the owner: item 52's version; the seat count announced; the HELLOLAN
+  reply; which zerospades branch he meant.
