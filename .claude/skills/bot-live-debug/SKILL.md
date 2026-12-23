@@ -240,7 +240,24 @@ built them, and where nobody's were (the platform, the hills, a laid
 stair); a cut made by rounds is `a round` in `cuts`. `shoot_out` is babel's
 gunner (an SMG shooting out their stair): man-seconds running the word, the
 blocks its rounds broke, the voxels that fell with them, the men who died
-running it. Falls with the floor
+running it. `assault` is babel's `babel_assault` (our stair down, theirs
+whole and in use: three in five of the team, the same men -- `share` --,
+take theirs down with `destroy`): the team-games and team-seconds of its
+situation as the tool reads it (a team's stair not whole, theirs whole,
+and the other team, by the engine's count, scored in the last 180 s or
+held the intel 40 s of the last 120 -- the tree's trigger, its share
+aside; it is printed with the old tree too, so a table before the
+behaviour says how often it would have fired); the men running the tree:
+man-seconds, how many at once in the situation, spells begun (each time a
+man comes back to it), distinct men a team-game (the share: 12 of 20),
+blocks of theirs taken, their stairs cut, their climb down while one was
+on it, deaths on it; both teams' captures and kills from the situation's
+first moment to the game's end; and what its men ran in the situation when
+alive and not on it. On 32 mixed games each (2026-12-23), before -> after:
+straight, the team in it captured 9 -> 15 from then on, the other 197 ->
+173 (all captures 251 -> 242, noise); corridor 0 -> 4 and 69 -> 53; 3.2
+of the 12 on it at once (corridor 5.2) -- the rest a leader's stair
+order, which stands above it, then fights and cover. Falls with the floor
 still there get three more lines: whether his route was dropped in the air
 (as stale: a map change under the steps ahead), what killed him (the water,
 the fall alone at full health, wounded first), and whether the floor he
