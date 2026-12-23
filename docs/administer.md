@@ -151,6 +151,11 @@ every bot one level up, a quarter behind one down. It is one level for
 the whole server, said in the log at each change, and it stays where it
 is while nobody plays.
 
+With nobody connected for a minute the bots stand still and their
+engine rests, until the first player comes (`botlink_rest_secs`, 60 by
+default; 0: they play on among themselves). The rest of the server does
+not stop: a round's clock runs on.
+
 A level is how WELL a bot aims, reacts, hears and moves, never what it
 chooses to do: [the table](https://github.com/Fran6nd/aos-bots/blob/main/TREES.md#11-characters-traits-archetypes-weights).
 

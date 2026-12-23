@@ -67,6 +67,13 @@
 -- every module -- so a stop, a reload and the restart a gamemode switch
 -- makes all go the one way.
 --
+-- WITH NOBODY PLAYING THE BOTS REST. After botlink_rest_secs (60; 0:
+-- never) without a person connected -- a headless client is none -- the
+-- bots are held still, the engine is told to rest (bl_rest: it stays
+-- attached and takes the events, but thinks nothing) and the world is
+-- no longer written for it. The first person to connect wakes them, on
+-- that tick. Nothing else of the server stops: a round's clock runs on.
+--
 -- WHAT THE SERVER'S LUA CANNOT TELL US, and what is done instead:
 --   * blocks and grenades a player carries: no getter. Counted here for
 --     the bots (50 and 3 at spawn and restock, one off per block built
@@ -98,6 +105,7 @@ getcfg("botlink_header", "botlink.h", "The link's header (its path, or a name lo
 getcfg("botlink_lib", "libbotlink.so", "The link's library (its path, or a name looked for beside the scripts).");
 getcfg("botlink_file", "/dev/shm/lsd-botlink", "The file shared with the bot engine.");
 getcfg("botlink_threads", 1, "Threads the bot engine's sight and route planner run on, read when botd starts (0: half the cores, at most 4).");
+getcfg("botlink_rest_secs", 60, "Seconds with no person connected after which the bots stand still and the engine rests (0: never).");
 getcfg("botlink_stale", 2, "Seconds of engine silence after which every bot stands still.");
 getcfg("botlink_map_dir", (os.getenv("LSD_DATA") or "/data") .. "/rw/", "Where the map the engine loads is written.");
 getcfg("botlink_world_hz", 30, "Times a second the world is written for the engine (1 to 60); everything else is per tick.");
@@ -114,6 +122,7 @@ local L, f = nil, nil;     -- the library, and the file once made
 local inert_why = nil;     -- why nothing works, once known
 local w, players, intents; -- views into f
 local attached, frozen = false, false;
+local resting, last_person = false, 0; -- see WITH NOBODY PLAYING
 local engine_seen = 0;      -- the engine_pid of the engine attached last
 local last_move, beat_last = -1e9, ffi.new("uint32_t[1]");
 local tick_n, wcount, map_seq, map_file_n = 0, 0, 1, 0;
@@ -220,6 +229,7 @@ local function open_file()
 	nslots = math.min(MAX_PLAYERS or 32, 256);
 	beat_last[0] = f.header.engine_beat;
 	attached, frozen, last_move = false, false, -1e9;
+	resting, last_person = false, get_time();
 	warn("link up at %s", botlink_file);
 	return true;
 end
@@ -843,7 +853,7 @@ end
 function botlink_stats()
 	local t = {};
 	for k, v in pairs(stats) do t[k] = v; end
-	t.attached, t.inert = attached, inert_why;
+	t.attached, t.inert, t.resting = attached, inert_why, resting;
 	return t;
 end
 
@@ -1331,6 +1341,31 @@ end
 
 --============================== THE TICK ============================--
 
+-- is a person connected? (lib_bot's people are everyone with a peer:
+-- a headless client is among them, and is nobody here)
+local function somebody()
+	for i in people_in(PID_BROADCAST) do
+		if (not bot_is_headless(i)) then return true; end
+	end
+	return false;
+end
+
+-- Asked every tick while they rest, so the one who comes finds them
+-- awake, and once a second otherwise.
+local function rest_or_wake(now)
+	if ((resting or tick_n % 60 == 0) and somebody()) then last_person = now; end
+	local rest = botlink_rest_secs > 0 and now - last_person >= botlink_rest_secs;
+	if (rest == resting) then return; end
+	resting = rest;
+	L.bl_rest(f, rest and 1 or 0);
+	if (rest) then
+		freeze_bots();
+		warn("nobody has played for %d s: the bots rest", botlink_rest_secs);
+	else
+		warn("somebody plays: the bots are awake again");
+	end
+end
+
 function mod.before.tick()
 	if (f == nil) then return; end
 	if (#leaving > 0) then
@@ -1361,7 +1396,8 @@ function mod.before.tick()
 		frozen = true;
 		freeze_bots();
 	end
-	if (not attached) then return; end
+	rest_or_wake(now);
+	if (not attached or resting) then return; end
 
 	for pid in pairs(ours) do
 		if (is_alive(pid)) then apply_intent(pid); end
@@ -1372,7 +1408,7 @@ end
 function mod.after.tick()
 	if (f == nil) then return; end
 	L.bl_beat_server(f);
-	if (attached) then
+	if (attached and not resting) then
 		write_world(false);
 		if (tick_n % 60 == 0) then
 			hook_listeners();

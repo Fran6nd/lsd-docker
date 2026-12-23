@@ -1463,6 +1463,50 @@ do
 	P[hum] = nil;
 end
 
+--=================== 11d. NOBODY PLAYS: THE BOTS REST ==============--
+print("\n11d. nobody has played for a while: the bots rest, and wake for the first to come");
+do
+	local someone; for i = 12, 31 do if (P[i] == nil) then someone = i; break; end end
+	new_player(someone, 1);
+	local people = {};
+	for i in people_in(PID_BROADCAST) do people[#people + 1] = i; end
+	local bot; for q in pairs(P) do if (P[q].conn and bot_get(q) and bot_get(q).data.botlink and P[q].alive) then bot = q; break; end end
+	botlink_rest_secs = 5;
+	step(400);
+	check(botlink_stats().resting == false and E.header.resting == 0, "a person is there: they play on");
+	mkintent(bot, {keys = 1}); step(2);
+	check(P[bot].inputs == 1, "and a bot's keys are held");
+	-- everyone a headless client: a peer, and nobody
+	for _, i in ipairs(people) do bot_mark_nonhuman(i, true); end
+	step(200);
+	check(botlink_stats().resting == false, "nobody, but not for long enough yet");
+	local nlogs = #logs;
+	step(200);
+	check(botlink_stats().resting == true and E.header.resting == 1, "nobody for botlink_rest_secs: the engine is told to rest");
+	check(P[bot].inputs == 0, "the bots stand still", P[bot].inputs);
+	check(#logs == nlogs + 1 and string.find(logs[#logs], "rest", 1, true), "said once in the log", logs[#logs]);
+	local seq = world().seq;
+	mkintent(bot, {keys = 2}); step(120);
+	check(P[bot].inputs == 0, "an intent is not taken while they rest", P[bot].inputs);
+	check(world().seq == seq, "and the world is not written for the engine");
+	check(botlink_alive(), "which is still there: the server beats on");
+	-- the first to come wakes them, on that tick
+	bot_mark_nonhuman(people[1], false);
+	step(1);
+	check(botlink_stats().resting == false and E.header.resting == 0, "a person: awake on that tick");
+	step(2);
+	check(P[bot].inputs == 2 and world().seq ~= seq, "keys held and the world written again", P[bot].inputs);
+	-- 0: never
+	botlink_rest_secs = 0;
+	bot_mark_nonhuman(people[1], true);
+	step(700);
+	check(botlink_stats().resting == false, "botlink_rest_secs = 0: they never rest");
+	for _, i in ipairs(people) do bot_mark_nonhuman(i, false); end
+	botlink_rest_secs = 60;
+	mkintent(bot, {keys = 0}); step(2);
+	P[someone] = nil;
+end
+
 --========================= 12. THE SHUTDOWN =========================--
 print("\n12. unload and the server's shutdown take the bots down");
 local joined0 = 0;
