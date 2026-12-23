@@ -254,6 +254,16 @@ or spread over all of them.
 `BG_FALLS=1` prints each such fall on stderr,
 with the step he was on and whether its end held a floor in the truth and in
 the engine's map -- to tell a missed jump from a floor taken.
+Under them, every fall by where he stood as he left his floor: a stair's
+step (his team's or theirs; its top, under it, or over a gap; the walls
+beside it at his feet), a corridor wall's top, the band between a team's
+two stairs, the platform, the ground, a block on no stair (a route's, a
+pillar); a man beside him or not; off the side (across the stairs' rows) or
+along; the floor gone or not. A change in the order a structure goes up
+shows here first: the climb's edge taken alone left a corridor's walls
+behind (item 46, corridor, 32 rifle games: falls 39 -> 130; off a wall's
+top 3 -> 38, off a step with no wall beside it 0 -> 17, off blocks on no
+stair 17 -> 53).
 
 `stairs` counts a stair whole by its steps (the way up is there); the line
 under it, whole to its every voxel -- a corridor climbed with its walls
