@@ -3,7 +3,7 @@
 ```sh
 git clone --recurse-submodules git@github.com:Fran6nd/lsd-docker.git
 git config core.hooksPath githooks
-git -C bot config core.hooksPath ../githooks
+git -C bot config core.hooksPath githooks
 dev/test.sh                 # Lua tests
 dev/test.sh --image         # and build + smoke-test the image (docker)
 dev/bump-lsd.sh             # move the lsd submodule to upstream master
