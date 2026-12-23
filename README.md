@@ -98,7 +98,7 @@ Ctrl-C stops it at once. Answers can be given ahead:
   bots, tools; writing your own scripts, and keeping them across updates
 - [Bots and their behaviour trees](https://github.com/Fran6nd/aos-bots/blob/main/trees/README.md) -- write one, step by step
 - [Building maps](docs/building-maps.md) -- the editor gamemode
-- [The tree editor](tools/tree-editor/README.md) -- write the bots' behaviour trees and try them on bots, in a desktop program
+- [The tree editor](https://github.com/Fran6nd/aos-bots/blob/main/editor/README.md) -- write the bots' behaviour trees and try them on bots, in a desktop program
 - [Translations](docs/translations.md) -- every player in their language
 - [Developing](docs/developing.md) -- building, testing, releasing
 

@@ -179,8 +179,8 @@ lsdctl bots games                     # the games: which have a tree, one team o
 lsdctl bots schema                    # all a tree may be made of (with the kinds of bot there are)
 ```
 
-With `--json` they answer, and fail, in JSON (what the tree editor in
-`tools/tree-editor` reads).
+With `--json` they answer, and fail, in JSON (what the [tree editor](https://github.com/Fran6nd/aos-bots/blob/main/editor/README.md)
+reads).
 
 (From the host: `docker exec -i lsd lsdctl bots save mine < mine.bt`.)
 Writing a tree, from an empty file to one running here:

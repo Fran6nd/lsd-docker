@@ -4,7 +4,7 @@ The list of what the owner asked for and where each item stands, kept
 here so it survives a change of AI session. Whoever works on an item
 updates its line and adds a dated entry to the log at the end. Details
 live where they belong (bot/BRAIN-STATUS.md, bot/NAV-STATUS.md,
-bot/TREES.md, tools/tree-editor/README.md); this file only says what is
+bot/TREES.md, bot/editor/README.md); this file only says what is
 open, who has it, and what was decided.
 
 States: TODO, DOING (who), REVIEW (waiting to be checked and committed),
@@ -42,7 +42,7 @@ DONE (commit), BLOCKED (on what).
 | 8 | A babel tree, sent by babel_plus only when bots are added; no bots, no engine | DONE (babel.bt, masons/raiders, GAMES bots=true; v2026.11.25.5) |
 | 9 | Remove battle_bots and the gamemodes bots, bots_rewards (setup, scripts, docs, migration of servers that run them) | TODO (after 0) |
 | 10 | Shooting range gamemode on a generated map: a static range (bots as targets from 5 to 50 m, standing or crouched, never dying, never moving, damage shown to the shooter; a target on a rail or one that blinks from place to place) and an IPSC course, one player at a time; all targets as fast as possible; IPSC after the owner played it: targets drop, a start wall, no-shoots with a time penalty | DONE (range + IPSC + colour flip; v2026.11.25.6) |
-| 11 | Graphical node editor in tools/tree-editor (replaces its text-first phase 2) | DONE (diagram editor); REVIEW (review batch 1: outline layout, nested trees shown in place, new/duplicate/delete trees, "if ... then ... otherwise"; seen offscreen as screenshots only) |
+| 11 | Graphical node editor in bot/editor (replaces its text-first phase 2) | DONE (diagram editor); REVIEW (review batch 1: outline layout, nested trees shown in place, new/duplicate/delete trees, "if ... then ... otherwise"; seen offscreen as screenshots only) |
 | 12 | Docs pass left unfinished by the tooling agent (bot/trees/README.md, TREES.md trimmed, docs/*, skills) | TODO |
 | 13 | A scenario test for the sniper role (tdm, ctf) | DONE (sniper_test, 07ad876) |
 | 14 | Proposal to the owner: a behaviour's HOW written in Lua (a script skill a tree can `do`) | ON HOLD (owner stopped it; branch kept) |
@@ -1581,3 +1581,5 @@ DONE (commit), BLOCKED (on what).
   worktree-agent-a3ccc8379e5863d7b (`do script`, 2 commits), and the
   parked patches under .claude/worktrees/ (their paths start bot/: apply
   them in bot/ with -p2).
+  Then the tree editor went with the engine: tools/tree-editor is
+  bot/editor (its tests build bttree from the engine around it).

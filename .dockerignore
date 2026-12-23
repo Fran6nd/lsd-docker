@@ -8,6 +8,7 @@
 !bot
 bot/.git
 bot/build
+bot/editor
 **/*.dSYM
 lsd/.git
 lsd/**/*.o
