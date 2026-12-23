@@ -12,7 +12,7 @@ return {
 			say = {en = "Enemy here!"}},
 		{key = "rescue", label = {en = "Rescue"},
 			say = {en = "Go free our hostage!"}},
-		{key = "cover", label = {en = "Cover me"},
+		{key = "cover", label = {en = "Cover me"}, here = true,
 			say = {en = "Cover me!"}},
 	},
 	-- the Mark pie, for players whose client shows Teamplay pings

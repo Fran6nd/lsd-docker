@@ -4,7 +4,7 @@ return {
 	callouts = {
 		{key = "enemy", label = {en = "Enemy here"},
 			say = {en = "Enemy here!"}},
-		{key = "cover", label = {en = "I have intel"},
+		{key = "cover", label = {en = "I have intel"}, here = true,
 			say = {en = "I have their intel -- cover me!"}},
 		{key = "stolen", label = {en = "Intel stolen"},
 			say = {en = "They took our intel -- get it back!"}},

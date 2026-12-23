@@ -14,6 +14,14 @@
 -- be. A free-for-all says its callouts to everybody. A callout is words
 -- only: a place is pinged, never called out.
 --
+-- A CALLOUT THAT ASKS THE TEAM TO HIM (`here = true`: "Need backup",
+-- "Cover me", "Help build") also shows where he is: he is marked for
+-- his team-mates for callouts_here_secs, the callout's label beside
+-- him, on the clients that speak Teamplay; and the team's bots hear a
+-- call for help where he stands (botlink_ping), which the nearest of
+-- them answer when they have nothing more pressing. Never in a mode
+-- that says its callouts to everybody: that would show him to all.
+--
 -- PINGS are the other half: a wedge in the pie menu's Mark pie (aiming
 -- at a block or an enemy) per ping, offered only to players whose client
 -- speaks Teamplay -- nobody else would see the marker. Each one is
@@ -38,6 +46,8 @@
 --     callouts = {                     -- six at most, slice 1 the top
 --       {key = "digger", label = {en = "Digger!"},
 --        say = {en = "We have a digger here!"}},
+--       {key = "build", label = {en = "Help build"}, here = true,
+--        say = {en = "Help me build here!"}},   -- and where he is
 --       ...
 --     },
 --     pings = {                        -- the Mark pie, six at most
@@ -70,6 +80,8 @@ local mod = init_mod();
 
 getcfg("callouts_gap", 1.5,
 	"Seconds between two callouts from one player.");
+getcfg("callouts_here_secs", 5,
+	"Seconds a player who calls his team to him is marked for his team-mates (0: not marked).");
 getcfg("callouts_event_pings", true,
 	"Ping the intel where it was dropped, and mark its carrier, for "
 	.. "players whose client supports Teamplay.");
@@ -191,6 +203,26 @@ end
 
 local last = pid_connected_table(0);
 
+-- He called his team to him: marked for each team-mate (a mark is the
+-- client's to time and to forget), in a colour no team's is, and said
+-- to the bot engine as the default pings' call for help, there.
+local HERE_COLOR = {r = 255, g = 220, b = 0};
+local HERE_CALL = "Need help";
+
+local function call_here(pid, team, c)
+	if (teamplay_mark ~= nil and callouts_here_secs > 0) then
+		for i in (people_in or piditer)(PID_BROADCAST_TEAM(team)) do
+			if (i ~= pid) then
+				teamplay_mark(i, pid, callouts_here_secs,
+					{reason = c.label, color = HERE_COLOR, clear_on_respawn = true});
+			end
+		end
+	end
+	if (botlink_ping ~= nil) then
+		botlink_ping(pid, get_position(pid), HERE_CALL);
+	end
+end
+
 --=========================== EVENT PINGS ============================--
 
 local OUR_DROP   = {en = "Our intel is here"};
@@ -281,6 +313,9 @@ function cmd.func(pid, argv)
 	-- (one send to the group: lib_l10n makes it a send for each reader)
 	send_chat(everybody and PID_BROADCAST or PID_BROADCAST_TEAM(team),
 		l10n_msg(c.say), everybody and 0 or 1, pid);
+	if (c.here == true and not everybody) then
+		call_here(pid, team, c);
+	end
 end
 register_command(cmd, mod);
 

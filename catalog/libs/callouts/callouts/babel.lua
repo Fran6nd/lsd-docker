@@ -4,7 +4,7 @@ return {
 	callouts = {
 		{key = "digger", label = {en = "Digger!"},
 			say = {en = "We have a digger at our tower -- stop them!"}},
-		{key = "build", label = {en = "Help build"},
+		{key = "build", label = {en = "Help build"}, here = true,
 			say = {en = "Help me build here!"}},
 		{key = "rush", label = {en = "Rush intel"},
 			say = {en = "Rush their intel!"}},

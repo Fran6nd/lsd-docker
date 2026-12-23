@@ -4,7 +4,7 @@ return {
 	callouts = {
 		{key = "horde", label = {en = "Horde here"},
 			say = {en = "The horde is coming this way!"}},
-		{key = "cover", label = {en = "Cover me"},
+		{key = "cover", label = {en = "Cover me"}, here = true,
 			say = {en = "Cover me!"}},
 		{key = "hold", label = {en = "Hold here"},
 			say = {en = "Hold this spot!"}},

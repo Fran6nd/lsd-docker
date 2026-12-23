@@ -58,6 +58,10 @@
 --   botlink_on(name, function(pid, words) end), botlink_off(name)
 --        what a tree's `do tell <name> [words...]` calls
 --   botlink_order(pid, {order=, pos=, target=, secs=})
+--   botlink_ping(pid, pos, reason)
+--        a call of that player's the engine hears as a ping of his at
+--        that place, with nothing shown to anybody (lib_callouts: a
+--        callout that asks the team to him). `reason` in English.
 --   botlink_alive() -> is an engine attached and beating
 --   botlink_stats() -> counters (dropped actions, refused ones, ...)
 --
@@ -844,6 +848,10 @@ function botlink_order(pid, t)
 	local rec = {order = o, target = t.target or NO_PLAYER, secs = t.secs or 0, x = p.x, y = p.y, z = p.z};
 	orders[pid] = rec;
 	if (f ~= nil) then push_order(pid, rec); end
+end
+
+function botlink_ping(pid, pos, reason)
+	if (f ~= nil and attached) then ping_event(pid, pos, reason); end
 end
 
 function botlink_alive()

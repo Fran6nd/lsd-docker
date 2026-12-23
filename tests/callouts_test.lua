@@ -42,6 +42,15 @@ function teamplay_supported(pid) return supported[pid] == true; end
 local pinged = 0;
 function teamplay_ping() pinged = pinged + 1; return true; end
 
+-- marks as lib_teamplay would send them, and what the bot engine is told
+local marks, calls = {}, {};
+function teamplay_mark(viewer, target, secs, opts)
+	marks[#marks + 1] = {viewer = viewer, target = target, secs = secs, opts = opts};
+	return true;
+end
+function botlink_ping(pid, pos, reason) calls[#calls + 1] = {pid = pid, pos = pos, reason = reason}; end
+function get_position(pid) return {x = 100 + pid, y = 200, z = 30}; end
+
 local cmd;
 function register_command(c) cmd = c; end
 
@@ -73,6 +82,25 @@ end
 local c = #chat;
 run("enemy");
 check(#chat == c, "callouts_gap holds the next one back");
+check(#marks == 0 and #calls == 0, "nobody marked, the bots told nothing");
+
+print("\n2a. a callout that asks the team to him: marked for his team-mates, and the bots hear a call there");
+now = now + 10;
+run("cover");
+check(#marks == 1 and marks[1].viewer == 1 and marks[1].target == 0,
+	"marked for his team-mate: not for himself, not for the other team", #marks);
+check(marks[1].secs == 5 and marks[1].opts.reason.en == "I have intel" and marks[1].opts.clear_on_respawn == true,
+	"for callouts_here_secs, the callout's label beside him, gone if he spawns again");
+check(marks[1].opts.color ~= nil, "in a colour of its own");
+check(#calls == 1 and calls[1].pid == 0 and calls[1].pos.x == 100 and calls[1].reason == "Need help",
+	"the engine is told a call for help of his, where he stands");
+check(pinged == 0, "and still nothing pinged");
+now = now + 10;
+callouts_here_secs = 0;
+run("cover");
+check(#marks == 1 and #calls == 2, "callouts_here_secs = 0: not marked, the bots still called");
+callouts_here_secs = 5;
+now = now + 10;
 
 print("\n4. a gamemode without pings of its own gets the default ones");
 mod.on_unload();
@@ -90,6 +118,16 @@ gamemode = "ffa";
 mod = dofile("catalog/libs/callouts/lib_callouts.lua");
 mod.on_load();
 check(added.callouts ~= nil and sliced.callouts_pings == nil, "a callouts pie, no pings");
+do
+	-- said to everybody: a callout may not show him, whatever its file says
+	local first = package.loaded["callouts.ffa"].callouts[1];
+	local m, c = #marks, #calls;
+	first.here = true;
+	now = now + 10;
+	run(first.key);
+	first.here = nil;
+	check(#marks == m and #calls == c, "a mode that says its callouts to everybody marks nobody");
+end
 
 print("\n6. the Build pie: leaders' orders to their bots, as pings; none in babel");
 mod.on_unload();

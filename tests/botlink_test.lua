@@ -1463,6 +1463,17 @@ do
 	P[hum] = nil;
 end
 
+--=================== 11ca. A CALL WITH NOTHING SHOWN ================--
+print("\n11ca. botlink_ping: a player's call, heard by the engine as a ping of his");
+do
+	step(2); engine_events();
+	botlink_ping(0, {x = 12.5, y = 34.5, z = 20}, "Need help");
+	local got = of(engine_events(), 8);
+	local e = got[1] and as(got[1], "bl_ev_ping");
+	check(#got == 1 and got[1].pid == 0 and e.pos.x == 12.5 and e.pos.z == 20 and ffi.string(e.reason) == "Need help",
+		"one PING event: his, there, the reason as said", #got);
+end
+
 --=================== 11d. NOBODY PLAYS: THE BOTS REST ==============--
 print("\n11d. nobody has played for a while: the bots rest, and wake for the first to come");
 do

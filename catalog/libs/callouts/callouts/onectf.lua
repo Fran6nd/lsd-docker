@@ -8,7 +8,7 @@ return {
 			say = {en = "Grab the intel!"}},
 		{key = "carrier", label = {en = "Stop carrier"},
 			say = {en = "They have the intel -- stop the carrier!"}},
-		{key = "cover", label = {en = "I have intel"},
+		{key = "cover", label = {en = "I have intel"}, here = true,
 			say = {en = "I have the intel -- cover me!"}},
 		{key = "defend", label = {en = "Defend base"},
 			say = {en = "Defend our base!"}},

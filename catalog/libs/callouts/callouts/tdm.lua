@@ -10,7 +10,7 @@ return {
 			say = {en = "Hold this spot!"}},
 		{key = "flank", label = {en = "Flank"},
 			say = {en = "Flank them this way!"}},
-		{key = "backup", label = {en = "Need backup"},
+		{key = "backup", label = {en = "Need backup"}, here = true,
 			say = {en = "I need backup!"}},
 		{key = "back", label = {en = "Fall back"},
 			say = {en = "Fall back!"}},
