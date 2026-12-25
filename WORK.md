@@ -1623,3 +1623,9 @@ DONE (commit), BLOCKED (on what).
     5 of the 12 chosen are on it at once: a leader's stair order (x6)
     stands above it (x3.5); rebuild ours or cut theirs first is the
     owner's to say. Not seen in a live game.
+- 2026-12-25: after release 2026.12.23.4, on master and not released:
+  a fall that kills is the kill of whoever took the ground from under
+  him (lib_block_filter; the owner chose "sent as a normal kill", and a
+  team-mate's as a friendly kill). A fall that only hurts credits
+  nobody; one already in the air when the floor went is not counted.
+  Not seen in a live game.
