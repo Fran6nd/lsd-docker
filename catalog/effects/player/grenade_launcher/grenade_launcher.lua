@@ -1,19 +1,26 @@
 -- grenade_launcher.lua -- A grenade that explodes on impact
 -- Copyright (C) 2026 Fran6nd. GPL-3.0-or-later; see LICENSE.
 --
--- trigger(pid, opts) fires a real grenade from the player's eye along
--- their aim, at grenade_launcher_speed (a full-strength throw is about
--- 1), and it explodes where they aimed: at the block under the
--- crosshair, up to grenade_launcher_range (40) blocks away -- or sooner,
--- the moment it hits something on the way. With nothing to aim at in
--- range, it goes off after that many blocks of flight.
+-- trigger(pid, opts) fires a real grenade from the player's eye and it
+-- explodes ON the point under their crosshair (a block, or a player in
+-- front of it), out to grenade_launcher_range (128) blocks -- or
+-- sooner, the moment it hits something on the way. With nothing under
+-- the crosshair in range it flies along the aim and goes off on the
+-- first thing it hits. opts.pos (a pie wedge's %h, a bot's point) is
+-- the point aimed at when no player is under the crosshair.
+--
+-- THE ARC IS SOLVED. A grenade falls: fired straight along the aim at
+-- speed 2 it passes six blocks under a point 40 blocks away. So it is
+-- not fired along the aim but along the one arc that, at
+-- grenade_launcher_speed (a full-strength throw is about 1), comes
+-- down on the point: the further the point, the higher it is lobbed.
 --
 -- THE FUSE IS THE FLIGHT. The client flies a grenade with the very
 -- physics the server has (simulate_grenade_physics is pyspades' own,
 -- as apoc.lua's get_impact_time uses it), so the flight is run here,
--- ahead of time, tick by tick: the grenade is fused for the moment it
--- comes nearest the aimed point (it arcs, so it may pass a little under
--- it), or the first bounce if that comes first. Every client sees it go
+-- ahead of time, tick by tick: the grenade is fused for its first
+-- bounce (the block aimed at, or whatever stands in the arc's way), or
+-- for the moment it is on a player aimed at. Every client sees it go
 -- off there, and the server detonates it there at the same moment.
 --
 -- It is the engine's grenade, so it is the engine's explosion: the
@@ -41,7 +48,7 @@ local fx = PlayerEffect {
 local mod = fx.mod;
 
 getcfg("grenade_launcher_speed", 2, "Launch speed; a full-strength throw is about 1.");
-getcfg("grenade_launcher_range", 40, "Blocks out to which a launched grenade goes off at the point aimed at.");
+getcfg("grenade_launcher_range", 128, "Blocks out to which a launched grenade lands on the point aimed at.");
 getcfg("grenade_launcher_max_fuse", 5, "Seconds a grenade flies at most before it explodes anyway.");
 
 local STEP = 1/60; -- the client's grenade physics step, as apoc.lua's
@@ -51,18 +58,36 @@ local function dist(a, b)
 	return math.sqrt(dx*dx + dy*dy + dz*dz);
 end
 
--- The fuse, by the client's own physics: the moment the flight comes
--- nearest `target`, or, with none, has carried `range` blocks -- or the
--- first bounce, if that comes first.
-local function fuse_for(pos, vel, target, range)
-	local start = pos;
+local function point(t)
+	return t ~= nil and tonumber(t.x) ~= nil and tonumber(t.y) ~= nil and tonumber(t.z) ~= nil;
+end
+
+-- The velocity that puts a grenade leaving `pos` on `target`, by the
+-- physics' own steps: each one adds STEP to the fall, then moves 32
+-- blocks a second, so after n of them it has gone
+-- 32 STEP (n v + STEP n (n + 1) / 2 down). n is the flight at `speed`
+-- in a straight line; solved for v.
+local function arc(pos, target, speed)
+	local n = math.max(1, math.floor(dist(pos, target) / (32 * speed * STEP) + 0.5));
+	local k = 1 / (32 * STEP * n);
+	return {
+		x = (target.x - pos.x) * k,
+		y = (target.y - pos.y) * k,
+		z = (target.z - pos.z) * k - STEP * (n + 1) / 2,
+	};
+end
+
+-- The fuse, by the client's own physics: the first bounce -- or, sooner,
+-- the moment the flight is nearest a `target` it can reach without one
+-- (a player). Nothing hit: the cap.
+local function fuse_for(pos, vel, target)
 	local limit = tonumber(grenade_launcher_max_fuse) or 5;
-	local t, best_t, best_d = 0, 0, math.huge;
+	local t, best_t, best_d = 0, nil, math.huge;
 	while (t < limit) do
 		local hit;
 		pos, vel, hit = simulate_grenade_physics(pos, vel, STEP);
 		if (hit) then
-			break;
+			return t;
 		end
 		t = t + STEP;
 		if (target ~= nil) then
@@ -72,12 +97,7 @@ local function fuse_for(pos, vel, target, range)
 			elseif (d > best_d + 1) then
 				return best_t; -- past it, and going away
 			end
-		elseif (dist(pos, start) >= range) then
-			return t;
 		end
-	end
-	if (target ~= nil and best_d < math.huge) then
-		return math.min(best_t, t);
 	end
 	return math.min(t, limit);
 end
@@ -86,13 +106,25 @@ function launch(pid, opts)
 	local eye = get_position(pid);
 	local d = get_orientation(pid);
 	local speed = tonumber(opts.speed) or grenade_launcher_speed;
-	-- a block out from the eye, so it does not start inside the head
-	local pos = {x = eye.x + d.x, y = eye.y + d.y, z = eye.z + d.z};
-	local vel = {x = d.x * speed, y = d.y * speed, z = d.z * speed};
-	local range = tonumber(grenade_launcher_range) or 40;
-	local target = blast_aim ~= nil and blast_aim(pid, range) or nil;
-	local fuse = fuse_for({x = pos.x, y = pos.y, z = pos.z}, {x = vel.x, y = vel.y, z = vel.z},
-		target, range);
+	local range = tonumber(grenade_launcher_range) or 128;
+	-- a player under the crosshair first: the pie's %h is the client's
+	-- point, which only ever lands on a block (as the rocket's)
+	local a = blast_aim ~= nil and blast_aim(pid, range) or nil;
+	local target = (a ~= nil and a.pid ~= nil) and a or (point(opts.pos) and opts.pos) or a;
+	if (target ~= nil and dist(eye, target) > range) then
+		target = nil;
+	end
+	-- a block out from the eye, so it does not start inside the head;
+	-- less, aimed at something nearer than that
+	local out = (target ~= nil) and math.max(0, math.min(1, dist(eye, target) - 1)) or 1;
+	local pos = {x = eye.x + d.x * out, y = eye.y + d.y * out, z = eye.z + d.z * out};
+	local vel;
+	if (target ~= nil and dist(pos, target) > 0.01) then
+		vel = arc(pos, target, speed);
+	else
+		vel = {x = d.x * speed, y = d.y * speed, z = d.z * speed};
+	end
+	local fuse = fuse_for({x = pos.x, y = pos.y, z = pos.z}, {x = vel.x, y = vel.y, z = vel.z}, target);
 
 	register_grenade(pid, get_team(pid), pos, vel, fuse);
 	send_grenade(PID_BROADCAST_EXCEPT(pid), pos, vel, fuse, pid);

@@ -1,7 +1,7 @@
--- A grenade fired hard along the aim, timed to go off where it is aimed.
+-- A grenade lobbed to land on the point aimed at, and to go off there.
 return PlayerEffect {
 	title = "Grenade launcher",
-	summary = "Fires a grenade that explodes where you aim, up to 40 blocks away, or on whatever it hits first.",
+	summary = "Fires a grenade that lands and explodes on the point you aim at, or on whatever it hits first.",
 	module = "grenade_launcher",
 	-- blast_aim: the point under the crosshair
 	requires = {"blast"},

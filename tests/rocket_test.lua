@@ -509,7 +509,7 @@ for _ = 1, 200 do ticks(1); if (zb.done) then break; end end
 check(zb.done and craters > 0 and math.abs(zb.vox.x - top.x) <= 2, "and lands on it", zb.vox.x);
 blast_clear();
 
-print("\n6c. the grenade launcher: a real grenade, fused to go off where it lands");
+print("\n6c. the grenade launcher: a real grenade, lobbed onto the point aimed at");
 reset();
 -- the client's physics, near enough: gravity, and a "hit" on solid ground
 function simulate_grenade_physics(pos, vel, dt)
@@ -529,25 +529,58 @@ POS[0] = {x = 50.5, y = 50.5, z = 30.5};
 local fuse = gl:trigger(0, {});
 check(#GREN == 1 and GREN[1].pid == 0 and GREN[1].team == 1, "one grenade, the shooter's, on their team");
 check(GREN[1].vel.x > 1.5 and GREN[1].pos.x > 51, "fired hard along the aim, from in front of the eye");
--- the same physics, run here
-local function fly(g, until_fn)
+-- the same physics, run here: where it is when its fuse runs out, and
+-- the time of its first bounce
+local function fly(g)
 	local p, v, t = {x = g.pos.x, y = g.pos.y, z = g.pos.z}, {x = g.vel.x, y = g.vel.y, z = g.vel.z}, 0;
+	local at;
 	while (t < 6) do
+		if (at == nil and t >= g.fuse - 1e-9) then at = {x = p.x, y = p.y, z = p.z}; end
 		local hit; p, v, hit = simulate_grenade_physics(p, v, 1/60);
-		if (hit) then return t, p, true; end
+		if (hit) then return at or p, t; end
 		t = t + 1/60;
-		if (until_fn(p)) then return t, p, false; end
 	end
+	return at, nil;
 end
-local t40, p40 = fly(GREN[1], function(p) return math.abs(p.x - GREN[1].pos.x) >= 40; end);
-check(math.abs(fuse - t40) < 1/60 + 1e-9, "nothing aimed at within 40 blocks: it goes off 40 blocks out", fuse .. " vs " .. t40);
--- a wall 20 blocks ahead, aimed at: it goes off by it, not at the landing
+local p0, b0 = fly(GREN[1]);
+check(b0 ~= nil and math.abs(fuse - b0) < 1e-9 and p0.z > 48,
+	"nothing under the crosshair: it flies on and goes off where it comes down, not in mid-air", fuse);
+-- a wall aimed at, near and far: a grenade falls, and it still goes off
+-- ON the point under the crosshair, not under it
+for _, wall in ipairs({75, 110, 170}) do
+	reset();
+	WALL_X = wall;
+	GREN, SENT_GREN = {}, {};
+	local f = gl:trigger(0, {});
+	local p, b = fly(GREN[1]);
+	check(b ~= nil and math.abs(f - b) < 1e-9, "a wall " .. (wall - 50) .. " blocks off: it goes off as it hits", f);
+	check(p.x > wall - 2.5 and p.x < wall and math.abs(p.z - 30.5) < 1,
+		"... at the wall, on the point under the crosshair", p.x .. " " .. p.z);
+	check(GREN[1].vel.z < 0, "... lobbed above the aim to get there");
+end
+-- past the range, it is not solved: fired along the aim
+reset();
+WALL_X = 50 + grenade_launcher_range + 30;
+GREN = {};
+gl:trigger(0, {});
+check(GREN[1].vel.z == 0, "a point beyond the range is not aimed for");
+-- a point given (a pie's %h, a bot's): it lands there
+reset();
+GREN = {};
+gl:trigger(0, {pos = {x = 90.5, y = 60.5, z = 50.5}});
+local pp = fly(GREN[1]);
+check(math.abs(pp.x - 90.5) < 1.5 and math.abs(pp.y - 60.5) < 1.5 and pp.z > 48, "given a point, it lands on it",
+	pp.x .. " " .. pp.y .. " " .. pp.z);
+-- aimed at the block against the face: it does not start inside it
+reset();
+WALL_X = 51;
+GREN = {};
+local fn = gl:trigger(0, {});
+check(not is_solid(GREN[1].pos) and fn < 0.1, "a wall against the face: it starts in the open, and goes off at once");
 reset();
 WALL_X = 75;
 GREN, SENT_GREN = {}, {};
 local f2 = gl:trigger(0, {});
-local t2, q2 = fly(GREN[1], function(p) return p.x >= 74; end);
-check(f2 > 0 and f2 <= t2 + 1/60 + 1e-9, "aimed at a wall in range: it goes off at the wall, where the crosshair is", f2 .. " vs " .. t2);
 WALL_X = nil;
 local own, others;
 for _, g in ipairs(SENT_GREN) do
