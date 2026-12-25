@@ -96,6 +96,8 @@ function capture_intel(pid, win) captured = {pid = pid, win = win, at = now}; en
 function advance_map() advanced = advanced + 1; end
 function is_wading(pid) return players[pid].pos.z >= 60.5; end
 function is_airborne(pid) return false; end
+function get_inputs(pid) return 0; end
+function get_tool(pid) return 2; end
 function bot_is_bot(pid) return bots[pid] == true; end
 function set_position(pid, pos)
 	players[pid].pos = {x = pos.x, y = pos.y, z = pos.z};
@@ -108,12 +110,12 @@ function set_block_color(pid, c) hand[pid] = c; end
 function send_grenade(to, pos, vel, fuse, from)
 	booms[#booms + 1] = {to = to, x = pos.x, y = pos.y, z = pos.z, fuse = fuse, from = from, tick = ticks};
 end
-function block_action_cull() end
 function finish_cull() end
 map_layout = {revert_action = function(pid, pos, type) reverted[#reverted + 1] = {pid = pid, x = pos.x, y = pos.y, z = pos.z}; end};
 
 -- the C core's, at the bottom of each chain
 server = {};
+function server.block_action_cull(pos, mask) end
 function server.on_join(pid, team, gun, name)
 	players[pid].team, players[pid].gun, players[pid].joined = team, gun, true;
 end

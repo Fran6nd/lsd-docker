@@ -136,6 +136,8 @@ local ORI = {};
 function get_orientation(pid) return ORI[pid] or {x = 0, y = 0, z = 1}; end
 function get_name(pid) return "P" .. pid; end
 function get_tool() return 2; end
+function is_airborne() return false; end
+function get_inputs() return 0; end
 function get_gun() return 0; end
 function piditer() local i = -1; return function() i = i + 1; if (TEAM[i] ~= nil) then return i; end end; end
 function damage_player() end
@@ -532,6 +534,120 @@ check(l0 == s0 and l1 == s1 and l2 == s2, "the damage a round does: the same", t
 check(lhp == shp and tonumber(lheal) == tonumber(sheal), "a block's health, and its healing: the same");
 check(sim:find("bs_block_team(s, x, y, z)", 1, true) and sim:find("if (team == p->team) return 0;", 1, true)
 	and sim:find("if (z >= 62", 1, true), "its own team's, and z 62: kept the same");
+
+print("\n13. who took the ground from under whom: a fall that kills is his kill");
+do
+	local AIR, KEYS, TOOL, kills = {}, {}, {}, {};
+	function is_airborne(pid) return AIR[pid] == true; end
+	function get_inputs(pid) return KEYS[pid] or 0; end
+	function get_tool(pid) return TOOL[pid] or 2; end
+	function kill(pid, ktype, killer) kills[#kills + 1] = {pid = pid, ktype = ktype, killer = killer}; end
+	wire(filter, "early", "block_action_cull");
+	wire(filter, "xearly", "kill");
+	may_edit_block = filter.impl.may_edit_block;
+	local tick = filter.before.tick;
+	-- 2 stands on one block, his feet on its top; `fn` takes it; he
+	-- falls for two ticks and the landing kills him (the core: a fall, by himself)
+	local function scene(fn, fall)
+		for i = 0, 3 do POS[i], AIR[i] = {x = 10.5 + 20 * i, y = 10.5, z = 59.75}, false; end
+		solid = {};
+		put(200, 200, 30);
+		POS[2] = {x = 200.5, y = 200.5, z = 27.75};
+		kills = {};
+		tick();
+		fn();
+		if (fall ~= false) then
+			AIR[2] = true; tick(); tick();
+			AIR[2] = false;
+		end
+	end
+	local function died() kill(2, 4, 2); return kills[#kills]; end
+	local at = {x = 200, y = 200, z = 30};
+
+	scene(function() TOOL[0] = 2; player_action(0, at, 1); end);
+	local kd = died();
+	check(#kills == 1 and kd.pid == 2 and kd.killer == 0 and kd.ktype == 0, "the block under him shot out by an enemy: a weapon kill of that enemy's", kd.killer .. "/" .. kd.ktype);
+	scene(function() TOOL[0] = 0; player_action(0, at, 1); end);
+	kd = died();
+	check(kd.killer == 0 and kd.ktype == 2, "dug out with the spade: a melee kill", kd.killer .. "/" .. kd.ktype);
+	TOOL[0] = 2;
+	scene(function() player_action(0, {x = 200, y = 200, z = 29}, 2); end);
+	kd = died();
+	check(kd.killer == 0 and kd.ktype == 2, "the spade's three: melee", kd.killer .. "/" .. kd.ktype);
+	scene(function() player_action(0, {x = 201, y = 201, z = 31}, 3); end);
+	kd = died();
+	check(kd.killer == 0 and kd.ktype == 3, "a grenade's crater: a grenade kill", kd.killer .. "/" .. kd.ktype);
+	scene(function() edit_as(0, block_action, at, 1, ANON); end);
+	kd = died();
+	check(kd.killer == 0 and kd.ktype == 0, "an effect's blast for its owner (edit_as): his", kd.killer .. "/" .. kd.ktype);
+	-- what fell with a block taken elsewhere: the core culls inside the call
+	local cull = filter.early.next.block_action_cull;
+	filter.early.next.block_action_cull = function(pos, mask) solid[k(200, 200, 30)] = nil; return cull(pos, mask); end
+	scene(function() put(190, 200, 40); player_action(0, {x = 190, y = 200, z = 40}, 1); end);
+	filter.early.next.block_action_cull = cull;
+	kd = died();
+	check(kd.killer == 0 and kd.ktype == 0, "his block fell with one taken elsewhere (the cull): the same", kd.killer .. "/" .. kd.ktype);
+	scene(function() player_action(3, at, 1); end);
+	kd = died();
+	check(kd.killer == 3 and kd.ktype == 0, "by a team-mate: his too, a team kill", kd.killer);
+	scene(function() player_action(2, at, 1); end);
+	kd = died();
+	check(kd.killer == 2 and kd.ktype == 4, "his own digging: a fall", kd.killer .. "/" .. kd.ktype);
+	scene(function() block_action(at, 1, ANON); end);
+	kd = died();
+	check(kd.killer == 2 and kd.ktype == 4, "a script's: a fall", kd.killer .. "/" .. kd.ktype);
+	scene(function() server_edit(block_action, at, 1, ANON); end);
+	kd = died();
+	check(kd.killer == 2 and kd.ktype == 4, "the server's own work: a fall", kd.killer .. "/" .. kd.ktype);
+	-- a block beside the one he stands on: he stands yet
+	scene(function() put(201, 200, 30); player_action(0, {x = 201, y = 200, z = 30}, 1); end);
+	kd = died();
+	check(kd.killer == 2 and kd.ktype == 4, "a block beside his taken, his own standing: nobody dropped him", kd.killer .. "/" .. kd.ktype);
+	-- two blocks under a body astride them: one taken leaves him standing
+	scene(function()
+		put(201, 200, 30); POS[2] = {x = 201.0, y = 200.5, z = 27.75};
+		filter.before.tick();
+		player_action(0, at, 1);
+	end);
+	kd = died();
+	check(kd.killer == 2 and kd.ktype == 4, "astride two blocks, one taken: he stands", kd.killer .. "/" .. kd.ktype);
+	-- crouched, his feet are nearer
+	scene(function() KEYS[2] = 32; POS[2] = {x = 200.5, y = 200.5, z = 28.65}; filter.before.tick(); player_action(0, at, 1); end);
+	KEYS[2] = nil;
+	kd = died();
+	check(kd.killer == 0, "crouched on it: the same", kd.killer);
+	-- in the air already: not his
+	scene(function() AIR[2] = true; tick(); player_action(0, at, 1); end);
+	kd = died();
+	check(kd.killer == 2 and kd.ktype == 4, "one already in the air when it went: a fall", kd.killer .. "/" .. kd.ktype);
+	-- landed alive: over
+	scene(function() player_action(0, at, 1); end);
+	tick(); tick();
+	kd = died();
+	check(kd.killer == 2 and kd.ktype == 4, "landed alive, a later fall is his own", kd.killer .. "/" .. kd.ktype);
+	-- the tick of the landing is still the fall's, wherever the fall damage's hook stands
+	scene(function() player_action(0, at, 1); end);
+	tick();
+	kd = died();
+	check(kd.killer == 0, "the tick after the landing: still his", kd.killer);
+	-- never fell (something else held him): forgotten
+	scene(function() player_action(0, at, 1); end, false);
+	for _ = 1, 40 do tick(); end
+	kd = died();
+	check(kd.killer == 2 and kd.ktype == 4, "dropped but never in the air: forgotten", kd.killer .. "/" .. kd.ktype);
+	-- another death in the fall is as it was said, and ends it
+	scene(function() player_action(0, at, 1); end);
+	kill(2, 1, 1);
+	check(kills[#kills].killer == 1 and kills[#kills].ktype == 1, "shot dead while falling: the shooter's, as said");
+	kd = died();
+	check(kd.killer == 2 and kd.ktype == 4, "and the fall is over with it", kd.killer .. "/" .. kd.ktype);
+	-- the one who took it has left
+	scene(function() player_action(0, at, 1); end);
+	TEAM[0] = nil;
+	kd = died();
+	TEAM[0] = 1;
+	check(kd.killer == 2 and kd.ktype == 4, "he who took it has left: a fall", kd.killer .. "/" .. kd.ktype);
+end
 
 print(string.format("\n%d checks, %d failed", passed + failed, failed));
 os.exit(failed > 0 and 1 or 0);
