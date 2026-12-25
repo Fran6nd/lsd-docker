@@ -1629,3 +1629,9 @@ DONE (commit), BLOCKED (on what).
   team-mate's as a friendly kill). A fall that only hurts credits
   nobody; one already in the air when the floor went is not counted.
   Not seen in a live game.
+  Released as 2026.12.25.1.
+- 2026-12-25: on master and not released: the grenade launcher lands
+  its grenade on the point aimed at (the arc is solved; it was fired
+  straight, fell under the aim, and went off in mid-air past 40
+  blocks). Range 128, goes off on the first bounce. Not seen in a live
+  game.
