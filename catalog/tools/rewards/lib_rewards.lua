@@ -108,7 +108,7 @@ getcfg("rewards_menu", {
 		label = {en = "Missile"}, guide = 6,
 		bot = {"if enemy_visible", "if sky_clear", "if enemy_beyond 15", "do use missile enemy"}},
 	{effect = "grenade_launcher", cost = 1, trigger = true, aim = true,
-		label = {en = "Grenade launcher"},
+		label = {en = "Grenade launcher"}, guide = 2,
 		bot = {"if enemy_visible", "if enemy_beyond 8", "if enemy_within 60", "do use grenade_launcher enemy"}},
 	{effect = "airstrike", cost = 2, trigger = true, aim = true,
 		label = {en = "Airstrike"},

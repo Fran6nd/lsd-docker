@@ -1,13 +1,20 @@
 -- grenade_launcher.lua -- A grenade that explodes on impact
 -- Copyright (C) 2026 Fran6nd. GPL-3.0-or-later; see LICENSE.
 --
--- trigger(pid, opts) fires a real grenade from the player's eye and it
+-- trigger(pid, opts) fires a BURST: grenade_launcher_rounds (6) real
+-- grenades, one every grenade_launcher_gap (0.4) seconds -- a little
+-- faster than a rifle shoots -- each aimed afresh, where the player is
+-- looking when it leaves. Dying ends the burst; triggering again while
+-- one runs adds its rounds to it.
+--
+-- Each grenade leaves the player's eye and
 -- explodes ON the point under their crosshair (a block, or a player in
 -- front of it), out to grenade_launcher_range (128) blocks -- or
 -- sooner, the moment it hits something on the way. With nothing under
 -- the crosshair in range it flies along the aim and goes off on the
 -- first thing it hits. opts.pos (a pie wedge's %h, a bot's point) is
--- the point aimed at when no player is under the crosshair.
+-- the point the FIRST one is aimed at when no player is under the
+-- crosshair; the rest follow the aim.
 --
 -- THE ARC IS SOLVED. A grenade falls: fired straight along the aim at
 -- speed 2 it passes six blocks under a point 40 blocks away. So it is
@@ -33,7 +40,7 @@
 -- itself, and a launcher shot is not one of theirs (the grenade
 -- shotgun does the same).
 
-local launch; -- below
+local launch, burst; -- below
 
 local fx = PlayerEffect {
 	name = "grenade_launcher",
@@ -42,13 +49,15 @@ local fx = PlayerEffect {
 	-- a grenade's own 3x3x3, where it goes off
 	blast = function() return 1; end,
 	trigger = function(pid, opts)
-		return launch(pid, opts);
+		return burst(pid, opts);
 	end,
 };
 local mod = fx.mod;
 
 getcfg("grenade_launcher_speed", 2, "Launch speed; a full-strength throw is about 1.");
 getcfg("grenade_launcher_range", 128, "Blocks out to which a launched grenade lands on the point aimed at.");
+getcfg("grenade_launcher_rounds", 6, "Grenades in a burst.");
+getcfg("grenade_launcher_gap", 0.4, "Seconds between two grenades of a burst; a rifle shoots every 0.5.");
 getcfg("grenade_launcher_max_fuse", 5, "Seconds a grenade flies at most before it explodes anyway.");
 
 local STEP = 1/60; -- the client's grenade physics step, as apoc.lua's
@@ -130,6 +139,54 @@ function launch(pid, opts)
 	send_grenade(PID_BROADCAST_EXCEPT(pid), pos, vel, fuse, pid);
 	send_grenade(pid, pos, vel, fuse, get_anon_pid());
 	return fuse;
+end
+
+-- THE BURST: the first grenade now, the rest from the tick. pid -> the
+-- rounds still to go, when the next leaves, and the speed asked for.
+local bursts = pid_connected_table();
+
+function burst(pid, opts)
+	local rounds = math.max(1, math.floor(tonumber(opts.rounds) or grenade_launcher_rounds));
+	local b = bursts[pid];
+	if (b ~= nil) then
+		b.left = b.left + rounds; -- one already running: it goes on longer
+		return 0;
+	end
+	local fuse = launch(pid, opts);
+	if (rounds > 1) then
+		bursts[pid] = {left = rounds - 1, speed = opts.speed,
+			at = get_time() + grenade_launcher_gap};
+	end
+	return fuse;
+end
+
+function mod.after.tick()
+	local now;
+	for pid, b in pairs(bursts) do
+		if (type(pid) == "number") then
+			if (not is_connected(pid) or not is_alive(pid)) then
+				bursts[pid] = nil;
+			else
+				now = now or get_time();
+				if (now >= b.at) then
+					launch(pid, {speed = b.speed});
+					b.left = b.left - 1;
+					b.at = b.at + grenade_launcher_gap;
+					if (b.left <= 0) then
+						bursts[pid] = nil;
+					end
+				end
+			end
+		end
+	end
+end
+
+function mod.after.load_map()
+	for pid in pairs(bursts) do
+		if (type(pid) == "number") then
+			bursts[pid] = nil;
+		end
+	end
 end
 
 return mod;

@@ -524,6 +524,8 @@ function PID_BROADCAST_EXCEPT(pid) return -100 - pid; end
 local glmod = dofile("catalog/effects/player/grenade_launcher/grenade_launcher.lua");
 glmod.on_load();
 local gl = PlayerEffect.get("grenade_launcher");
+-- one grenade at a time, for what one grenade does; the burst is below
+grenade_launcher_rounds = 1;
 ORI[0] = {x = 1, y = 0, z = 0};
 POS[0] = {x = 50.5, y = 50.5, z = 30.5};
 local fuse = gl:trigger(0, {});
@@ -591,6 +593,33 @@ check(own and own.from == get_anon_pid(), "the shooter's own copy is anonymous: 
 ORI[0] = {x = 0, y = 0, z = -1};   -- straight up, into the open sky
 GREN = {};
 check(gl:trigger(0, {}) <= grenade_launcher_max_fuse, "one that hits nothing goes off at the cap anyway");
+
+print("\n6d. the grenade launcher's burst: six, a little faster than a rifle, each aimed afresh");
+reset();
+grenade_launcher_rounds = 6;
+WALL_X = 75;
+ORI[0] = {x = 1, y = 0, z = 0};
+GREN, SENT_GREN = {}, {};
+gl:trigger(0, {});
+check(#GREN == 1, "the first leaves at once");
+glmod.after.tick();
+check(#GREN == 1, "the next waits its turn");
+NOW = NOW + grenade_launcher_gap + 0.01; glmod.after.tick();
+check(#GREN == 2 and grenade_launcher_gap < 0.5, "then one every gap, shorter than a rifle's half second");
+ORI[0] = {x = 0.8, y = 0.6, z = 0};
+NOW = NOW + grenade_launcher_gap; glmod.after.tick();
+check(#GREN == 3 and GREN[3].vel.y > 0.5, "each goes where the player is looking as it leaves", GREN[3] and GREN[3].vel.y);
+for _ = 1, 10 do NOW = NOW + grenade_launcher_gap; glmod.after.tick(); end
+check(#GREN == 6, "six in all, and no more", #GREN);
+GREN = {};
+gl:trigger(0, {});
+ALIVE[0] = false;
+NOW = NOW + grenade_launcher_gap + 0.01; glmod.after.tick();
+ALIVE[0] = true;
+NOW = NOW + 5; glmod.after.tick();
+check(#GREN == 1, "dying ends the burst", #GREN);
+ORI[0] = {x = 1, y = 0, z = 0};
+WALL_X = nil;
 
 print("\n7. the airstrike: a warning, then bombs in a line across the target");
 reset();
