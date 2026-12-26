@@ -1643,3 +1643,10 @@ DONE (commit), BLOCKED (on what).
   for 20 s, health untouched. A client's ammunition and blocks can only
   be set by the Restock packet, so each time is a full stock, grenades
   included. Not seen in a live game.
+- 2026-12-26: on master and not released: under night vision the
+  others' flashlights are drawn green and brighter (lib_night's
+  flashlight_view, nightvision_gain 10). OPEN: Flashlight v1 has no
+  intensity field, so "10x" is the reach x10 capped at 255 (about 4x
+  the default 60) and a full-strength colour; a true 10x needs a field
+  in the spec (../aosprotocol) and ZeroSpades drawing it. The owner's
+  to decide. Not seen in a live game.
