@@ -1,9 +1,8 @@
--- area_heal.lua -- Heal the teammates near a player
+-- area_heal.lua -- Heal a player and the teammates near them
 -- Copyright (C) 2026 Fran6nd. GPL-3.0-or-later; see LICENSE.
 --
--- When triggered for a player, every living teammate within the radius
--- -- not the player themselves -- gets health back, up to full: area_hurt
--- turned round. The heal is dealt the same way, as negative damage from
+-- When triggered for a player, they and every living teammate within
+-- the radius get health back, up to full: area_hurt turned round. The heal is dealt the same way, as negative damage from
 -- the healer, so the healer sees it float over each one healed as a
 -- heal (the Damage Markers extension, where their client speaks it,
 -- draws a negative amount as one) -- with no marker code of its own.
@@ -11,7 +10,7 @@
 -- A gamemode sets it off when it decides:
 --
 --   PlayerEffect.get("area_heal"):trigger(pid, {radius = 10, amount = 30})
---        -> how many teammates were healed
+--        -> how many were healed, the player counted
 --
 -- On its own it fires every area_heal_every seconds for each live
 -- player who has it -- everybody, unless area_heal_everyone = False.
@@ -41,15 +40,15 @@ function heal(pid, opts)
 	local healed = 0;
 
 	for i in piditer(PID_BROADCAST) do
-		if (i ~= pid and is_alive(i) and not fx:hostile(pid, i)
-		    and PlayerEffect.distance(pid, i) <= radius) then
+		if (is_alive(i) and (i == pid or (not fx:hostile(pid, i)
+		    and PlayerEffect.distance(pid, i) <= radius))) then
 			-- never past full: LSd's damage_player does not cap a
 			-- negative amount (main.c set_hp clamps at 0 only)
 			local gain = math.min(amount, FULL - get_hp(i));
 			if (gain > 0) then
 				damage_player(i, -gain, KILL_GUN, pid);
 				healed = healed + 1;
-			elseif (damage_markers_show ~= nil) then
+			elseif (i ~= pid and damage_markers_show ~= nil) then
 				-- already full: nothing to give, but the healer still sees
 				-- the heal float over them -- what it would give someone
 				-- with nothing left -- so the effect shows it is working
