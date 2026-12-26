@@ -140,7 +140,14 @@ for i = 1, 12 do kill(0, 0); end
 for i = 1, 12 do kill(0, 2, 5); end
 check(total(0) == n, "teammates, oneself, and deaths that are no kill");
 
-print("\n3. the cap, and the count that waits at it");
+print("\n3. no cap unless one is set; the cap, and the count that waits at it");
+check(rewards_max == 0, "no limit by default");
+empty(0);
+mod.after.load_map();
+for i = 1, 8 * rewards_kills do kill(0, 2); end
+check(total(0) == 8, "every reward earned is held", total(0));
+rewards_max = 5;
+empty(0);
 for i = 1, 40 do kill(0, 2); end
 check(total(0) == rewards_max, "no more than rewards_max held", total(0));
 empty(0);

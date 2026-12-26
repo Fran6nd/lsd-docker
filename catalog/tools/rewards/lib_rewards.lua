@@ -15,8 +15,9 @@
 --                       labelled with how many
 --   /reward rocket      the same, by the reward's name
 --
--- A player holds at most rewards_max rewards; at the cap the kill count
--- waits, so the next one is a kill away once one is used.
+-- A player holds as many as they earn. rewards_max, when not 0, is the
+-- most they can hold: at that cap the kill count waits, so the next one
+-- is a kill away once one is used.
 --
 -- Each reward is an inventory item whose command is /reward <name>: run
 -- from the inventory it gives the effect; typed, it uses an item of the
@@ -90,7 +91,7 @@ end
 getcfg("rewards_kills", 5, "Kills (across lives, per map) for one reward.");
 getcfg("rewards_capture", 3, "Rewards for an intel capture.");
 getcfg("rewards_return", 2, "Rewards for killing the player who carries your team's intel.");
-getcfg("rewards_max", 5, "Most rewards a player can hold.");
+getcfg("rewards_max", 0, "Most rewards a player can hold; 0: no limit.");
 getcfg("rewards_exclusive", true,
 	"Effects offered as rewards are held only by those who earned them, "
 	.. "even if their <id>_everyone setting is true.");
@@ -275,7 +276,7 @@ local function award(pid, n)
 	end
 	local given = 0;
 	for _ = 1, n do
-		if (held(pid) >= rewards_max) then
+		if (rewards_max > 0 and held(pid) >= rewards_max) then
 			break;
 		end
 		local e = draw(pid);
