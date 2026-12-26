@@ -368,6 +368,12 @@ judged on that line. On 32 mixed games (2026-12-17) the shotgun's way out
 put 47 blocks off the stairs, 271 by shotguns in all against 242 before;
 SMGs' and rifles' figures moved by 10-20% with nothing of theirs changed,
 which is the noise of the line.
+Under it, spell by spell: where each began, what they ran and where, what
+they ran as it began, how long and how it ended, the seconds a game;
+`BG_STRANDED=40` before the command prints each of 40 s or more on stderr
+(where, after what, how far it got). Men held on open ground there are a
+fault of the verdict, not of the tree: `stranded` is only for one who
+cannot walk away (bc_on_the_land, 2026-12-26).
 
 CALLS: `-c secs` in modegames and babelgames puts in a person of team 1
 (`bot/tools/caller.h`) who stands at his base and pings every that many
