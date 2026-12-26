@@ -90,6 +90,16 @@ DONE (commit), BLOCKED (on what).
 | 54 | Owner, 17 Dec, live: "they keep drawing same stair pattern, a stair 2 block wide and a stair 1 block wide, with one block space between them: at this point they should fill this space" | DONE 17 Dec (82b1a7a, not released): the rows between a team's two stairs are a straight band told with `blueprint.widen` (babel_plus `between`; the sim's babel the same). 32 rifle games, straight: stairs cut 59 to 29, falls 103 to 80, whole stairs and captures level. On the way: camper_test's DEAD_MIN 3 to 1 (09c5a37), its rate being 11 of 16 |
 | 55 | Owner, 17 Dec: "for ctf and tdm add the ability via ping to call for a suppress fire on a position, and for both with babel, ability to ask team to destroy a structure" | DOING (a ping agent, worktree): a design first (how a ping travels from the pie to a tree, what a bot fires at, what "the structure" at a pinged voxel is), then pieces one at a time |
 | 56 | Owner, 17 Dec: "a shotgun class must not receive rifle reward like railgun and vice versa" | DONE 17 Dec (not released): lib_rewards reads the effect's own `gun`; of the shipped menu only the railgun has one |
+| 57 | Babel building (owner, 26 Dec): bridges from a cliff that miss the platform; consolidation that joins stairs with walkways; a stair kind for where the 45 degree stair does not fit (spiral) | 1 DONE (2026.12.26.1); 2 DOING (agent: `join` + the safe-step rule, not green); 3 TODO |
+| 58 | Engine structure review (owner, 26 Dec, a read of aos-bots' structure; nothing was built or run for it). Refactors, each its own commit, behaviour unchanged, proven by the suites and the same babelgames/modegames tables before and after. See 58a to 58h | TODO (after 57: skill_build.c is being edited by it) |
+| 58a | Split core/skill_build.c (3,541 lines: stands, cuts, firing on blocks, blueprint parts, stairs, walkways) along its section headings | TODO |
+| 58b | "Nothing allocates per tick" is broken: 19 malloc calls in skill code (bc_do_brace, stair_from, stair_to, way_lay, join_lay, floors_walked). First measure how often they run; move the searches onto engine-owned scratch memory | TODO |
+| 58c | engine.c (3,255 lines): take settings and the script bridge out; settings become a table (ev_set is a 208-line chain over ~40 keys); cut act (230 lines) and bc_engine_event (212) | TODO |
+| 58d | brain.h (962 lines, 114 declarations, ~30 per-skill state structs inline in bc_bot): each skill its own state type in its own header, so brain.h is the bot, the engine and the wishes | TODO |
+| 58e | The simulator (tests/brain_sim.h and friends) is included by five tools: move it out of tests/ to a shared place | TODO |
+| 58f | vocab.c: 174 words as positional rows with runs of NULL; make the rows named (designated) so a wider row cannot be got wrong; consider splitting the table by subject | TODO |
+| 58g | The status documents are too big to be status (TREES.md 125 KB, BRAIN-STATUS.md 60 KB, NAV-STATUS.md 50 KB; cells of this file run to paragraphs): cut them to what is open, move history out | TODO (owner to say how far) |
+| 58h | Noted, no work planned unless the owner asks: the vocabulary drifts toward babel-shaped words (escort_open, fell, brace, they_carried, the stair and walkway builders); the two-team intel/tent model is built into the core; behaviour cannot be written outside C (item 14, on hold) | OPEN (owner) |
 
 ## Log
 
@@ -1665,3 +1675,11 @@ DONE (commit), BLOCKED (on what).
   quarter (51 -> 64 plain, 73 -> 93 cliffs), not looked into. Items 2
   (consolidation joins stairs with walkways) and 3 (a stair for tight
   ground) with the agent.
+- 2026-12-26: released 2026.12.26.1 (launcher arc and burst, rewards
+  without limit, area heal on its holder, area supply, night vision's
+  view, babel's bridge_to and the stranded verdict). Cut from the
+  committed HEADs, tested in a clean copy, because the tree held item
+  57.2 unfinished. The owner handed in a structure review of the
+  engine: items 58 and 58a to 58h; a rule taken from it for work in
+  hand: new skill code allocates nothing per tick and adds no state
+  another skill reads.
