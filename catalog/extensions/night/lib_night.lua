@@ -128,6 +128,12 @@
 --        they are back to their own beam. Lasts until Player Left.
 --        The nightvision player effect is what this is for.
 --   flashlight_get_private(pid)    -> that beam, or nil
+--   flashlight_view(pid, opts)     how pid sees the lights of the others
+--        (never their own): opts.gain, how many times brighter, and
+--        opts.color, the {r=,g=,b=} they are all drawn in. nil ends it.
+--        Lasts until Player Left. See THE VIEW for what "brighter" can
+--        be. Night vision's goggles are what this is for.
+--   flashlight_get_view(pid)       -> {gain=, color=}, or nil
 --   flashlight_listen_request(name, fn) / flashlight_unlisten_request
 --        fn(pid, want) for every light a client asks for. Return false
 --        to refuse it; the spec has a refused request simply not
@@ -628,6 +634,8 @@ local cfg = pid_connected_table();
 -- pid -> a beam drawn by their own client alone (flashlight_private).
 -- Over cfg rather than in it, so ending it gives cfg back untouched.
 local private = pid_connected_table();
+-- pid -> how they see the others' lights (flashlight_view), or nil.
+local view = pid_connected_table();
 local asked_at = pid_connected_table(0);
 
 -- The blast effect's own state, beside cfg rather than in it: cfg is
@@ -794,15 +802,44 @@ local function hiding()
 	return flashlight_visibility == "self" or flashlight_visibility == "team";
 end
 
+-- THE VIEW. A beam as a viewer with a view (flashlight_view) is to
+-- draw it: in the view's colour, and `gain` times brighter.
+--
+-- "Brighter" has one field to go in. A Light Config says how far a
+-- light reaches and what colour it is, a colour stops at 255, and a
+-- client draws every beam at one strength: there is no intensity to
+-- send. So the gain goes to the Reach -- a light that reaches further
+-- is brighter at every distance short of it, and its lamp's glare
+-- carries further -- up to the 255 blocks the byte holds; and a dim
+-- colour is brought up by it, to the view's colour at full and no
+-- further. A beam that gives no light stays one: a view shows no light
+-- its viewer may not see.
+local function seen(v, w)
+	if (w.reach == 0 or w.cone == 0) then
+		return w;
+	end
+	local lum = math.min(1, math.max(w.r, w.g, w.b) / 255 * v.gain);
+	return {
+		reach = to_byte(w.reach * v.gain, 0), cone = w.cone,
+		r = to_byte(v.r * lum, 0), g = to_byte(v.g * lum, 0),
+		b = to_byte(v.b * lum, 0), flicker = w.flicker,
+	};
+end
+
 -- target's beam as viewer is to draw it.
 local function beam_for(viewer, target, now)
+	local w = DARK;
 	if (private[target] ~= nil) then
-		return viewer == target and effective(target, now) or DARK;
+		if (viewer == target) then
+			w = effective(target, now);
+		end
+	elseif (visible(viewer, target)) then
+		w = effective(target, now);
 	end
-	if (visible(viewer, target)) then
-		return effective(target, now);
+	if (viewer ~= target and view[viewer] ~= nil) then
+		return seen(view[viewer], w);
 	end
-	return DARK;
+	return w;
 end
 
 -- pid's beam, as it stands, to everybody who has negotiated -- each told
@@ -828,11 +865,17 @@ end
 -- with the beam this viewer may see, their own included. A config
 -- lasts until Player Left, so one sent while a player was a teammate
 -- would otherwise outlive the team change.
-local function send_view(viewer, now)
+--
+-- A viewer with a view (flashlight_view) is told the same way, everybody
+-- by name under a default seen through it; and so is one whose view has
+-- just ended (`named`), whose client holds those names still.
+local function send_view(viewer, now, named)
 	now = now or get_time();
 
-	if (hiding()) then
-		send_config(viewer, DEFAULT_ID, DARK);
+	local v = view[viewer];
+	if (hiding() or v ~= nil or named) then
+		local d = hiding() and DARK or default_config();
+		send_config(viewer, DEFAULT_ID, v ~= nil and seen(v, d) or d);
 		for i in piditer(PID_BROADCAST) do
 			send_config(viewer, i, beam_for(viewer, i, now));
 		end
@@ -1389,6 +1432,45 @@ function flashlight_get_private(pid)
 	return p ~= nil and from_wire(p) or nil;
 end
 
+-- How pid sees the lights of the others; see THE VIEW. Every beam is
+-- sent to them again, as they are now to draw it.
+function flashlight_view(pid, opts)
+	if (not sane_pid(pid)) then
+		return false;
+	end
+
+	if (opts == nil) then
+		if (view[pid] == nil) then
+			return true;
+		end
+		view[pid] = nil;
+	else
+		local color = opts.color or {};
+		view[pid] = {
+			gain = math.max(0, tonumber(opts.gain) or 1),
+			r = to_byte(color.r, 255), g = to_byte(color.g, 255),
+			b = to_byte(color.b, 255),
+		};
+	end
+
+	if (fl_negotiated(pid)) then
+		send_view(pid, nil, true);
+	end
+
+	if (flashlight_debug) then
+		log("lib_night: #%d sees the others' lights %s", pid, view[pid] ~= nil
+			and string.format("x%g, rgb %d/%d/%d", view[pid].gain,
+				view[pid].r, view[pid].g, view[pid].b) or "as they are");
+	end
+
+	return true;
+end
+
+function flashlight_get_view(pid)
+	local v = sane_pid(pid) and view[pid] or nil;
+	return v ~= nil and {gain = v.gain, color = {r = v.r, g = v.g, b = v.b}} or nil;
+end
+
 -- The beam every player without one of their own is drawn in, as it
 -- stands in the flashlight_* globals. A copy, like flashlight_get_config.
 function flashlight_get_default()
@@ -1652,6 +1734,7 @@ local EXPORTS = {
 	"flashlight_get_config", "flashlight_config",
 	"flashlight_get_default", "flashlight_announce_default",
 	"flashlight_private", "flashlight_get_private",
+	"flashlight_view", "flashlight_get_view",
 	"flashlight_listen_request", "flashlight_unlisten_request",
 };
 

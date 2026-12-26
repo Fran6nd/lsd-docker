@@ -144,6 +144,39 @@ check(config(1, 0) ~= nil and config(1, 0).reach == 60,
 check(config(0, 0).reach == 60 and flashlight_get_private(0) == nil,
 	"and so does its carrier");
 
+print("\n4b. a view (night vision's goggles): the others' lights, green and brighter");
+setup("all");
+sent = {};
+local GREEN = {r = 40, g = 255, b = 64};
+flashlight_view(0, {gain = 10, color = GREEN});
+d = config(0, 255);
+check(d ~= nil and d.reach == 255 and d.g == 255 and d.r == 40 and d.b == 64,
+	"the viewer's default beam: green, its reach as far as the byte goes", d and d.reach);
+check(config(0, 1).reach == 255 and config(0, 1).g == 255 and config(0, 1).cone == config(0, 0).cone,
+	"every other player is named with it, the cone unchanged");
+check(config(0, 0).reach == 60 and config(0, 0).r == 255, "their own beam is as it was");
+check(config(1, 0) == nil and config(1, 255) == nil, "nobody else is told anything");
+check(flashlight_get_view(0).gain == 10 and flashlight_get_view(1) == nil, "flashlight_get_view answers it");
+sent = {};
+flashlight_config(2, {reach = 10, color = {r = 10, g = 10, b = 10}});
+check(config(0, 2).reach == 100 and config(0, 2).g == 100 and config(0, 2).r == 16,
+	"a dim, short beam: ten times the reach, and the colour brought up ten times", config(0, 2).g);
+check(config(1, 2).reach == 10 and config(1, 2).g == 10, "to the others it is what it is");
+sent = {};
+flashlight_private(1, {reach = 70, cone = 120, color = GREEN});
+check(config(0, 1).reach == 0, "a light they may not see (another's night vision) stays dark");
+flashlight_private(1, nil);
+check(config(0, 1).reach == 255, "and is amplified again once it is public");
+sent = {};
+ready(0);
+check(config(0, 255).reach == 255 and config(0, 1).g == 255, "sent again in full, it is still the view");
+sent = {};
+flashlight_view(0, nil);
+check(config(0, 255).reach == 60 and config(0, 255).r == 255, "ended: the default beam is back");
+check(config(0, 1).reach == 60 and config(0, 1).r == 255 and config(0, 2).reach == 10,
+	"and every player is named back to their own beam");
+check(flashlight_get_view(0) == nil, "no view left");
+
 print("\n5. both extensions, one file");
 local m5 = setup("all");
 check(readies[0x32] ~= nil and readies[0x33] ~= nil, "both 0x32 and 0x33 are registered, each with its ready callback");

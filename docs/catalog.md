@@ -49,7 +49,11 @@ itself sets `<id>_every = 0`.
 key that only their own client draws: every other client is told the
 beam is dark, so neither the light nor its glare gives them away. The
 flashlight (part of `night`) draws it, so install that too. Players without
-night vision keep the ordinary flashlight, unless `nightvision_only`. A
+night vision keep the ordinary flashlight, unless `nightvision_only`. While
+it is on, the flashlights of the others are drawn for its wearer in green
+and `nightvision_gain` (10) times brighter -- as far as the Flashlight
+extension can say it: it has no brightness, so the gain goes to the beam's
+reach, up to 255 blocks, and brings a dim colour up to full. A
 gamemode can switch it for them with
 `PlayerEffect.get("nightvision"):trigger(pid, {on = true})`.
 

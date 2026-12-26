@@ -13,6 +13,7 @@ package.path = "catalog/libs/player_effect/?.lua;"
 	.. "catalog/effects/player/pinning_smg/?.lua;"
 	.. "catalog/effects/player/area_heal/?.lua;"
 	.. "catalog/effects/player/area_supply/?.lua;"
+	.. "catalog/effects/player/nightvision/?.lua;"
 	.. "catalog/effects/player/area_hurt/?.lua;"
 	.. "catalog/effects/player/medkit/?.lua;"
 	.. package.path;
@@ -312,6 +313,41 @@ eq(HP[0], 55, "given to 1 alone: 1 heals those near 1");
 eq(HP[1], 55, "and 1 heals themselves");
 area_heal_every = 0;
 heal.everyone = true;
+
+print("\n6ba. night vision: under the goggles, the others' lights are amplified");
+do
+	local LIT, PRIV, VIEW = {}, {}, {};
+	function flashlight_get(pid) return LIT[pid] == true; end
+	function flashlight_set(pid, on) LIT[pid] = on; end
+	function flashlight_private(pid, o) PRIV[pid] = o; end
+	function flashlight_get_private(pid) return PRIV[pid]; end
+	function flashlight_view(pid, o) VIEW[pid] = o or false; end
+	function flashlight_listen_request() end
+	function flashlight_unlisten_request() end
+	local nvmod = require("nightvision");
+	nvmod.name = "nightvision";
+	nvmod.on_load();
+	local nv = PE.get("nightvision");
+	nv.everyone = false;
+	nv:give(0);
+	NOW = 200; nvmod.after.tick();
+	check(PRIV[0] ~= nil and not VIEW[0], "given: the private beam is theirs, and off it amplifies nothing");
+	eq(nv:trigger(0, {on = true}), true, "switched on");
+	NOW = 201; nvmod.after.tick();
+	check(VIEW[0] and VIEW[0].gain == nightvision_gain and VIEW[0].color.g == 255,
+		"on: the others' lights are theirs to see in green, nightvision_gain times brighter");
+	check(VIEW[1] == nil, "nobody else's view is touched");
+	nv:trigger(0, {on = false});
+	NOW = 202; nvmod.after.tick();
+	eq(VIEW[0], false, "off: the view is ended");
+	nv:trigger(0, {on = true});
+	NOW = 203; nvmod.after.tick();
+	nv:take(0);
+	NOW = 204; nvmod.after.tick();
+	check(VIEW[0] == false and PRIV[0] == nil and not LIT[0], "lost with it on: light out, beam and view ended");
+	flashlight_private = nil;
+	nvmod.after.tick();
+end
 
 print("\n6c. the medkit");
 medkit_heal, medkit_quantity = 40, 1;

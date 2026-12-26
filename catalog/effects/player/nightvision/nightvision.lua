@@ -20,6 +20,13 @@
 --   nv:trigger(pid, {on = true})   -- switch it for them; no `on`
 --        -> on or off now          -- toggles
 --
+-- THE GOGGLES AMPLIFY. While their night vision is on, the lights the
+-- others carry are drawn for them in green and nightvision_gain (10)
+-- times brighter (lib_night's flashlight_view, which says what
+-- "brighter" can be): a flashlight gives its carrier away from much
+-- further off to someone under goggles. Only the lights they could see
+-- anyway -- another's night vision stays invisible.
+--
 -- A player without it keeps the ordinary flashlight, unless
 -- nightvision_only, which refuses them the F key altogether. Losing it
 -- with the light on puts the light out, rather than leaving it lit for
@@ -41,12 +48,15 @@ local mod = fx.mod;
 getcfg("nightvision_reach", 70);  -- blocks the light reaches
 getcfg("nightvision_cone", 120);  -- full angle, degrees
 getcfg("nightvision_only", false); -- others may not light a flashlight
+getcfg("nightvision_gain", 10);   -- times brighter the others' lights are, seen through it
 
 local GREEN = {r = 40, g = 255, b = 64};
 local LISTENER = "nightvision";
 
 -- the players whose private beam is ours to end
 local mine = pid_connected_table(false);
+-- the players who see the others' lights through the goggles now
+local amplified = pid_connected_table(false);
 local listening, warned = false, false;
 
 local function beam()
@@ -131,6 +141,12 @@ function mod.after.tick()
 			flashlight_private(pid, nil);
 			mine[pid] = false;
 		end
+		-- under the goggles: theirs, and switched on
+		local under = mine[pid] and flashlight_get(pid) and nightvision_gain > 0;
+		if (under ~= amplified[pid]) then
+			amplified[pid] = under;
+			flashlight_view(pid, under and {gain = nightvision_gain, color = GREEN} or nil);
+		end
 	end
 end
 
@@ -145,6 +161,9 @@ fx.unload = function()
 				flashlight_set(pid, false);
 			end
 			flashlight_private(pid, nil);
+		end
+		if (amplified[pid]) then
+			flashlight_view(pid, nil);
 		end
 	end
 end
