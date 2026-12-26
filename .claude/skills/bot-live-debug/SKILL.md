@@ -323,6 +323,7 @@ is read in his story (`-w`).
     BC_TREES=/tmp/trees build/bin/babelgames -n 32    # the same games with other trees
     build/bin/babelgames -n 16 -t 180 -u              # each first stair up at the start
     build/bin/babelgames -n 32 -k corridor            # every stair a corridor (babel_stairs; -k straight: none)
+    build/bin/babelgames -n 32 -C                     # a sheer cliff on each side, five men a team spawn on it: the line `cliff`
     build/bin/babelgames -n 8 -m some.vxl -v          # a real map, a line a game
     build/bin/babelgames -n 1 -w "do fight" | grep ^back:   # each turn back with a fight in it: what he ran, from where to where
 
