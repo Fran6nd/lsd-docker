@@ -1656,3 +1656,12 @@ DONE (commit), BLOCKED (on what).
   that miss the platform, consolidation that bridges stairs together, a
   stair kind for where the 45 degree one does not fit; one item at a
   time, handed back for review.
+- 2026-12-26: on master and not released, babel's building, items 1 of
+  3: a stranded man bridges to the platform and lands on it (the word
+  bridge_to; cliffs table: 0 -> 93 of ~1500 lives straight onto the
+  platform), and a man who can walk away is no longer stranded
+  (stranded man-seconds on plain games 13358 -> 289; before item 1
+  9504). OPEN: fall deaths with the floor still there rose about a
+  quarter (51 -> 64 plain, 73 -> 93 cliffs), not looked into. Items 2
+  (consolidation joins stairs with walkways) and 3 (a stair for tight
+  ground) with the agent.
