@@ -38,6 +38,10 @@ msgid "Area heal"
 msgstr ""
 
 #: catalog/tools/rewards/lib_rewards.lua
+msgid "Area supply"
+msgstr ""
+
+#: catalog/tools/rewards/lib_rewards.lua
 msgid "Night vision"
 msgstr ""
 

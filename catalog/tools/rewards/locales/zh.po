@@ -40,6 +40,10 @@ msgid "Area heal"
 msgstr "范围治疗"
 
 #: catalog/tools/rewards/lib_rewards.lua
+msgid "Area supply"
+msgstr "范围补给"
+
+#: catalog/tools/rewards/lib_rewards.lua
 msgid "Night vision"
 msgstr "夜视"
 

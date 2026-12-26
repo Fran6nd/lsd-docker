@@ -4,7 +4,7 @@
 |---|---|---|---|
 | gamemodes | `Gamemode` | exactly one runs; every one runs the map's layout (map_layout) | tdm, parkour, range, ctf, bots, bots_rewards, onectf, arena, babel, ffa, hostage, zombie, kraken, editor |
 | extensions | `Extension` | protocol extensions; the setup also asks what a client lacking one costs | every extension in the [AoS protocol registry](https://github.com/zerospades/aosprotocol): player_properties, damage_markers, teamplay, pie_menu, night (daytime and flashlight), edit_mode, teams_and_scores, player_limit, message_types, kick_reason (UTF-8 chat is built into LSd); plus silent_player |
-| effects/player | `PlayerEffect` | change what a player's own actions do, or what happens around them when triggered; meant to be required by gamemodes, or forced on in setup | railgun, grenade_shotgun, pinning_smg, area_heal, area_hurt, medkit, nightvision, rocket, missile, grenade_launcher, airstrike, ammo_box |
+| effects/player | `PlayerEffect` | change what a player's own actions do, or what happens around them when triggered; meant to be required by gamemodes, or forced on in setup | railgun, grenade_shotgun, pinning_smg, area_heal, area_hurt, medkit, nightvision, rocket, missile, grenade_launcher, airstrike, ammo_box, area_supply |
 | effects/world | `WorldEffect` | change the map or the match for everybody; same | the_fall |
 | bots | `Bot` | server-side players | guards, battle_bots |
 | tools | `Tool` | everything else | votekick, vote_map, vote_peace, map_bans, rewards, inventory, esp_demo, headless, time_limit, ... |
@@ -25,8 +25,8 @@ rail:give(pid, {map = true})                   -- until the map changes
 rail:take(pid)
 ```
 
-Some effects are set off rather than worn: `area_heal` heals the
-teammates around a player, `area_hurt` damages the enemies around them
+Some effects are set off rather than worn: `area_heal` heals a
+player and the teammates around them, `area_supply` restocks them, `area_hurt` damages the enemies around them
 (the kill is theirs), `medkit` gives a player health back. A gamemode
 triggers them when it decides, with its own radius and amount or the
 settings':
@@ -546,7 +546,8 @@ capture is nobody's.
 | Airstrike | 2 | where you aim: everyone is warned (across the screen near the target), then five bombs fall in a line, each one-shotting within 5 blocks |
 | Medkit | 1 | |
 | Ammo box | 1 | a full resupply on the spot |
-| Area heal | 1 | 20 s |
+| Area heal | 1 | 20 s: you and the teammates within 8 blocks get 5 health back every 2 s |
+| Area supply | 1 | 20 s: you and the teammates within 8 blocks get ammunition, blocks and grenades back every 5 s |
 | Night vision | 1 | at night only; given only at night, earned or free |
 
 The list is the `rewards_menu` setting, and only installed effects are

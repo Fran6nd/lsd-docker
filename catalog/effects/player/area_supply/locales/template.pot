@@ -1,0 +1,14 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: lsd-docker\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: catalog/effects/player/area_supply/area_supply.lua
+msgid "warning: here teammates near each other resupply one another."
+msgstr ""
+
+#: catalog/effects/player/area_supply/area_supply.lua
+msgid "Stick together: teammates near you keep your ammunition and blocks full."
+msgstr ""

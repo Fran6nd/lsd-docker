@@ -7,7 +7,7 @@ return Tool {
 	requires = {"inventory"},
 	-- what it hands out, installed with it, so a default server offers
 	-- something; rewards_exclusive keeps them for whoever earns them
-	with = {"railgun", "rocket", "missile", "grenade_launcher", "airstrike", "medkit", "ammo_box", "area_heal", "nightvision"},
+	with = {"railgun", "rocket", "missile", "grenade_launcher", "airstrike", "medkit", "ammo_box", "area_heal", "area_supply", "nightvision"},
 	questions = {
 		{key = "rewards_enabled", type = "boolean", default = true,
 			ask = "Rewards on (off: nothing is earned, and their effects stay nobody's)?"},

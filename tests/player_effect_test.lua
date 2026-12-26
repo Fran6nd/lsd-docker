@@ -12,6 +12,7 @@ package.path = "catalog/libs/player_effect/?.lua;"
 	.. "catalog/effects/player/grenade_shotgun/?.lua;"
 	.. "catalog/effects/player/pinning_smg/?.lua;"
 	.. "catalog/effects/player/area_heal/?.lua;"
+	.. "catalog/effects/player/area_supply/?.lua;"
 	.. "catalog/effects/player/area_hurt/?.lua;"
 	.. "catalog/effects/player/medkit/?.lua;"
 	.. package.path;
@@ -208,7 +209,7 @@ shot_listen = saved;
 
 print("\n5. every player effect in the catalog loads on the class");
 for _, m in ipairs({"rifle_is_a_rail_gun", "shotgun_are_grenade_launchers",
-                    "smg_is_incapacitating", "area_heal", "area_hurt", "medkit"}) do
+                    "smg_is_incapacitating", "area_heal", "area_supply", "area_hurt", "medkit"}) do
 	local ok2, emod = pcall(require, m);
 	check(ok2 and type(emod) == "table", m .. " builds", emod);
 	if (ok2) then
@@ -224,7 +225,7 @@ check(not pcall(PE, {name = "x", warning = {en = "x"}}), "an effect is about a g
 -- 0 and 1 on team 1, 2 on team 2; 0 at the origin, 1 three blocks off,
 -- 2 four blocks off
 POS = {[0] = {x = 0, y = 0, z = 0}, [1] = {x = 3, y = 0, z = 0}, [2] = {x = 0, y = 4, z = 0}};
-for _, m in ipairs({"area_heal", "area_hurt", "medkit"}) do
+for _, m in ipairs({"area_heal", "area_supply", "area_hurt", "medkit"}) do
 	local emod = package.loaded[m];
 	emod.name = m;
 	emod.on_load();
@@ -258,13 +259,37 @@ eq(DAMAGED[1] and DAMAGED[1].by, 0, "dealt as the player, for the kill and the m
 eq(HP[1], 100, "the teammate is not");
 eq(hurt:trigger(0, {radius = 3}), 0, "a radius from the gamemode: the enemy is out of it");
 
+HP = {[0] = 40, [1] = 100, [2] = 50}; MARKERS = {};
+eq(heal:trigger(0), 1, "area_heal: the healer is healed too");
+eq(HP[0], 45, "by area_heal_amount");
+HP[0] = 100; MARKERS = {};
+heal:trigger(0);
+eq(#MARKERS, 1, "full themselves: no marker over their own head");
+
+-- area_supply: the server's restock for the player and the teammates
+-- near them, their health left as it was
+do
+	local sup = PE.get("area_supply");
+	local stocked = {};
+	local real = restock;
+	function restock(pid) stocked[#stocked + 1] = pid; HP[pid] = 100; end
+	HP = {[0] = 40, [1] = 70, [2] = 50};
+	eq(sup:trigger(0), 2, "area_supply: the player and the teammate in range are restocked");
+	table.sort(stocked);
+	check(stocked[1] == 0 and stocked[2] == 1 and stocked[3] == nil, "they two, not the enemy");
+	check(HP[0] == 40 and HP[1] == 70, "and their health is what it was: this is no heal", HP[0] .. " " .. HP[1]);
+	stocked = {};
+	eq(sup:trigger(0, {radius = 2}), 1, "a radius from the gamemode: the player alone");
+	restock = real;
+end
+
 ALIVE[0] = false;
 eq(heal:trigger(0), nil, "a dead player triggers nothing");
 ALIVE[0] = true;
 
 print("\n6b. on its own, every <name>_every seconds");
 HP = {[0] = 100, [1] = 50, [2] = 50};
-area_heal_every, area_hurt_every, medkit_every = 2, 0, 0;
+area_heal_every, area_hurt_every, medkit_every, area_supply_every = 2, 0, 0, 0;
 heal.everyone = true;
 NOW = 100;
 pe_mod.after.tick();
@@ -274,17 +299,17 @@ pe_mod.after.tick();
 eq(HP[1], 50, "nothing before the interval");
 NOW = 102;
 pe_mod.after.tick();
-eq(HP[1], 55, "the interval passed: everybody with it triggers it");
+eq(HP[1], 60, "the interval passed: everybody with it triggers it (1 by 0, and by themselves)");
 heal.everyone = false;
 NOW = 104;
 pe_mod.after.tick();
-eq(HP[1], 55, "nobody has it: nothing");
+eq(HP[1], 60, "nobody has it: nothing");
 heal:give(1);
 HP[0], HP[1] = 50, 50;
 NOW = 106;
 pe_mod.after.tick();
 eq(HP[0], 55, "given to 1 alone: 1 heals those near 1");
-eq(HP[1], 50, "and nobody heals 1, who alone has it");
+eq(HP[1], 55, "and 1 heals themselves");
 area_heal_every = 0;
 heal.everyone = true;
 

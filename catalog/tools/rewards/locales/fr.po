@@ -40,6 +40,10 @@ msgid "Area heal"
 msgstr "Soin de zone"
 
 #: catalog/tools/rewards/lib_rewards.lua
+msgid "Area supply"
+msgstr "Ravitaillement de zone"
+
+#: catalog/tools/rewards/lib_rewards.lua
 msgid "Night vision"
 msgstr "Vision nocturne"
 
