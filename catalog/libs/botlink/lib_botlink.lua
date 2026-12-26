@@ -920,7 +920,11 @@ local function fill_player(pid, p)
 	if (band(keys, 128) ~= 0) then flags = flags + 4; end
 	if (is_airborne(pid)) then flags = flags + 8; end
 	if (is_wading(pid)) then flags = flags + 16; end
-	if (flashlight_get ~= nil and flashlight_get(pid)) then flags = flags + 32; end
+	-- a lamp the others see: night vision's is its carrier's alone
+	if (flashlight_get ~= nil and flashlight_get(pid)
+	    and (flashlight_get_private == nil or flashlight_get_private(pid) == nil)) then
+		flags = flags + 32;
+	end
 	local m = get_mouse_inputs(pid);
 	if (isbot) then
 		if (firing[pid]) then flags = flags + 64; end

@@ -344,7 +344,11 @@ before the holding cell (version 3) is refused, the log says so:
 People against a horde: `lsdctl gamemode zombie`, `zombie` in the quick
 setup, or `lsdctl play zombie random 30 night` for a casual game against 30 in the
 dark. Each setup asks whether it is night (`zombie_night`, off): the
-people then have their flashlights, and the zombies need no light. It
+people then have their flashlights, and the zombies need no light. By
+night a survivor can hide (`zombie_night_stealth`, on): the zombies know
+only who shows himself -- a flashlight lit, or a gun firing, and for three
+seconds after -- and go and look where he was last known. Night vision is
+a light nobody else sees, so it shows nobody, until they shoot. It
 asks as well whether the zombies may break blocks (`zombie_dig`, below).
 Two teams on ctf's
 tents. The people's team (`zombie_survivors_name`, "Survivors") is

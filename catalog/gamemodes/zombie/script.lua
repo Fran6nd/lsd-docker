@@ -13,6 +13,8 @@ return Gamemode {
 			ask = "Zombies (bots, spade only)"},
 		{key = "zombie_night", type = "boolean", default = false,
 			ask = "At night: the people have their flashlights, the zombies need no light"},
+		{key = "zombie_night_stealth", type = "boolean", default = true,
+			ask = "By night, zombies know only the survivors who show themselves (a flashlight lit, a gun firing)"},
 		{key = "zombie_survivor_bots", type = "number", default = 0, min = 0, max = 100,
 			ask = "Bots on the survivors' side, beside the people"},
 		{key = "zombie_minutes", type = "number", default = 10, min = 1, max = 120,

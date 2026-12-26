@@ -529,9 +529,16 @@ step();
 check(sky == true, "zombie_night: night, applied live");
 step(5);
 check(skies == 1, "said once");
+check(told_of("knows", zp) == "shown", "by night a zombie knows only who shows himself");
+zombie_night_stealth = false;
+step();
+check(told_of("knows", zp) == "1", "zombie_night_stealth off: it knows everybody again, live");
+zombie_night_stealth = true;
+step();
 zombie_night = false;
 step();
 check(sky == false, "and day again");
+check(told_of("knows", zp) == "1", "by day it knows where everybody is");
 mod.on_unload();
 sky = true;                       -- a server whose own night is on
 mod.on_load();

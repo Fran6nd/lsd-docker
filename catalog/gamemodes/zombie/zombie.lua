@@ -38,6 +38,13 @@
 -- the night extension's sky, and its flashlights for the people. The
 -- zombies carry no light and need none.
 --
+-- BY NIGHT A SURVIVOR CAN HIDE (zombie_night_stealth, on): the zombies
+-- then know only who shows himself -- a flashlight lit, or a gun firing,
+-- and for three seconds after (the engine's `knows=shown`). Whoever keeps
+-- his light out is not known, and they have no eyes in the dark; night
+-- vision, a light nobody else sees, lets him walk among them -- until he
+-- shoots. Where he was last known is where they go and look.
+--
 -- RESPAWNS. A zombie comes back as any dead bot does, by the core's
 -- timing. A survivor, a person or a bot, after zombie_respawn seconds:
 -- the core's respawn is switched off for him (get_spawn_time 0, the one
@@ -67,6 +74,7 @@ local mod = init_mod();
 
 getcfg("zombie_zombies", 20, "Zombies (bots, spade only) kept alive.");
 getcfg("zombie_night", false, "Night instead of day: the people have their flashlights, the zombies need no light.");
+getcfg("zombie_night_stealth", true, "By night the zombies know only the survivors who show themselves: a flashlight lit, or a gun firing. Night vision does not show.");
 getcfg("zombie_survivor_bots", 0, "Bots on the survivors' side, beside the people.");
 getcfg("zombie_minutes", 10, "Minutes a round lasts.");
 getcfg("zombie_respawn", 10, "Seconds before a dead survivor respawns.");
@@ -276,6 +284,13 @@ end
 -- the pids this mode made, by kind: pid -> true
 local zombies, allies = {}, {};
 local edit_told = {};   -- zombie pid -> the `edit` its routes were last told
+local knows_told = {};  -- zombie pid -> the `knows` it was last told
+
+-- What a zombie knows of the survivors: where every one is, or, on a
+-- night they can hide in, only where those are who show themselves.
+local function knows_rule()
+	return (zombie_night and zombie_night_stealth) and "shown" or "1";
+end
 
 local function edit_rule()
 	return zombie_dig and "dig" or "none";
@@ -296,6 +311,7 @@ local function forget_gone(set)
 		if (bot_is_bot == nil or not bot_is_bot(pid)) then
 			set[pid] = nil;
 			edit_told[pid] = nil;
+			knows_told[pid] = nil;
 		end
 	end
 end
@@ -314,9 +330,6 @@ local function keep(set, want, team, name, tree)
 			level = zombie_level, seed = math.random(1, 2147483646)};
 		if (pid == nil) then return; end
 		set[pid] = true;
-		if (team == ZOMBIES) then
-			botlink_set("knows", "1", pid);
-		end
 		n = n + 1;
 	end
 	for pid in pairs(set) do
@@ -324,6 +337,7 @@ local function keep(set, want, team, name, tree)
 		botlink_remove(pid);
 		set[pid] = nil;
 		edit_told[pid] = nil;
+		knows_told[pid] = nil;
 		n = n - 1;
 	end
 end
@@ -340,10 +354,16 @@ local function keep_bots()
 	-- tree and to each zombie's routes when it changes (the setting is live)
 	local rule = edit_rule();
 	tell_tree(rule);
+	-- and what it knows of the people: the night is live too
+	local knows = knows_rule();
 	for pid in pairs(zombies) do
 		if (edit_told[pid] ~= rule) then
 			edit_told[pid] = rule;
 			botlink_set("edit", rule, pid);
+		end
+		if (knows_told[pid] ~= knows) then
+			knows_told[pid] = knows;
+			botlink_set("knows", knows, pid);
 		end
 	end
 end
@@ -460,7 +480,7 @@ end
 
 function mod.after.on_disconnect(pid)
 	waiting[pid] = nil;
-	zombies[pid], allies[pid], edit_told[pid] = nil, nil, nil;
+	zombies[pid], allies[pid], edit_told[pid], knows_told[pid] = nil, nil, nil, nil;
 end
 
 local next_second = 0;

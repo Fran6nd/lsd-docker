@@ -464,6 +464,14 @@ check(p1.flags == (2 + 4 + 8 + 16 + 128), "player: crouch, sprint, airborne, wad
 check(math.abs(p1.pos.x - 10.5) < 1e-6 and math.abs(p1.pos.y - 20.25) < 1e-6 and math.abs(p1.vel.y + 0.25) < 1e-6
 	and p1.ori.y == 1, "player: pos, ori, vel");
 check(w.players[0].flags == 32 and w.players[0].team == 1, "lamp (flashlight_get)");
+do
+	-- night vision's light is nobody else's to see: no lamp to the engine
+	function flashlight_get_private(p) return p == 0 and {reach = 70} or nil; end
+	step(1);
+	check(world().players[0].flags == 0, "a private beam (night vision) is no lit lamp", world().players[0].flags);
+	flashlight_get_private = nil;
+	step(1);
+end
 check(pb.flags % 2 == 1 and pb.state == 3 and pb.life == 1 and pb.blocks == 50 and pb.grenades == 3, "bot: BL_F_BOT, life 1, blocks and grenades counted");
 check(w.players[5].state == 2 and w.players[6].state == 1 and w.players[6].team == 0, "dead, limbo (spectator team 0)");
 check(w.players[20].state == 0, "absent slot");
