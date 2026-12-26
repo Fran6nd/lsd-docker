@@ -100,6 +100,8 @@ DONE (commit), BLOCKED (on what).
 | 58f | vocab.c: 174 words as positional rows with runs of NULL; make the rows named (designated) so a wider row cannot be got wrong; consider splitting the table by subject | TODO |
 | 58g | The status documents are too big to be status (TREES.md 125 KB, BRAIN-STATUS.md 60 KB, NAV-STATUS.md 50 KB; cells of this file run to paragraphs): cut them to what is open, move history out | TODO (decided, the owner left it to me: status files keep the open list, the reproducing commands and the traps; the dated history goes to a HISTORY file beside each; after 57, which edits them) |
 | 58h | Noted, no work planned unless the owner asks: the vocabulary drifts toward babel-shaped words (escort_open, fell, brace, they_carried, the stair and walkway builders); the two-team intel/tent model is built into the core; behaviour cannot be written outside C (item 14, on hold) | DECIDED, no work (the owner left it to me): the two-team intel model is the protocol's own; babel-shaped words are the price of babel and 58a/58d contain their cost; Lua skills stay on hold. New words must still be mode-neutral in name and meaning |
+| 59 | Zombie (owner, 26 Dec): by night the zombies see only players with a flashlight on or actively shooting; night vision lets a man sneak until he shoots | DONE b47a01b (engine `knows=shown`; zombie_night_stealth, on). Not released, not seen live |
+| 60 | Zombie (owner, 27 Dec): waves against ONE sanctuary the players spawn in and defend, a build phase before the assault. Decided with the owner: the survivors' tent, a small protected core with restock and slow healing; zombies with nobody known march on it; overrun (zombies inside outnumber the living survivors inside for 15 s) loses, the last wave cleared wins; zombie_waves 0 keeps the classic clock mode | DOING (third agent, tree .claude/worktrees/zs; two hand-backs: the mode in Lua, then the horde's march in zombie.bt) |
 
 ## Log
 
@@ -1683,3 +1685,11 @@ DONE (commit), BLOCKED (on what).
   engine: items 58 and 58a to 58h; a rule taken from it for work in
   hand: new skill code allocates nothing per tick and adds no state
   another skill reads.
+- 2026-12-27: three agents, each in a tree of its own (the main tree:
+  babel's building, item 57; .claude/worktrees/struct: engine.c's
+  settings table, 58c; .claude/worktrees/zs: zombie's sanctuary and
+  waves, 60), one heavy run at a time between them. aos-bots main is
+  ahead of the main tree's bot/ checkout by the knows=shown commit:
+  bot/ is brought forward when item 57's agent hands back (it has
+  TREES.md open), not before.
+
