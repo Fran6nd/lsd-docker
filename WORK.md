@@ -1637,3 +1637,9 @@ DONE (commit), BLOCKED (on what).
   game.
 - 2026-12-26: on master and not released: rewards_max defaults to 0, no
   limit on rewards held (was 5; the owner asked for the limit lifted).
+- 2026-12-26: on master and not released: area heal heals its holder
+  too; a new reward, area supply (catalog/effects/player/area_supply):
+  the holder and the teammates within 8 blocks are restocked every 5 s
+  for 20 s, health untouched. A client's ammunition and blocks can only
+  be set by the Restock packet, so each time is a full stock, grenades
+  included. Not seen in a live game.
