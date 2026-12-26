@@ -1650,3 +1650,9 @@ DONE (commit), BLOCKED (on what).
   the default 60) and a full-strength colour; a true 10x needs a field
   in the spec (../aosprotocol) and ZeroSpades drawing it. The owner's
   to decide. Not seen in a live game.
+- 2026-12-26: on master and not released: the grenade launcher fires a
+  burst of six, one every 0.4 s, each aimed afresh (the owner's ask).
+  Not seen in a live game. An agent is on babel's building: bridges
+  that miss the platform, consolidation that bridges stairs together, a
+  stair kind for where the 45 degree one does not fit; one item at a
+  time, handed back for review.
