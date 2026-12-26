@@ -1635,3 +1635,5 @@ DONE (commit), BLOCKED (on what).
   straight, fell under the aim, and went off in mid-air past 40
   blocks). Range 128, goes off on the first bounce. Not seen in a live
   game.
+- 2026-12-26: on master and not released: rewards_max defaults to 0, no
+  limit on rewards held (was 5; the owner asked for the limit lifted).
