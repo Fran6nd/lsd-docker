@@ -84,6 +84,13 @@
 -- vision, a light nobody else sees, lets him walk among them -- until he
 -- shoots. Where he was last known is where they go and look.
 --
+-- WITH NOBODY THEY KNOW OF -- all dead, or hidden -- the zombies of a wave
+-- march on the sanctuary and stay in it: the engine is told where it is,
+-- the place `@sanctuary` of the tree zombie.bt. The classic game tells
+-- none, and there they go looking about the survivors' base. It is told
+-- which blocks of the sanctuary no zombie can dig too (`zone`): a zombie
+-- finds out for itself, three seconds a block and all of them at it.
+--
 -- RESPAWNS. In the classic game a zombie comes back as any dead bot does,
 -- by the core's timing; in a wave, when the wave has more to send. A
 -- survivor, a person or a bot, after zombie_respawn seconds, and
@@ -564,6 +571,134 @@ local function keep(kind, want)
 	end
 end
 
+-- where the horde marches with nobody to go for, over the floor of the
+-- tent, which goes down with the ground under it: said when it changes, and
+-- taken back for the classic game, which has no such place
+local place_told = "";
+local function tell_place()
+	local box = sanctuary();
+	local place = box ~= nil
+		and string.format("%.1f %.1f %.2f", box.tent.x, box.tent.y, box.tent.z - EYE) or "";
+	if (place_told ~= place) then
+		place_told = place;
+		botlink_set("place.sanctuary", place);
+	end
+end
+
+-- WHAT CANNOT BE DUG IN THE SANCTUARY, told to the zombies' routes: the
+-- map's own blocks there (may_edit_block), as the engine takes them, boxes
+-- of nodig. Each column's runs of them, from the sky down; columns side by
+-- side with the same run make one box. From the tent's level down the
+-- ground is one run, to the bottom: nobody tunnels there. The
+-- engine holds ZONES_MOST boxes: the largest are told, and what is left
+-- out the zombies find out.
+local ZONES_MOST = 32;
+local zones_told = "clear";
+local zones_stale = true;      -- a block changed since they were last looked at
+local zones_box = nil;         -- the sanctuary they were looked at for
+
+local function kept_runs(box, x, y)
+	local runs, from = {}, nil;
+	local ground = math.floor(box.tent.z);
+	local z = 0;
+	while (z < SEA) do
+		local top = get_floor({x = x, y = y, z = z});      -- itself, or the first block under it
+		if (from ~= nil and (top > z or block_team(x, y, z) ~= nil)) then
+			runs[#runs + 1] = {from, z - 1};
+			from = nil;
+		end
+		z = top;
+		if (z < SEA and block_team(x, y, z) == nil) then
+			if (z >= ground) then
+				if (from ~= nil) then runs[#runs + 1] = {from, z - 1}; end
+				runs[#runs + 1] = {z, SEA};
+				return runs;
+			end
+			from = from or z;
+		end
+		z = z + 1;
+	end
+	if (from ~= nil) then
+		runs[#runs + 1] = {from, SEA};
+	end
+	return runs;
+end
+
+-- the columns of one run, [y][x] = true, as rectangles: each as wide as it
+-- goes, then as deep
+local function rectangles(box, columns, add_box)
+	local function row(y, x0, x1)
+		for x = x0, x1 do
+			if (columns[y] == nil or not columns[y][x]) then return false; end
+		end
+		return true;
+	end
+	for y = box.y0, box.y1 do
+		for x = box.x0, box.x1 do
+			if (row(y, x, x)) then
+				local x1, y1 = x, y;
+				while (row(y, x1 + 1, x1 + 1)) do x1 = x1 + 1; end
+				while (row(y1 + 1, x, x1)) do y1 = y1 + 1; end
+				for cy = y, y1 do
+					for cx = x, x1 do columns[cy][cx] = nil; end
+				end
+				add_box(x, y, x1, y1);
+			end
+		end
+	end
+end
+
+local function kept_zones(box)
+	local by_run, order = {}, {};
+	for y = math.max(0, box.y0), math.min(MAP_SIZE - 1, box.y1) do
+		for x = math.max(0, box.x0), math.min(MAP_SIZE - 1, box.x1) do
+			for _, run in ipairs(kept_runs(box, x, y)) do
+				local key = run[1] .. " " .. run[2];
+				if (by_run[key] == nil) then
+					by_run[key] = {z0 = run[1], z1 = run[2], columns = {}};
+					order[#order + 1] = by_run[key];
+				end
+				local columns = by_run[key].columns;
+				columns[y] = columns[y] or {};
+				columns[y][x] = true;
+			end
+		end
+	end
+	local zones = {};
+	for _, run in ipairs(order) do
+		rectangles(box, run.columns, function(x0, y0, x1, y1)
+			zones[#zones + 1] = {
+				size = (x1 - x0 + 1) * (y1 - y0 + 1) * (run.z1 - run.z0 + 1), nth = #zones,
+				text = string.format("%d %d %d %d z %d %d nodig team %d", x0, y0, x1, y1, run.z0, run.z1, ZOMBIES),
+			};
+		end);
+	end
+	table.sort(zones, function(a, b)
+		if (a.size ~= b.size) then return a.size > b.size; end
+		return a.nth < b.nth;
+	end);
+	local texts = {};
+	for i = 1, math.min(ZONES_MOST, #zones) do texts[i] = zones[i].text; end
+	return #texts > 0 and table.concat(texts, "; ") or "clear";
+end
+
+local function tell_zones()
+	local box = sanctuary();
+	local where = box ~= nil and string.format("%d %d %d %d %.1f", box.x0, box.y0, box.x1, box.y1, box.tent.z) or nil;
+	if (where == zones_box and not zones_stale) then return; end
+	zones_box, zones_stale = where, false;
+	local zones = box ~= nil and kept_zones(box) or "clear";
+	if (zones_told ~= zones) then
+		zones_told = zones;
+		botlink_set("zone", zones);
+	end
+end
+
+-- a block built, a line, or blocks gone and what fell with them (lib_ctf)
+function mod.after.after_map_altered()
+	zones_stale = true;
+end
+
 -- what the horde may do to the map is the mode's rule, said to the tree
 -- and to each zombie's routes when it changes (the setting is live)
 local function tell_rules()
@@ -968,6 +1103,8 @@ function mod.after.tick()
 		end
 		keep(ALLY_KIND, zombie_survivor_bots);
 		tell_rules();
+		tell_place();
+		tell_zones();
 	end
 	for pid, at in pairs(waiting) do
 		if (not is_connected(pid) or is_alive(pid) or get_team(pid) ~= SURVIVORS) then
@@ -996,6 +1133,7 @@ function mod.after.on_join(pid, team, gun, name)
 end
 
 function mod.after.finish_map_load()
+	zones_stale = true;
 	reset();
 	park_intels();
 end
@@ -1032,6 +1170,10 @@ function mod.on_unload()
 	end
 	if (daytime_set_night ~= nil) then
 		daytime_set_night(sky_before);
+	end
+	if (botlink_set ~= nil and place_told ~= "") then
+		botlink_set("place.sanctuary", "");
+		botlink_set("zone", "clear");
 	end
 end
 

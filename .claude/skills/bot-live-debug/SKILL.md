@@ -472,6 +472,7 @@ over many seeds. A new place players are safe on is a new scene there:
     build/bin/hordegames -n 8                  # all scenes, some 2 minutes
     build/bin/hordegames -n 1 -v "tower 3x3"   # every 2 s, what the horde runs
     build/bin/hordegames -o                    # zombie_dig off: he must be safe
+    build/bin/hordegames -m                    # the march on the sanctuary (the game of waves)
 
 A MAN CAMPING FAR OFF, SHOOTING A TEAM DOWN (the owner, babel, 2026-12-09:
 "when I camp 90 meters away ... they never fire back") is

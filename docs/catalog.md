@@ -370,7 +370,9 @@ The survivors spawn in one **sanctuary** and defend it against
   and the next comes in `zombie_wave_break` seconds (25). Zombies stuck
   out of everybody's reach do not hold a wave up: with fewer than 4 left
   and none killed or near a survivor for 45 s (120 s with more left), they
-  are put down again near the sanctuary.
+  are put down again near the sanctuary. A zombie that knows of nobody --
+  all dead, or hidden by night -- marches on the sanctuary and stays in it,
+  through what was built round it if it may dig.
 - **The end**: the last of `zombie_waves` (10) cleared, the survivors win.
   The zombies win when they outnumber the living survivors inside the
   sanctuary for `zombie_overrun_secs` (15) on end, a countdown telling

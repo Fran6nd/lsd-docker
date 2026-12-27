@@ -124,6 +124,7 @@ end
 local restocks = {};
 function server.restock(pid) players[pid].hp = 100; restocks[pid] = (restocks[pid] or 0) + 1; end
 function server.tick() end
+function server.after_map_altered() end       -- lib_ctf's
 function server.on_disconnect(pid) end
 function server.finish_map_load() end
 function server.pickup_intel(pid) core[#core + 1] = {"pickup", pid}; end
@@ -567,6 +568,12 @@ check(string.find(text, "do fight", 1, true) ~= nil, "it fights (with no round i
 check(string.find(code, "fell enemy", 1, true) ~= nil and string.find(code, "setting zombie_dig on", 1, true) ~= nil,
 	"and cuts what a man out of its reach stands on, where the mode lets it dig");
 
+check(string.find(code, "go_to @sanctuary", 1, true) ~= nil and string.find(code, "if knows @sanctuary", 1, true) ~= nil,
+	"with nobody to go for it marches on the sanctuary, where there is one");
+local classic = true;
+for _, s in ipairs(settings) do classic = classic and s[1] ~= "place.sanctuary" and s[1] ~= "zone"; end
+check(classic, "and the classic game tells of none, nor of any zone");
+
 print("\n13. the catalog");
 C = dofile("catalog/core/catalog.lua");
 local cat = C.open({"catalog"}, {
@@ -672,6 +679,10 @@ function botlink_level(pid, level) level_of[pid] = level; return level; end
 function get_hp(pid) return players[pid].hp or 100; end
 function set_hp(pid, hp) players[pid].hp = hp; end
 is_solid = function(p) return p.z >= 50; end      -- flat land, at the tent's level
+function get_floor(p)
+	for z = p.z, 63 do if (is_solid({x = p.x, y = p.y, z = z})) then return z; end end
+	return 64;
+end
 bot_can_see = function() return true; end
 on_spawn = function(pid, pos) players[pid].hp, at_pid[pid] = 100, pos; end
 local real_add = botlink_add;
@@ -921,6 +932,64 @@ captured = nil;
 run(30);
 check(captured == nil, "once");
 
+print("\n20b. where the horde marches with nobody to go for");
+-- a setting of the world as last told, and how often it was
+local function world_setting(key)
+	local v, n = nil, 0;
+	for _, s in ipairs(settings) do if (s[1] == key and s[3] == nil) then v, n = s[2], n + 1; end end
+	return v, n;
+end
+local place, said = world_setting("place.sanctuary");
+check(place == "200.0 256.0 47.75", "the engine is told where the sanctuary is, at a man's eye there (" .. tostring(place) .. ")");
+check(said == 1, "once, while it does not move");
+tent.z = 52;
+step(1);
+check(world_setting("place.sanctuary") == "200.0 256.0 49.75", "again when the tent goes down with its ground");
+tent.z = 50;
+step(1);
+local function zone_told() return world_setting("zone"); end
+check(zone_told() == "196 252 203 259 z 50 63 nodig team 2", "and what no zombie can dig in it, the map's ground there (" .. tostring(zone_told()) .. ")");
+-- a wall of the map's three high along its first column, one block of it a player's
+is_solid = function(p) return p.z >= 50 or (p.x == 196 and p.z >= 47); end
+walls["196 255 48"] = 1;
+local _, before_wall = zone_told();
+step(1);
+check(select(2, zone_told()) == before_wall, "not looked at again while no block changes");
+after_map_altered();
+step(1);
+local zones = {};
+for one in string.gmatch(zone_told(), "[^;]+") do zones[#zones + 1] = one; end
+local function in_zone(x, y, z)
+	local n = 0;
+	for _, one in ipairs(zones) do
+		local x0, y0, x1, y1, z0, z1 = string.match(one, "(%d+) (%d+) (%d+) (%d+) z (%d+) (%d+) nodig team 2");
+		if (x >= tonumber(x0) and x <= tonumber(x1) and y >= tonumber(y0) and y <= tonumber(y1)
+			and z >= tonumber(z0) and z <= tonumber(z1)) then n = n + 1; end
+	end
+	return n;
+end
+local wrong = 0;
+for x = 194, 205 do
+	for y = 250, 261 do
+		for z = 40, 62 do
+			local core = x >= 196 and x <= 203 and y >= 252 and y <= 259;
+			local want = core and is_solid({x = x, y = y, z = z}) and block_team(x, y, z) == nil and 1 or 0;
+			if (in_zone(x, y, z) ~= want) then wrong = wrong + 1; end
+		end
+	end
+end
+check(wrong == 0 and #zones <= 6, "a wall of the map's too, round the block a player built in it: each voxel as the server has it (" .. #zones .. " boxes)");
+is_solid = function(p) return p.z >= 50 or (p.x >= 196 and p.x <= 203 and (p.x + p.y + p.z) % 2 == 0 and p.z >= 30); end
+after_map_altered();
+step(1);
+zones = {};
+for one in string.gmatch(zone_told(), "[^;]+") do zones[#zones + 1] = one; end
+check(#zones == 32 and in_zone(200, 256, 60) > 0, "never more boxes than the engine holds, the largest kept");
+is_solid = function(p) return p.z >= 50; end
+walls["196 255 48"] = nil;
+after_map_altered();
+step(1);
+
 print("\n21. the last wave");
 zombie_waves = 2;
 new_map(0);
@@ -955,6 +1024,9 @@ step(1);
 check(#horde() == 20 and get_spawn_time(horde()[1]) == 12345 and get_spawn_position(0).x == 1
 	and may_edit_block(horde()[1], {x = 200, y = 256, z = 50}, 1) == true,
 	"zombie_waves 0, at the next map: the classic game, with no sanctuary");
+
+check(world_setting("place.sanctuary") == "" and zone_told() == "clear",
+	"and the engine told there is none");
 
 print("\n22. the setup asks for them");
 check(defaults.zombie_waves == 10 and defaults.zombie_build_secs == 90 and defaults.zombie_sanctuary_size == 8,
