@@ -104,6 +104,7 @@ DONE (commit), BLOCKED (on what).
 | 60 | Zombie (owner, 27 Dec): waves against ONE sanctuary the players spawn in and defend, a build phase before the assault. Decided with the owner: the survivors' tent, a small protected core with restock and slow healing; zombies with nobody known march on it; overrun (zombies inside outnumber the living survivors inside for 15 s) loses, the last wave cleared wins; zombie_waves 0 keeps the classic clock mode | Lua side DONE 0fc011c (sanctuary, build phase, waves, overrun, win rules; smoke passes) and the restock helper lib_resupply 7bd993f; DOING: the horde's march on @sanctuary (zombie.bt). Not released, not seen live Step B DONE 260ca6b (aos-bots 8999c15): the mode tells `place.sanctuary` and nodig zones over the map's own blocks of the core; zombie.bt marches there with nobody known, and holds it under a man no way reaches. Sim, 20 zombies, one man who does not fight: lost in about 20 s whatever the walls. Not released, not seen live. |
 | 61 | A leader's mirador is left 2 voxels short of 76 with route edits off (prefab_test prints KNOWN LIMIT since d13b05b; the committed engine finished 24 of 40 other seeds, the new one 28): most of the missing voxels cannot be seen from any floor. Find the cause | TODO |
 | 62 | tests/kraken_test.lua failed once in dev/test.sh and 4 of 40 runs in a row, on "the tentacles rise 12 to 32 blocks from its middle" (line 453); then 0 of 230 runs, 90 of them a second apart. Find the seed or the condition | TODO |
+| 63 | Zombie as a supply run (owner, 27 Dec: "rework zombie to se ctf: sanctuary is now a safe spot that cannot be destroyed, a fortress. players needs to go grab the intel to trigger a refill and win a wave"; "sanctuary is a place at level 63, and prior to placing it you must ensure a clear cyliner up to the sky"). Decided from my report, the owner free to overrule: the sanctuary a disc on level 63 under a cleared cylinder, safe, zombies kept out; no free refill; a crate out in the map each wave, carried home wins the wave (restock, heal, the dead back); a wave clock and three lives; zombies gather on the crate, the carrier always known; classic game unchanged; item 60's hold rule, overrun and march go | DOING (agent, .claude/worktrees/zs; steps A sanctuary, B the run, C the bots) |
 
 ## Log
 
@@ -1700,3 +1701,8 @@ DONE (commit), BLOCKED (on what).
   dev/test.sh; the zombie step also dev/smoke.sh). Item 62 opened.
 - 2026-12-27 (evening): item 57 is done on master; the babel agent has
   ended. 58c step 2 is in hand in .claude/worktrees/struct.
+- 2026-12-27 (night): release 2026.12.27.1 cut by hand from a clean copy
+  (dev/test.sh exit 0): night stealth, waves and sanctuary with the march,
+  lib_resupply, safe steps, join, the spiral stair and the nil-stair fix,
+  the engine refactors 58a and 58c. Item 63 opened: zombie as a supply run.
+  58b (allocations) in the main tree, 58f then 58e in struct.
