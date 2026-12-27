@@ -16,7 +16,9 @@
 --     }
 --
 --     type is text (the default), player, choice, block (x y z), point
---     (x y z) or ray (x y z dx dy dz); optional and secret are flags. The
+--     (x y z) or ray (x y z dx dy dz); optional and secret are flags.
+--     choices is the list, or a function giving it, for a set the script
+--     knows only as it runs (the languages installed). The
 --     name is English, translated by the script's locales/<lang>.po in
 --     the "param" context.
 --
@@ -124,13 +126,16 @@ function D.params(cmd)
 			if ((kind == "choice") ~= (p.choices ~= nil)) then
 				error("param " .. p.name .. ": choices go with type = \"choice\"", 0);
 			end
+			-- a set only the running server knows is asked for now
+			local choices = p.choices;
+			if (type(choices) == "function") then choices = choices(); end
 			-- servers read these two differently (spec "Names")
-			for _, c in ipairs(p.choices or {}) do
+			for _, c in ipairs(choices or {}) do
 				if (string.find(c, "[\"\\]")) then
 					error(string.format("param %s: %q cannot be a choice", p.name, c), 0);
 				end
 			end
-			params[i] = {name = p.name, type = kind, choices = p.choices,
+			params[i] = {name = p.name, type = kind, choices = choices,
 				optional = p.optional or false, secret = p.secret or false};
 		end
 	end

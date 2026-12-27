@@ -506,7 +506,6 @@ print("\n10. every usage text of the tree");
 local USAGE = {
 	["<key>"] = "key:TEXT",
 	["<number|key>"] = "number|key:TEXT",
-	["[<code>|auto]"] = "code|auto:TEXT?",
 	["[algorithm] [period] [digits]"] = "algorithm:TEXT?, period:TEXT?, digits:TEXT?",
 	["[component] [args...]"] = "component:TEXT?, args:TEXT?",
 	["[map]"] = "map:TEXT?",
@@ -562,6 +561,8 @@ local DECLARED = {
 	marks = "position:BLOCK, next position:BLOCK?",
 	pingmark = "position:POINT, reason:TEXT?",
 	ups = "freq:CHOICE(60 30 20 15 12 10)?",
+	-- a set asked of the running server: here English alone is installed
+	lang = "language:CHOICE(auto en)?",
 	reward = "name:TEXT?, target:POINT?",
 	inv = "number or name:TEXT?, target:POINT?",
 	hostage = "action:CHOICE(reset)?",
