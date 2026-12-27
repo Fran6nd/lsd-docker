@@ -160,6 +160,7 @@ load_mod("lsd/scripts/command_switch.lua");
 load_mod("catalog/libs/team_lock/lib_team_lock.lua");
 load_mod("catalog/extensions/teams_and_scores/lib_teams_and_scores.lua");
 zombie_waves = 0;     -- sections 1 to 14 are the classic game's; the waves are 15 on
+load_mod("catalog/libs/resupply/lib_resupply.lua");
 local mod = load_mod("catalog/gamemodes/zombie/zombie.lua");
 
 --============================= HELPERS ==============================--

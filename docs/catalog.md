@@ -9,7 +9,7 @@
 | bots | `Bot` | server-side players | guards, battle_bots |
 | tools | `Tool` | everything else | votekick, vote_map, vote_peace, map_bans, rewards, inventory, esp_demo, headless, time_limit, ... |
 | demos | `Demo` | set a server up to show something off, not to run for good | demo_reward (every reward free and unlimited) |
-| libs | `Library` | what the others need; installed with them, not listed | ext, ext_policy, bot, shot_detect, player_effect, map_layout, block_filter, stairs, callouts, blast, babel_protect, ask_player, vote, team_lock |
+| libs | `Library` | what the others need; installed with them, not listed | ext, ext_policy, bot, shot_detect, player_effect, map_layout, block_filter, stairs, callouts, blast, babel_protect, ask_player, vote, team_lock, resupply |
 
 A player effect forced on in setup is everybody's (`<id>_everyone = true`).
 A gamemode can hand one out instead, per player, for a time, until death

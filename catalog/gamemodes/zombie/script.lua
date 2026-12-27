@@ -7,7 +7,7 @@ return Gamemode {
 	rider = "zombie",
 	-- teams_and_scores: the scoreboard lists the survivors only, the horde
 	-- is an unlisted team (zombie.lua)
-	requires = {"bot", "botlink", "team_lock", "night", "teams_and_scores"},
+	requires = {"bot", "botlink", "team_lock", "night", "teams_and_scores", "resupply"},
 	questions = {
 		{key = "zombie_waves", type = "number", default = 10, min = 0, max = 100,
 			ask = "Waves of zombies to hold the sanctuary against (0: no waves, a horde until the time is up)"},

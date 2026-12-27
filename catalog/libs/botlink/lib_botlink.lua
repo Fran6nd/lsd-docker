@@ -392,6 +392,8 @@ local dmg_pid, dmg_by, dmg_pos = nil, NO_PLAYER, nil;
 
 local function hurt(pid, hp)
 	if (f == nil or not attached) then return; end
+	-- a restock's health put back to what it was is no hit (lib_resupply)
+	if (resupplying ~= nil and resupplying() == pid) then return; end
 	local old = get_hp(pid);
 	if (hp >= old) then return; end
 	local e = ev_hurt;

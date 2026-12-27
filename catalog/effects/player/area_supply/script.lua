@@ -4,6 +4,7 @@ return PlayerEffect {
 	title = "Area supply",
 	summary = "A player and the teammates near them get ammunition, blocks and grenades back.",
 	module = "area_supply",
+	requires = {"resupply"},
 	questions = {
 		{key = "area_supply_radius", type = "number", default = 8, min = 1, max = 64,
 			ask = "Radius, in blocks"},

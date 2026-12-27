@@ -270,6 +270,7 @@ eq(#MARKERS, 1, "full themselves: no marker over their own head");
 -- area_supply: the server's restock for the player and the teammates
 -- near them, their health left as it was
 do
+	resupply = dofile("catalog/libs/resupply/lib_resupply.lua").impl.resupply;
 	local sup = PE.get("area_supply");
 	local stocked = {};
 	local real = restock;

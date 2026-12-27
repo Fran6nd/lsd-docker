@@ -214,7 +214,7 @@ function base.disconnect_now() end
 function base.prepare_map_load() end
 function base.finish_map_load() end
 function base.tick() end
-function base.restock(pid) end
+function base.restock(pid) if (P[pid] ~= nil) then P[pid].hp = 100; end end   -- as the C core's
 function base.boot_players_to_limbo() end
 function base.bdestroy_block_action(pos, type) return block_action_rm(pos, type, get_anon_pid()) ~= 0; end
 function base.bdestroy_finish() end
@@ -308,7 +308,8 @@ local function load_modules(libpath)
 	local lb = dofile("catalog/libs/bot/lib_bot.lua");
 	local bl = dofile("catalog/libs/botlink/lib_botlink.lua");
 	-- the filter every edit answers to, between the bots and the engine
-	mods = {dofile("catalog/libs/block_filter/lib_block_filter.lua"), lb, bl, prot};
+	mods = {dofile("catalog/libs/block_filter/lib_block_filter.lua"),
+		dofile("catalog/libs/resupply/lib_resupply.lua"), lb, bl, prot};
 	wire();
 	lb.on_load();    -- as register() does: the people already connected
 	return lb, bl;
@@ -589,6 +590,23 @@ h = as(of(engine_events(), 5)[1], "bl_ev_hurt");
 check(h.by == 255 and h.hp == 40 and h.from.x == P[1].pos.x, "a bare set_hp (fall, script): by NO_PLAYER, from the victim");
 set_hp(1, 90);
 check(#of(engine_events(), 5) == 0, "healing is not a hurt");
+set_hp(1, 40);
+engine_events();
+resupply(1);
+check(P[1].hp == 40 and #of(engine_events(), 5) == 0, "a restock that leaves the health as it was (lib_resupply) is not one either");
+check(resupplying() == nil, "and is over as it returns");
+set_hp(1, 30);
+h = as(of(engine_events(), 5)[1], "bl_ev_hurt");
+check(h ~= nil and h.hp == 30, "the next hit is reported");
+do
+	local own = set_hp;
+	set_hp = function() error("a hook raises"); end
+	local ok = pcall(resupply, 1);
+	set_hp = own;
+	check(not ok and resupplying() == nil, "an error on the way is passed on, and it is over all the same");
+	engine_events();
+end
+set_hp(1, 90);
 damage_player(1, 200, 0, 0);
 evs = engine_events();
 local ks = of(evs, 4);

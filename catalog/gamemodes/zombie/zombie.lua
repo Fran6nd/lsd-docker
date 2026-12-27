@@ -406,11 +406,10 @@ function mod.restock(pid)
 		return mod.next.restock(pid);
 	end
 	restock_at[pid] = get_time() + RESTOCK_EVERY;
-	local hp = get_hp(pid);
-	mod.next.restock(pid);
-	if (hp < FULL_HP and inside(box, get_position(pid))) then
-		set_hp(pid, hp);
+	if (inside(box, get_position(pid))) then
+		return resupply(pid, mod.next.restock);
 	end
+	return mod.next.restock(pid);
 end
 
 -- once a second: what the sanctuary does for who is in it

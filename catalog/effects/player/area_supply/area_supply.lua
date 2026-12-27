@@ -6,12 +6,9 @@
 -- ammunition, blocks and grenades back -- and not their health, which is
 -- area_heal's to give.
 --
--- IT IS THE SERVER'S RESTOCK, the only way there is to hand a client
--- ammunition or blocks: a client counts its own, and the Restock packet
--- is the one thing that sets them, to the full stock, all at once. So
--- there is no "a few rounds each time": each time is a full stock. The
--- restock fills health too, which is put back to what it was straight
--- after.
+-- IT IS THE SERVER'S RESTOCK, health left as it was (lib_resupply, which
+-- says why there is no other way): so there is no "a few rounds each
+-- time", each time is a full stock.
 --
 -- A gamemode sets it off when it decides:
 --
@@ -36,8 +33,6 @@ local mod = fx.mod;
 
 getcfg("area_supply_radius", 8);   -- blocks around the supplier
 
-local FULL = 100;
-
 function supply(pid, opts)
 	local radius = tonumber(opts.radius) or area_supply_radius;
 	local n = 0;
@@ -45,11 +40,7 @@ function supply(pid, opts)
 	for i in piditer(PID_BROADCAST) do
 		if (is_alive(i) and (i == pid or (not fx:hostile(pid, i)
 		    and PlayerEffect.distance(pid, i) <= radius))) then
-			local hp = get_hp(i);
-			restock(i);
-			if (hp < FULL) then
-				set_hp(i, hp);
-			end
+			resupply(i);
 			n = n + 1;
 		end
 	end
