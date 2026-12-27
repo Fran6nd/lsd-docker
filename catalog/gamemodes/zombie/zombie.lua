@@ -17,9 +17,12 @@
 --                   a way out cut on each of its four sides. Nothing hurts a
 --                   survivor who is in the disc, at whatever height. A zombie
 --                   may neither build nor dig in the clearing, and burns in
---                   the disc. The survivors build in the disc; in the
---                   ring round it nobody does. It gives nothing by itself,
---                   neither rounds nor health: the crate does.
+--                   the disc. The survivors build in the disc, but where the
+--                   tent stands, so that there is always room to spawn; in
+--                   the ring round it nobody does. It gives nothing by itself,
+--                   neither rounds nor health: the crate does. The engine is
+--                   told it as a zone with no entry for the zombies: they
+--                   go round it, and a survivor in it is nobody to them.
 --   the build phase zombie_build_secs before the first wave, from the
 --                   first person's coming: no zombie, time to get ready.
 --   the crate       the zombies' intel, which a client shows on its map and
@@ -55,7 +58,8 @@
 -- the next map.
 --
 -- TWO TEAMS. Team 1, the survivors: people, and by zombie_survivor_bots
--- some bots of tdm's tree. Team 2, the zombies: bots, and nobody else --
+-- some bots, of the tree survivor.bt, who fetch the crate and go with its
+-- carrier, or in the classic game of tdm's. Team 2, the zombies: bots, and nobody else --
 -- a person who asks for it, by the join, a team change, /switch,
 -- team_balance or a team held and released, stays a survivor and is told
 -- why (lib_team_lock, the range's rule too). The teams' names are
@@ -88,14 +92,16 @@
 -- zombies carry no light and need none.
 --
 -- BY NIGHT A SURVIVOR CAN HIDE (zombie_night_stealth, on): the zombies
--- then know only who shows himself -- a flashlight lit, or a gun firing,
--- and for three seconds after (the engine's `knows=shown`). Whoever keeps
+-- then know only who shows himself -- a flashlight lit, a gun firing, or
+-- the crate in his hands, and for three seconds after (the engine's
+-- `knows=shown`). Whoever keeps
 -- his light out is not known, and they have no eyes in the dark; night
 -- vision, a light nobody else sees, lets him walk among them -- until he
 -- shoots. Where he was last known is where they go and look.
 --
--- WITH NOBODY THEY KNOW OF -- all dead, or hidden -- they go looking about
--- the survivors' base.
+-- WITH NOBODY THEY KNOW OF -- all dead, hidden, or in the sanctuary -- they
+-- wait round the crate; in the classic game they go looking about the
+-- survivors' base.
 --
 -- RESPAWNS. In the classic game a zombie comes back as any dead bot does,
 -- by the core's timing; in a wave, RISE_SECS after it died. A survivor, a
@@ -153,7 +159,8 @@ getcfg("zombie_survivors_name", "Survivors", "Name of the people's team (9 bytes
 local SURVIVORS, ZOMBIES = 1, 2;
 local SPADE = 0;            -- lib_bot's TOOL.spade
 local ZOMBIE_TREE = "zombie";      -- bot/trees/zombie.bt
-local SURVIVOR_TREE = "tdm";       -- how a bot beside the people fights
+local FETCHER_TREE = "survivor";   -- bot/trees/survivor.bt: a bot beside the people, in the game of waves
+local FIGHTER_TREE = "tdm";        -- and in the classic one
 local TELL_EVERY = 60;      -- seconds between the score lines
 
 local welcome_msg = {
@@ -197,6 +204,9 @@ local all_dead_msg = {
 };
 local out_msg = {
 	en = "You are out until the crate is home, or the wave is lost.",
+};
+local lives_msg = {
+	en = "Lives left: %(lives)",
 };
 local lost_msg = {
 	en = "No life left: %(team) wins!",
@@ -489,22 +499,29 @@ local function lowest_place(x, y)
 	return nil;
 end
 
--- a place to stand in the sanctuary, drawn; nil when it has none
+-- The tent's own room: a body's height over the floor of the four columns
+-- it stands on. Nobody builds in it (may_edit_block, below), so that the
+-- sanctuary has a place to stand whatever is built in it.
+local function in_tent_room(pos)
+	local x, y, z = math.floor(pos.x), math.floor(pos.y), math.floor(pos.z);
+	return x >= home.x - 1 and x <= home.x and y >= home.y - 1 and y <= home.y and z >= FLOOR - BODY and z < FLOOR;
+end
+
+-- a place to stand in the sanctuary, drawn: there is always the tent's room
 local function sanctuary_place()
 	local places = {};
 	each_column(home.r, function(x, y) places[#places + 1] = lowest_place(x, y); end);
-	return #places > 0 and places[math.random(#places)] or nil;
+	return places[math.random(#places)];
 end
 
+-- a survivor always comes in the sanctuary, at his join, after a death and
+-- at a wave's end; in the classic game, by his tent as in ctf
 function mod.get_spawn_position(pid)
 	local team = get_next_team(pid);
-	local pos;
-	if (team == ZOMBIES) then
-		pos = hidden_place();
-	elseif (team == SURVIVORS and home ~= nil) then
-		pos = sanctuary_place();
+	if (team == SURVIVORS and home ~= nil) then
+		return sanctuary_place();
 	end
-	return pos or mod.next.get_spawn_position(pid);
+	return team == ZOMBIES and hidden_place() or mod.next.get_spawn_position(pid);
 end
 
 -- NOTHING HURTS WHO IS IN IT: a zombie's spade, a grenade, the fall into it,
@@ -563,13 +580,13 @@ end
 
 -- the one question every edit answers to: a zombie builds nothing, and
 -- digs only where the mode allows. In the clearing nobody edits, nor does
--- the world: but the survivors, in the sanctuary
+-- the world: but the survivors, in the sanctuary, clear of the tent
 function mod.may_edit_block(who, pos, type)
 	if (who ~= nil and is_zombie(who) and (type == 0 or not zombie_dig)) then
 		return false;
 	end
 	if (home ~= nil and in_disc(pos.x, pos.y, home.clear)
-	    and not (in_sanctuary(pos) and who ~= nil and get_team(who) == SURVIVORS)) then
+	    and not (in_sanctuary(pos) and not in_tent_room(pos) and who ~= nil and get_team(who) == SURVIVORS)) then
 		return false;
 	end
 	local below = mod.next.may_edit_block;
@@ -631,7 +648,7 @@ end
 -- whether the engine is there (botlink_alive): the link to it is made for
 -- the first bot, so the first one is simply added.
 local ZOMBIE_KIND = {set = zombies, team = ZOMBIES, name = "Zombie", tree = ZOMBIE_TREE};
-local ALLY_KIND = {set = allies, team = SURVIVORS, name = "Survivor", tree = SURVIVOR_TREE};
+local ALLY_KIND = {set = allies, team = SURVIVORS, name = "Survivor", tree = FIGHTER_TREE};
 local function add(kind, level)
 	local pid = botlink_add{team = kind.team, name = kind.name, tree = kind.tree,
 		level = level, seed = math.random(1, 2147483646)};
@@ -677,6 +694,27 @@ local function tell_rules()
 			botlink_set("knows", knows, pid);
 		end
 	end
+end
+
+-- The sanctuary, told to the engine: no zombie's route or step enters it,
+-- and whoever is in it is no target (the setting `zone`, noentry). Its disc
+-- as boxes about its middle, each the full depth of its outermost columns; the
+-- engine holds 32, a disc 100 across. None in the classic game.
+local function tell_sanctuary()
+	local boxes = {};
+	if (home ~= nil) then
+		local deep = 0;
+		for a = math.ceil(home.r), 1, -1 do
+			local b = 0;
+			while (in_disc(home.x + a - 1, home.y + b, home.r)) do b = b + 1; end
+			if (b > deep) then
+				deep = b;
+				boxes[#boxes + 1] = string.format("%d %d %d %d noentry team %d",
+					home.x - a, home.y - b, home.x + a - 1, home.y + b - 1, ZOMBIES);
+			end
+		end
+	end
+	botlink_set("zone", #boxes > 0 and table.concat(boxes, "; ") or "clear");
 end
 
 --=============================== THE SKY ==============================--
@@ -750,13 +788,15 @@ local function finish()
 	win(team);
 end
 
--- out of play: a corner, on the ground
+-- out of play: out of the map, as babel has its second one. A corner of the
+-- map would be a place, which a client shows and a bot goes to
 local CRATE = ZOMBIES;        -- the intel the survivors can carry
+local NOWHERE = {x = math.huge, y = math.huge, z = math.huge};
 local function park_crate()
-	drop_move_intel(CRATE, objgrav{x = 511.5, y = 511.5, z = 0});
+	drop_move_intel(CRATE, NOWHERE);
 end
 local function park_intels()
-	drop_move_intel(SURVIVORS, objgrav{x = 0.5, y = 0.5, z = 0});
+	drop_move_intel(SURVIVORS, NOWHERE);
 	park_crate();
 end
 
@@ -775,6 +815,12 @@ local function reset()
 	next_tell = now + TELL_EVERY;
 	name_teams();
 	new_game(home ~= nil and math.floor(zombie_waves) or 0);
+	tell_sanctuary();
+	local tree = game ~= nil and FETCHER_TREE or FIGHTER_TREE;
+	if (ALLY_KIND.tree ~= tree) then
+		keep(ALLY_KIND, 0);          -- made anew, with the game's own tree
+		ALLY_KIND.tree = tree;
+	end
 end
 
 --=============================== THE WAVES ============================--
@@ -1070,10 +1116,27 @@ function mod.after.tick()
 	end
 end
 
+-- Where the game is, for who comes into it: what the others were told as
+-- it happened. (With nobody before him the build phase begins with him,
+-- and is told to all.)
+local function tell_state(pid, now)
+	local args = {wave = game.wave, waves = game.waves, lives = game.lives,
+		secs = math.max(0, math.ceil((game.ends or now) - now))};
+	if (game.phase == "wave") then
+		local crate = get_intelloc()[CRATE];
+		args.grid = grid_square(type(crate) == "number" and get_position(crate) or crate);
+		l10n_send_chat(pid, wave_msg, args);
+		l10n_send_chat(pid, lives_msg, args);
+	elseif (game.phase ~= "empty") then
+		l10n_send_chat(pid, coming_msg, args);
+	end
+end
+
 function mod.after.on_join(pid, team, gun, name)
 	if (not is_person(pid)) then return; end
 	if (game ~= nil) then
 		l10n_send_chat(pid, waves_welcome_msg, {waves = game.waves});
+		if (not over) then tell_state(pid, get_time()); end
 	else
 		l10n_send_chat(pid, welcome_msg, {zombies = get_team_name(ZOMBIES)});
 	end
@@ -1107,6 +1170,7 @@ function mod.on_load()
 end
 
 function mod.on_unload()
+	botlink_set("zone", "clear");
 	gamemode_bots = nil;
 	if (teams_scoreboard ~= nil) then
 		teams_scoreboard(nil);

@@ -64,6 +64,10 @@ msgid "You are out until the crate is home, or the wave is lost."
 msgstr "Ты вне игры, пока ящик не принесут или волна не будет проиграна."
 
 #: catalog/gamemodes/zombie/zombie.lua
+msgid "Lives left: %(lives)"
+msgstr "Осталось жизней: %(lives)"
+
+#: catalog/gamemodes/zombie/zombie.lua
 msgid "No life left: %(team) wins!"
 msgstr "Жизней не осталось: побеждает %(team)!"
 

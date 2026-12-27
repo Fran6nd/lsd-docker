@@ -586,11 +586,21 @@ check(string.find(text, "do fight", 1, true) ~= nil, "it fights (with no round i
 check(string.find(code, "fell enemy", 1, true) ~= nil and string.find(code, "setting zombie_dig on", 1, true) ~= nil,
 	"and cuts what a man out of its reach stands on, where the mode lets it dig");
 
-check(string.find(code, "go_to @sanctuary", 1, true) ~= nil and string.find(code, "if knows @sanctuary", 1, true) ~= nil,
-	"with nobody to go for it marches on the sanctuary, where there is one");
-local classic = true;
-for _, s in ipairs(settings) do classic = classic and s[1] ~= "place.sanctuary" and s[1] ~= "zone"; end
-check(classic, "and the classic game tells of none, nor of any zone");
+check(string.find(code, "guard our_intel", 1, true) ~= nil and not string.find(code, "@sanctuary", 1, true),
+	"with nobody to go for it waits round the crate");
+-- a setting of the world as last told
+local function world_setting(key)
+	local v;
+	for _, s in ipairs(settings) do if (s[1] == key and s[3] == nil) then v = s[2]; end end
+	return v;
+end
+check(world_setting("zone") == "clear", "and the classic game keeps it out of nowhere");
+f = io.open("bot/trees/survivor.bt");
+text = f and f:read("*a") or "";
+if (f) then f:close(); end
+check(string.find(text, "tree survivor:", 1, true) ~= nil and string.find(text, "do fetch", 1, true) ~= nil
+	and string.find(text, "do escort", 1, true) ~= nil and string.find(text, "do carry_home", 1, true) ~= nil,
+	"bot/trees/survivor.bt: the bots beside the people fetch the crate, bring it home, and go with who has it");
 
 print("\n13. the catalog");
 C = dofile("catalog/core/catalog.lua");
@@ -767,7 +777,8 @@ local function take(pid)
 end
 local function bring(pid) take(pid); at_pid[pid] = HOME; step(0.1); end
 local function crate_dist() return flat(intel[2], {x = 200, y = 256}); end
-local function crate_out() return type(intel[2]) == "number" or intel[2].x < 511; end
+-- out of play it is out of the map: no place on a client's map, nor for a bot
+local function crate_out() return type(intel[2]) == "number" or intel[2].x < 512; end
 -- a new map, with these people on it, at home, and nobody else
 local function new_map(...)
 	for pid in pairs(players) do
@@ -932,6 +943,72 @@ run(30);
 check(told(PID_BROADCAST, "Too late"), "zombie_wave_secs too");
 zombie_wave_secs = 240;
 
+print("\n18a. who joins is told where the game is");
+zombie_build_secs = 90;
+new_map(0);
+check(not told(0, "Wave 1 of 10"), "the first one: the build phase begins with him, and is told to all");
+run(11);
+person(1);
+check(told(1, "10 waves") and told(1, "Wave 1 of 10 in 80 s"), "in the build phase: when the first wave comes");
+check(not told(1, "Lives left"), "and no more than that");
+run(80);
+reset();
+run(40);
+person(2); at_pid[2] = HOME;
+check(told(2, "Wave 1 of 10: the crate is at " .. string.char(65 + math.floor(intel[2].x / 64)) .. 1 + math.floor(intel[2].y / 64)
+	.. ". Bring it home in 200 s!"), "in a wave: which, where its crate is, the seconds left");
+check(told(2, "Lives left: 3"), "and the lives left");
+check(not told(1, "Lives left"), "he alone is told");
+take(2);
+at_pid[2] = AWAY;
+reset();
+person(3); at_pid[3] = HOME;
+check(told(3, "the crate is at " .. string.char(65 + math.floor(AWAY.x / 64)) .. 1 + math.floor(AWAY.y / 64) .. "."),
+	"carried, it is where its carrier is");
+for _ = 1, 210 do at_pid[2] = AWAY; step(1); end
+check(told(PID_BROADCAST, "Lives left: 2"), "(the wave lost)");
+reset();
+person(4); at_pid[4] = HOME;
+check(told(4, "Wave 1 of 10 in ") and not told(4, "the crate is at"), "in a break: when the wave comes, and no crate");
+for _ = 1, 30 do step(1); end
+reset();
+person(5); at_pid[5] = HOME;
+check(told(5, "Lives left: 2"), "a life gone: two left");
+zombie_build_secs = 0;
+
+print("\n18aa. every life of a survivor begins in the sanctuary");
+local spawn_was, lives_seen, outside = on_spawn, 0, 0;
+on_spawn = function(pid, pos)
+	if (spawn_was ~= nil) then spawn_was(pid, pos); end
+	if (players[pid].team == 1) then
+		lives_seen = lives_seen + 1;
+		if (flat(pos, {x = 200, y = 256}) > 8) then outside = outside + 1; end
+	end
+end
+-- as the core's on_join ends
+local function comes(pid, team) person(pid, team); spawn_player(pid, get_spawn_position(pid)); at_pid[pid] = HOME; end
+new_map();
+comes(0, 1);
+comes(1, 2);
+check(lives_seen == 2 and outside == 0, "his first, whichever team he asked for");
+kill(1, 0, 1);
+run(11);
+check(lives_seen == 3 and outside == 0, "after a death between waves");
+zombie_survivor_bots = 2;
+run(1);
+for pid, b in pairs(bots) do if (players[pid].team == 1) then spawn_player(pid, get_spawn_position(pid)); end end
+check(lives_seen == 5 and outside == 0, "a bot's too");
+zombie_survivor_bots = 0;
+run(3);
+kill(1, 0, horde()[1]);
+bring(0);
+check(lives_seen == 6 and players[1].alive and outside == 0, "back as the crate is home");
+run(27);
+kill(1, 0, horde()[1]);
+run(241);
+check(told(PID_BROADCAST, "Too late") and lives_seen >= 8 and outside == 0, "and all of them as a wave is lost");
+on_spawn = spawn_was;
+
 print("\n18b. where a crate may be");
 -- an island of 100 round the sanctuary with a mesa on it of sheer sides and a
 -- beach to the west; across the sea a beach there, and a cliff to the east
@@ -1048,14 +1125,16 @@ local function refused(who, x, y, z) local b, d = may(who, x, y, z); return b ==
 check(refused(digger, 200, 256, 60) and refused(digger, 214, 256, 61) and refused(digger, 214, 256, 3),
 	"a zombie neither builds nor digs in it nor in the ring round it, at any height");
 check(select(2, may(digger, 216, 256, 55)) == true and select(2, may(digger, 183, 256, 55)) == true, "but right beside the ring it digs");
-local b, d = may(0, 200, 256, 60);
+local b, d = may(0, 203, 256, 60);
 check(b == true and d == true, "a survivor builds in the sanctuary, and takes down");
+check(refused(0, 200, 256, 61) and refused(0, 199, 255, 59) and may(0, 200, 256, 58) == true and may(0, 201, 256, 61) == true,
+	"but not where the tent stands, a body high");
 check(refused(0, 214, 256, 60) and refused(0, 209, 256, 20), "and not in the ring: it stays clear");
 b, d = may(0, 216, 256, 49);
 check(b == true and d == true, "past it he builds as anywhere");
-check(refused(nil, 200, 256, 60), "nor does the world (a blast of nobody's) break what is built there");
-protected = 200;
-check(refused(0, 200, 256, 60), "what the mode below protects stays protected in it");
+check(refused(nil, 203, 256, 60), "nor does the world (a blast of nobody's) break what is built there");
+protected = 203;
+check(refused(0, 203, 256, 60), "what the mode below protects stays protected in it");
 protected = nil;
 -- a zombie in it burns
 local h = horde();
@@ -1077,6 +1156,21 @@ for _ = 1, 200 do
 end
 check(out == 0 and next(places, (next(places))) ~= nil, "a survivor spawns in it, standing on its floor");
 local flat_land = land;
+-- the whole disc built full, to the sky: every block a survivor may put
+local cut = gone;
+gone = {};
+land = function(p)
+	return p.z >= FLOOR or (p.x + 0.5 - 200)^2 + (p.y + 0.5 - 256)^2 <= 64 and may_edit_block(0, p, 0) == true;
+end
+local full = 0;
+for x = 192, 207 do for y = 248, 263 do if (is_solid({x = x, y = y, z = FLOOR - 1})) then full = full + 1; end end end
+out = 0;
+for _ = 1, 200 do
+	local p = get_spawn_position(0);
+	if (flat(p, {x = 200, y = 256}) > 8 or p.z ~= HOME.z) then out = out + 1; end
+end
+check(full == 204 and out == 0, "built full of blocks, he still does: in the tent's room");
+gone, land = cut, flat_land;
 land = function(p) return p.z >= 50 or p.z == 57; end
 gone = {}; for x = 180, 220 do for y = 236, 276 do for z = 50, FLOOR - 1 do if (z ~= 57) then gone[vox({x = x, y = y, z = z})] = true; end end end end
 check(get_spawn_position(0).z == HOME.z, "under the roof they built, not on it");
@@ -1090,13 +1184,37 @@ land = function(p) return p.z >= 50 or p.z == 45; end       -- a floor put over 
 for _ = 1, 300 do if (flat(get_spawn_position(digger), {x = 200, y = 256}) <= 16) then inside = inside + 1; end end
 land = flat_land;
 check(inside == 0, "no zombie appears in the clearing");
--- a setting of the world as last told
-local function world_setting(key)
-	local v;
-	for _, s in ipairs(settings) do if (s[1] == key and s[3] == nil) then v = s[2]; end end
-	return v;
+-- what the engine is told of it: the zombies' zone with no entry is the disc,
+-- column for column
+local function shut_as(r)
+	local wrong, boxes = 0, {};
+	for box in string.gmatch(world_setting("zone") .. ";", "([^;]*);") do
+		local x0, y0, x1, y1 = string.match(box, "^%s*(%d+) (%d+) (%d+) (%d+) noentry team 2$");
+		boxes[#boxes + 1] = {tonumber(x0), tonumber(y0), tonumber(x1), tonumber(y1)};
+	end
+	local out = math.ceil(r) + 3;
+	for x = 200 - out, 199 + out do for y = 256 - out, 255 + out do
+		local shut = false;
+		for _, b in ipairs(boxes) do shut = shut or x >= b[1] and x <= b[3] and y >= b[2] and y <= b[4]; end
+		if (shut ~= ((x + 0.5 - 200)^2 + (y + 0.5 - 256)^2 <= r * r)) then wrong = wrong + 1; end
+	end end
+	return wrong == 0, #boxes;
 end
-check(world_setting("place.sanctuary") == nil and world_setting("zone") == nil, "the horde is sent to no sanctuary");
+check(shut_as(8), "the engine is told: no zombie enters the sanctuary, all of it and nothing round it");
+zombie_sanctuary_size = 64;
+new_map(0, 1);
+local whole, n_boxes = shut_as(32);
+check(whole and n_boxes <= 32, "the largest the setup allows too, in no more boxes than the engine holds (" .. n_boxes .. ")");
+zombie_sanctuary_size = 9;
+new_map(0, 1);
+check(shut_as(4.5), "and one of an odd size");
+zombie_sanctuary_size = 16;
+new_map(0, 1);
+zombie_survivor_bots = 2;
+step(1);
+check(on_team(1) == 2 and made[#made].tree == "survivor", "the bots beside the people play the run");
+zombie_survivor_bots = 0;
+step(1);
 zombie_build_secs = 0;
 
 print("\n21. the last wave");
@@ -1137,6 +1255,11 @@ step(1);
 check(#horde() == 20 and get_spawn_time(horde()[1]) == 12345 and get_spawn_position(0).x == 1
 	and may_edit_block(horde()[1], {x = 200, y = 256, z = 50}, 1) == true,
 	"zombie_waves 0, at the next map: the classic game, with no sanctuary");
+zombie_survivor_bots = 1;
+step(1);
+check(world_setting("zone") == "clear" and made[#made].tree == "tdm", "nor any for the engine; and the bots beside the people fight as in tdm");
+zombie_survivor_bots = 0;
+step(1);
 
 mod.on_unload();
 zombie_waves = 10;

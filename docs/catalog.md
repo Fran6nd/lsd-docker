@@ -365,8 +365,11 @@ the map, and they fetch it through the zombies and bring it home.
   each block out until it meets the land. Where the land is high that is a
   pit, with cliffs between the ways. Nothing hurts a survivor in the disc,
   at whatever height: no zombie, no blast, no fall into it, no water that
-  hurts. A zombie in it burns, 25 health a second. Nobody but the survivors
-  builds or digs in the disc, and nobody at all in the ring round it. It
+  hurts. Every survivor, person or bot, begins every life in it. No zombie
+  goes in, or goes for anybody who is in it; one that is in it all the same
+  burns, 25 health a second. Nobody but the survivors builds or digs in the
+  disc, and nobody at all where the tent stands (so that there is always
+  room to spawn) nor in the ring round it. It
   gives nothing by itself: no rounds, no blocks, no health, not at the tent
   either.
 - **The build phase**: `zombie_build_secs` (90) with no zombie at all,
@@ -391,6 +394,8 @@ the map, and they fetch it through the zombies and bring it home.
 - **The break**: after either the zombies drop dead, and the next wave comes
   in `zombie_wave_break` seconds (25). Who dies in the build phase or a
   break is back after `zombie_respawn` seconds (10).
+- **Who joins** is told where the game is: before a wave, when it comes; in
+  one, its number, where the crate is, the seconds and the lives left.
 - **The end**: the last of `zombie_waves` (10) won, the survivors win; no
   life left, the zombies do. The points decide nothing. When the last person
   leaves the game is over, and the next one begins with the next to come.
@@ -403,13 +408,14 @@ while it runs, the classic game is played until the next map. What follows is tr
 Each setup asks whether it is night (`zombie_night`, off): the
 people then have their flashlights, and the zombies need no light. By
 night a survivor can hide (`zombie_night_stealth`, on): the zombies know
-only who shows himself -- a flashlight lit, or a gun firing, and for three
+only who shows himself -- a flashlight lit, a gun firing, or the crate in his hands, and for three
 seconds after -- and go and look where he was last known. Night vision is
 a light nobody else sees, so it shows nobody, until they shoot. It
 asks as well whether the zombies may break blocks (`zombie_dig`, below).
 Two teams on ctf's
 tents. The people's team (`zombie_survivors_name`, "Survivors") is
-people, and `zombie_survivor_bots` bots of tdm's tree beside them (0).
+people, and `zombie_survivor_bots` bots beside them (0): they fetch the crate
+and go with whoever carries it, or fight as in tdm in the classic game.
 The other team is named `zombie_team_name`, "Zombie", and is **bots
 only**: a person who asks for it -- the join, a team change, `/switch`,
 team_balance, a team held and released -- stays a survivor and is told
@@ -458,7 +464,9 @@ round a living survivor, 32 to 160 blocks from him, on land, where no
 survivor sees it whichever way he looks (blocks between them, or past the
 fog). A zombie knows where every living survivor is (the engine's setting
 `knows`): it needs no sight of him to come, walls and the dark do not hide
-him.
+him. A survivor in the sanctuary is out of its reach and nobody to it, until
+he comes out. With nobody to go for the zombies wait round the crate,
+wherever it lies.
 In the classic game zombies come back by the core's timing, and a
 survivor, a person or a bot, `zombie_respawn` seconds (10) after he died.
 A kill of a
