@@ -23,3 +23,8 @@ msgstr "没有人向你提问。"
 msgctxt "command"
 msgid "Answer the question the server has asked you."
 msgstr "回答服务器向你提出的问题。"
+
+#: catalog/libs/ask_player/lib_ask_player.lua
+msgctxt "param"
+msgid "number|key"
+msgstr "编号|键"

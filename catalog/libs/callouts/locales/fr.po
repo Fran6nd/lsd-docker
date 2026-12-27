@@ -650,3 +650,8 @@ msgstr "Possède les renseignements"
 msgctxt "command"
 msgid "Say a gamemode callout to your team (the pie menu sends these)."
 msgstr "Annoncer un message de mode de jeu à son équipe (le menu radial envoie ces messages)."
+
+#: catalog/libs/callouts/lib_callouts.lua
+msgctxt "param"
+msgid "key"
+msgstr "clé"

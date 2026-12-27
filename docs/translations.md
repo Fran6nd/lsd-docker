@@ -287,8 +287,9 @@ l10n_msgn({en = "%(n) bot", en_plural = "%(n) bots"}, count)
 {en = "Open", ctx = "door"}              -- tells two "Open"s apart
 ```
 
-A command's `desc` and a pie menu slice's `label` and `tooltip` are
-picked up the same way. The text must be a literal (or literals joined
+A command's `desc`, the names of its arguments (from its `usage`, or its
+[`params`](developing.md#what-a-command-takes)) and a pie menu slice's
+`label` and `tooltip` are picked up the same way. The text must be a literal (or literals joined
 with `..`): `dev/l10n.lua` reads the source, it does not run it.
 
 Operators' own text in the settings (motd, tips, kick reasons) is a

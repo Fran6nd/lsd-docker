@@ -2,7 +2,9 @@ Upstream LSd modules, patched. Copied over upstream's at every start.
 
   sel.lua      /sel takes corners as numbers, and sel_begin() for
                the editor gamemode. Pending upstream. Its state is the
-               module's own locals.
+               module's own locals. Its commands declare their params
+               (what is a block, a direction, a shape), as /ups does:
+               a field of upstream's local command tables.
   lib_l10n.lua Every message in the player's language: per-script
                gettext catalogs (locales/<lang>.po), messages translated
                per recipient by server_msg and send_chat, /lang. Keeps

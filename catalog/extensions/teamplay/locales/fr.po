@@ -36,6 +36,16 @@ msgid "Nothing to ping: /pingmark needs a position, three numbers, before the re
 msgstr "Rien à signaler : /pingmark veut une position, trois nombres, avant la raison."
 
 #: catalog/extensions/teamplay/lib_teamplay.lua
+msgctxt "param"
+msgid "position"
+msgstr "position"
+
+#: catalog/extensions/teamplay/lib_teamplay.lua
+msgctxt "param"
+msgid "reason"
+msgstr "raison"
+
+#: catalog/extensions/teamplay/lib_teamplay.lua
 msgctxt "command"
 msgid "Ping a position for your team."
 msgstr "Signaler une position à ton équipe."

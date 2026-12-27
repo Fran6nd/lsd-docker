@@ -80,6 +80,16 @@ msgid "You have no %(what): rewards come every %(kills) kills, and with every ca
 msgstr "你没有 %(what)：每 %(kills) 次击杀和每次夺旗都会获得奖励。"
 
 #: catalog/tools/rewards/lib_rewards.lua
+msgctxt "param"
+msgid "name"
+msgstr "名称"
+
+#: catalog/tools/rewards/lib_rewards.lua
+msgctxt "param"
+msgid "target"
+msgstr "目标"
+
+#: catalog/tools/rewards/lib_rewards.lua
 msgctxt "command"
 msgid "Use one of your rewards (they are in your inventory: /inv)."
 msgstr "使用你的一个奖励（它们在你的物品栏里：/inv）。"

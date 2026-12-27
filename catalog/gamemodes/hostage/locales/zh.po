@@ -140,6 +140,11 @@ msgid "%(team) hostage: %(state) (%(dist) blocks from home)"
 msgstr "%(team) 人质：%(state)（距家 %(dist) 格）"
 
 #: catalog/gamemodes/hostage/hostage.lua
+msgctxt "param"
+msgid "action"
+msgstr "操作"
+
+#: catalog/gamemodes/hostage/hostage.lua
 msgctxt "command"
 msgid "Show hostage status, or 'reset' them (needs the hostage cap)."
 msgstr "显示人质状态，或用 'reset' 重置人质（需要 hostage 权限）。"

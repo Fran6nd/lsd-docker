@@ -40,6 +40,50 @@ x86_64, i386 and 32-bit arm but not arm64, so the arm64 image runs
 without seccomp (no_new_privs and the container's isolation remain);
 `lsdctl status` shows which sandbox a server has.
 
+## What a command takes
+
+A command's arguments are described once, for `/help` and for clients
+with the Command Completion extension. Most need nothing but the `usage`
+text they already have:
+
+| in `usage` | is |
+|---|---|
+| `word` | one argument, called that; `player`, `moveplayer` and `toplayer` are players, `password` and `otp` are secret |
+| `[...]` | optional |
+| `on\|off` | a choice of those literals |
+| `<word>`, `<a\|b>` | a placeholder: text, not a literal |
+| `word...` | the rest of the line, last |
+
+What it cannot say -- that `x y z` is a block, that a word has a fixed set
+of values -- the command declares in `params`, which then replaces the
+reading of `usage` (`/help` still prints `usage`):
+
+```lua
+local cmd = {name = "chunk", usage = "box|sphere <perm> [x y z]", desc = "...",
+	params = {
+		{name = "shape", type = "choice", choices = {"box", "sphere"}},
+		{name = "permission"},                          -- text
+		{name = "corner", type = "block", optional = true},
+	}};
+register_command(cmd, mod);
+```
+
+| field | |
+|---|---|
+| `name` | what a prompt calls it, in English; `dev/l10n.lua` puts it in the script's template, in the `param` context |
+| `type` | `text` (the default), `player`, `choice`, `block` (`x y z`, a block), `point` (`x y z`, a point in the world), `ray` (`x y z dx dy dz`) |
+| `choices` | for a `choice`: its values, never translated |
+| `optional` | the command runs without it, and without those after it |
+| `secret` | masked as it is typed; every argument of a `sensitive` command is |
+
+The description only guides the player: the command still gets what was
+typed and checks it. A command that refuses some players in a way of its
+own answers `can_see_command(pid, cmd)` too (`lib_teamplay` does for
+`/pingmark`), and calls `command_completion_refresh(pid)`, where it is
+there, when that answer changes other than by a capability.
+`tests/command_completion_test.lua` holds every usage text of the tree and
+how it is read: a new one is added there.
+
 ## Bots
 
 The bots are made of three pieces, described in `bot/README.md`:

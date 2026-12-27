@@ -410,6 +410,7 @@ local function apply(pid, e, pos)
 end
 
 local cmd = {name = "reward", usage = "[name] [x y z]",
+	params = {{name = "name", optional = true}, {name = "target", type = "point", optional = true}},
 	desc = "Use one of your rewards (they are in your inventory: /inv)."};
 function cmd.func(pid, argv)
 	local e = argv[1] and by_key(argv[1]);

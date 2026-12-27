@@ -21,3 +21,8 @@ msgstr ""
 msgctxt "command"
 msgid "Answer the question the server has asked you."
 msgstr ""
+
+#: catalog/libs/ask_player/lib_ask_player.lua
+msgctxt "param"
+msgid "number|key"
+msgstr ""

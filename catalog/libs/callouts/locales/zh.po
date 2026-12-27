@@ -650,3 +650,8 @@ msgstr "持有情报"
 msgctxt "command"
 msgid "Say a gamemode callout to your team (the pie menu sends these)."
 msgstr "向队友喊出模式呼叫"
+
+#: catalog/libs/callouts/lib_callouts.lua
+msgctxt "param"
+msgid "key"
+msgstr "键"

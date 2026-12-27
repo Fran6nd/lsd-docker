@@ -356,6 +356,7 @@ register_command(cmd, mod);
 -- Spectators can't spade, and spectating is the natural way to build:
 -- you fly to the exact spot. /here drops the mark at your own position.
 local cmd = {name={"here", "mark"}, caps=CAP_BUILD, usage="[x y z]",
+             params={{name="position", type="block", optional=true}},
              desc="Drop a placement mark where you are (or at x y z)."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv == 0 or #argv == 3);
@@ -387,6 +388,8 @@ register_command(cmd, mod);
 -- is placed: a batch that failed half way would leave the placement in a
 -- state its caller could not reason about.
 local cmd = {name="marks", caps=CAP_BUILD, fakepid=true, usage="<x y z> [x y z ...]",
+             params={{name="position", type="block"},
+                     {name="next position", type="block", optional=true}},
              desc="Place one or more placement marks by coordinate."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv >= 3 and #argv % 3 == 0);
@@ -438,7 +441,12 @@ function cmd.func(pid, argv)
 end
 register_command(cmd, mod);
 
+-- The protections, as map_layout's chunks.parse_perm reads them: rw:<team>
+-- with the number of one of the two teams
+local PERMS = {"ro", "rw", "rw:1", "rw:2"};
+
 local cmd = {name="componentperm", caps=CAP_BUILD, usage="ro|rw|rw:<team>",
+             params={{name="permission", type="choice", choices=PERMS}},
              desc="Set protection on the nearest component."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv == 1);
@@ -524,6 +532,8 @@ register_command(cmd, mod);
 --=============================== CHUNKS =============================--
 
 local cmd = {name="chunk", caps=CAP_BUILD, usage="box|cylinder|sphere|circle|rect <perm> [name]",
+             params={{name="shape", type="choice", choices={"box", "cylinder", "sphere", "circle", "rect"}},
+                     {name="permission", type="choice", choices=PERMS}, {name="name", optional=true}},
              desc="Create an authorization chunk from two marks."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv >= 2);
@@ -550,6 +560,7 @@ local function chunk_here(pid)
 end
 
 local cmd = {name="chunkperm", caps=CAP_BUILD, usage="ro|rw|rw:<team>",
+             params={{name="permission", type="choice", choices=PERMS}},
              desc="Set the authorization of the chunk you are standing in."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv == 1);
@@ -598,6 +609,7 @@ end
 register_command(cmd, mod);
 
 local cmd = {name="defaultperm", caps=CAP_ADMIN, fakepid=true, usage="ro|rw|rw:<team>",
+             params={{name="permission", type="choice", choices=PERMS}},
              desc="Who may edit blocks outside every chunk."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv == 1);

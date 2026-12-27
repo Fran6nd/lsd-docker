@@ -23,3 +23,8 @@ msgstr "Nadie te ha preguntado nada."
 msgctxt "command"
 msgid "Answer the question the server has asked you."
 msgstr "Responder a la pregunta que te ha hecho el servidor."
+
+#: catalog/libs/ask_player/lib_ask_player.lua
+msgctxt "param"
+msgid "number|key"
+msgstr "número|clave"

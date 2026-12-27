@@ -650,3 +650,8 @@ msgstr "Tiene la inteligencia"
 msgctxt "command"
 msgid "Say a gamemode callout to your team (the pie menu sends these)."
 msgstr "Decir un aviso del modo de juego a tu equipo (el menú circular los envía)."
+
+#: catalog/libs/callouts/lib_callouts.lua
+msgctxt "param"
+msgid "key"
+msgstr "clave"

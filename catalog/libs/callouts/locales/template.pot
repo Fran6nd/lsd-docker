@@ -648,3 +648,8 @@ msgstr ""
 msgctxt "command"
 msgid "Say a gamemode callout to your team (the pie menu sends these)."
 msgstr ""
+
+#: catalog/libs/callouts/lib_callouts.lua
+msgctxt "param"
+msgid "key"
+msgstr ""

@@ -140,6 +140,11 @@ msgid "%(team) hostage: %(state) (%(dist) blocks from home)"
 msgstr "Заложник команды %(team): %(state) (%(dist) блоков до дома)"
 
 #: catalog/gamemodes/hostage/hostage.lua
+msgctxt "param"
+msgid "action"
+msgstr "действие"
+
+#: catalog/gamemodes/hostage/hostage.lua
 msgctxt "command"
 msgid "Show hostage status, or 'reset' them (needs the hostage cap)."
 msgstr "Показать состояние заложников или сбросить их ('reset'; нужно право hostage)."

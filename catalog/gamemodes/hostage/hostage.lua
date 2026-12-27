@@ -869,6 +869,7 @@ end
 
 -- /hostage [reset] -- status is open to all; reset needs the hostage cap
 local cmd = {name="hostage", fakepid=true, usage="[reset]",
+	params={{name="action", type="choice", choices={"reset"}, optional=true}},
 	desc="Show hostage status, or 'reset' them (needs the hostage cap)."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv <= 1);

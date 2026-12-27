@@ -9,8 +9,9 @@
 --
 -- Every message a script can send is in its own Lua, written the way
 -- lib_l10n reads it: a table with en= (and maybe en_plural=, ctx=), or
--- l10n_msg("..."); and every command's desc = "...", in the "command"
--- context. This finds them -- with a small Lua lexer, not a
+-- l10n_msg("..."); every command's desc = "...", in the "command"
+-- context; and the names of what it takes, from its params or its usage
+-- (command_description), in the "param" context. This finds them -- with a small Lua lexer, not a
 -- pattern, so comments and other strings are not mistaken for one --
 -- and writes them per script:
 --
@@ -25,8 +26,10 @@
 --
 -- xgettext cannot read en= tables, which is why this exists; the files
 -- it writes are ordinary gettext, for any .po editor or msgfmt -c.
-package.path = "catalog/core/?.lua;" .. package.path;
+package.path = "catalog/core/?.lua;catalog/extensions/command_completion/?.lua;"
+	.. package.path;
 local P = require "l10n_po";
+local D = require "command_description";
 
 --=============================== LEXER ==============================--
 
@@ -141,19 +144,40 @@ local function messages(src)
 	local found, skipped = {}, {};
 	local stack = {};
 
+	-- `key` = at token i, a field of the table being read
+	local function field(i, key)
+		local t, before = toks[i], toks[i-1];
+		return t.k == "name" and t.v == key and toks[i+1] and toks[i+1].k == "="
+			and #stack > 0 and before
+			and (before.k == "{" or before.k == "," or before.k == ";");
+	end
+	local function param(p, line)
+		local m = D.name_msg(p);
+		if (m ~= nil) then
+			found[#found+1] = {ctx = m.ctx, msgid = m.en, line = line};
+		end
+	end
+
 	for i, t in ipairs(toks) do
 		if (t.k == "{") then
-			stack[#stack+1] = {line = t.line};
+			-- a command's params = {{name = "..."}, ...}
+			local up = stack[#stack];
+			local list = i > 2 and up ~= nil and field(i - 2, "params");
+			if (list) then up.declares = true; end
+			stack[#stack+1] = {line = t.line, list = list,
+				param = up ~= nil and up.list};
 		elseif (t.k == "}") then
 			local tab = table.remove(stack);
+			if (tab and tab.usage ~= nil and not tab.declares) then
+				for _, p in ipairs(D.parse_usage(tab.usage)) do
+					param(p, tab.usage_line);
+				end
+			end
 			if (tab and tab.en ~= nil) then
 				found[#found+1] = {ctx = tab.ctx, msgid = tab.en,
 					plural = tab.en_plural, line = tab.en_line};
 			end
-		elseif (t.k == "name" and (t.v == "en" or t.v == "en_plural" or t.v == "ctx")
-		        and toks[i+1] and toks[i+1].k == "=" and #stack > 0
-		        and toks[i-1] and (toks[i-1].k == "{" or toks[i-1].k == ","
-		                           or toks[i-1].k == ";")) then
+		elseif (field(i, "en") or field(i, "en_plural") or field(i, "ctx")) then
 			local v = literal(toks, i + 2);
 			local top = stack[#stack];
 			if (v ~= nil) then
@@ -162,9 +186,13 @@ local function messages(src)
 			elseif (t.v == "en") then
 				skipped[#skipped+1] = t.line;
 			end
-		elseif (t.k == "name" and t.v == "desc" and toks[i+1]
-		        and toks[i+1].k == "=" and #stack > 0 and toks[i-1]
-		        and (toks[i-1].k == "{" or toks[i-1].k == "," or toks[i-1].k == ";")) then
+		elseif (field(i, "name") and stack[#stack].param) then
+			local v = literal(toks, i + 2);
+			if (v ~= nil) then param({name = v}, t.line); end
+		elseif (field(i, "usage")) then
+			stack[#stack].usage = literal(toks, i + 2);
+			stack[#stack].usage_line = t.line;
+		elseif (field(i, "desc")) then
 			-- a command's description, shown by /cmds and /help in the
 			-- reader's language (command_cmds, overridden)
 			local v = literal(toks, i + 2);

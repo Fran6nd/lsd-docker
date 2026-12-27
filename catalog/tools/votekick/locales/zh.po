@@ -61,6 +61,11 @@ msgid "Start a vote to kick this player"
 msgstr "发起投票踢出此玩家"
 
 #: catalog/tools/votekick/votekick.lua
+msgctxt "param"
+msgid "player"
+msgstr "玩家"
+
+#: catalog/tools/votekick/votekick.lua
 msgctxt "command"
 msgid "Vote yes on the current votekick."
 msgstr "对当前投票踢人投赞成票。"

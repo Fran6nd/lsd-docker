@@ -24,6 +24,16 @@ msgid "Inventory"
 msgstr "Инвентарь"
 
 #: catalog/tools/inventory/lib_inventory.lua
+msgctxt "param"
+msgid "number or name"
+msgstr "номер или имя"
+
+#: catalog/tools/inventory/lib_inventory.lua
+msgctxt "param"
+msgid "target"
+msgstr "цель"
+
+#: catalog/tools/inventory/lib_inventory.lua
 msgctxt "command"
 msgid "Your inventory: /inv lists it, /inv <number|name> uses one."
 msgstr "Твой инвентарь: /inv показывает его, /inv <номер|имя> использует предмет."

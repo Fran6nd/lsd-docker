@@ -213,7 +213,11 @@ local function corner_arg(pid, cmd, argv, i)
 	};
 end
 
+-- (lsd-docker, PATCHED) here and below, params: what a command takes, for
+-- Command Completion (docs/developing.md)
 local cmd = {name="sel", caps="sel", usage="[x y z [x y z]]",
+             params={{name="first corner", type="block", optional=true},
+                     {name="other corner", type="block", optional=true}},
              desc="Select a box, by aiming at its corners or by naming them."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv == 0 or #argv == 3 or #argv == 6);
@@ -248,7 +252,9 @@ function cmd.func(pid, argv)
 end
 register_command(cmd, mod);
 
-local cmd = {name={"selstart", "sel1"}, caps="sel", usage="[x y z]", desc="Set the start of a selection."};
+local cmd = {name={"selstart", "sel1"}, caps="sel", usage="[x y z]",
+             params={{name="corner", type="block", optional=true}},
+             desc="Set the start of a selection."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv == 0 or #argv == 3);
 
@@ -307,7 +313,9 @@ function cmd.func(pid, argv)
 end
 register_command(cmd, mod);
 
-local cmd = {name={"selend", "sel2"}, caps="sel", usage="[x y z]", desc="Set the end of a selection."};
+local cmd = {name={"selend", "sel2"}, caps="sel", usage="[x y z]",
+             params={{name="corner", type="block", optional=true}},
+             desc="Set the end of a selection."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv == 0 or #argv == 3);
 
@@ -376,7 +384,10 @@ function cmd.func(pid, argv)
 end
 register_command(cmd, mod);
 
-local cmd = {name={"selshape", "selsh"}, caps="sel", usage="shape", desc="Change selection shape."};
+local cmd = {name={"selshape", "selsh"}, caps="sel", usage="shape",
+             params={{name="shape", type="choice",
+                      choices={"box", "cube", "cylinderx", "cylindery", "cylinderz", "fn", "sphere"}}},
+             desc="Change selection shape."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv == 1);
 
@@ -678,6 +689,10 @@ function cmd.func(pid, argv)
 end
 register_command(cmd, mod);
 
+-- (lsd-docker, PATCHED) as the commands taking a direction declare it in
+-- their params, one spelling of each
+local DIRECTIONS = {"+x", "-x", "+y", "-y", "+z", "-z"};
+
 local dirmap = {
 	["-x"]={x=-1, y= 0, z= 0},
 	["+x"]={x= 1, y= 0, z= 0},
@@ -810,13 +825,19 @@ local function do_selcpy(cmd, pid, argv, is_solid, get_map_block_color, forceoff
 	return min, max;
 end
 
-local cmd = {name="selcpy", caps="sel", usage="[times] [direction]", desc="Duplicate the selection in a direction a certain number of times."};
+local cmd = {name="selcpy", caps="sel", usage="[times] [direction]",
+             params={{name="times", optional=true},
+                     {name="direction", type="choice", choices=DIRECTIONS, optional=true}},
+             desc="Duplicate the selection in a direction a certain number of times."};
 function cmd.func(pid, argv)
 	do_selcpy(cmd, pid, argv, is_solid, get_map_block_color);
 end
 register_command(cmd, mod);
 
-local cmd = {name="reselcpy", caps="sel", usage="[times] [direction]", desc="Duplicate the selection in a direction a certain number of times, then select the duplicated area."};
+local cmd = {name="reselcpy", caps="sel", usage="[times] [direction]",
+             params={{name="times", optional=true},
+                     {name="direction", type="choice", choices=DIRECTIONS, optional=true}},
+             desc="Duplicate the selection in a direction a certain number of times, then select the duplicated area."};
 function cmd.func(pid, argv)
 	sel_start[pid], sel_end[pid] = do_selcpy(cmd, pid, argv, is_solid, get_map_block_color);
 end
@@ -1065,7 +1086,11 @@ local flipmap = {
 	["-x"]=true, ["-y"]=true, ["-z"]=true
 };
 
-local cmd = {name="selswiz", caps="sel", usage="x y z", desc="Swizzle the dimensions of the selection around to flip and rotate."};
+local cmd = {name="selswiz", caps="sel", usage="x y z",
+             params={{name="x", type="choice", choices=DIRECTIONS},
+                     {name="y", type="choice", choices=DIRECTIONS},
+                     {name="z", type="choice", choices=DIRECTIONS}},
+             desc="Swizzle the dimensions of the selection around to flip and rotate."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv == 3);
 

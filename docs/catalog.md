@@ -3,7 +3,7 @@
 | category | class | what | examples |
 |---|---|---|---|
 | gamemodes | `Gamemode` | exactly one runs; every one runs the map's layout (map_layout) | tdm, parkour, range, ctf, bots, bots_rewards, onectf, arena, babel, ffa, hostage, zombie, kraken, editor |
-| extensions | `Extension` | protocol extensions; the setup also asks what a client lacking one costs | every extension in the [AoS protocol registry](https://github.com/zerospades/aosprotocol): player_properties, damage_markers, teamplay, pie_menu, night (daytime and flashlight), edit_mode, teams_and_scores, player_limit, message_types, kick_reason (UTF-8 chat is built into LSd); plus silent_player |
+| extensions | `Extension` | protocol extensions; the setup also asks what a client lacking one costs | every extension in the [AoS protocol registry](https://github.com/zerospades/aosprotocol): player_properties, damage_markers, teamplay, pie_menu, command_completion, night (daytime and flashlight), edit_mode, teams_and_scores, player_limit, message_types, kick_reason (UTF-8 chat is built into LSd); plus silent_player |
 | effects/player | `PlayerEffect` | change what a player's own actions do, or what happens around them when triggered; meant to be required by gamemodes, or forced on in setup | railgun, grenade_shotgun, pinning_smg, area_heal, area_hurt, medkit, nightvision, rocket, missile, grenade_launcher, airstrike, ammo_box, area_supply |
 | effects/world | `WorldEffect` | change the map or the match for everybody; same | the_fall |
 | bots | `Bot` | server-side players | guards, battle_bots |
@@ -70,7 +70,7 @@ on a map a script gave more than two teams, one that knows two):
 
 | extension | without it | default |
 |---|---|---|
-| player_properties, damage_markers, pie_menu, night's Flashlight, kick_reason, message_types, silent_player, edit_mode, teamplay | something cosmetic, or a plain fallback | applied |
+| player_properties, damage_markers, pie_menu, command_completion, night's Flashlight, kick_reason, message_types, silent_player, edit_mode, teamplay | something cosmetic, or a plain fallback | applied |
 | night's Daytime and Weather | at night, a black fog instead of real darkness | applied by day, recommended at night |
 | player_limit | see below | required above 32 seats (the default is 255), applied at 32 or fewer |
 | teams_and_scores | the base protocol's two-team scoreboard, with the scores its own packets carry; see [below](#teams-and-scores) | applied; required, whatever the setting, while the map has more than two teams or none (SOLO) |
@@ -788,6 +788,15 @@ pie_menu = [
 	]},
 ]
 ```
+
+The Command Completion extension (`command_completion`, 0x38) tells a
+client the `/commands` its player may run now, with their help and what
+each takes, so it can complete them as they are typed. Every new server
+has it, it has no settings, and it follows by itself: a login adds the
+commands it gives and a logout takes them away, a module loaded or
+unloaded changes its own, and `/lang` re-sends the help. What a player is
+told of is what `/help` shows them. How a script says what its command
+takes is in [Developing](developing.md#what-a-command-takes).
 
 The Edit Mode extension puts a player in edit mode with
 `/editmode [player] [on|off]` (the `editmode` cap). The editor gamemode

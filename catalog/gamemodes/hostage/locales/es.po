@@ -140,6 +140,11 @@ msgid "%(team) hostage: %(state) (%(dist) blocks from home)"
 msgstr "Rehén de %(team): %(state) (a %(dist) bloques de casa)"
 
 #: catalog/gamemodes/hostage/hostage.lua
+msgctxt "param"
+msgid "action"
+msgstr "acción"
+
+#: catalog/gamemodes/hostage/hostage.lua
 msgctxt "command"
 msgid "Show hostage status, or 'reset' them (needs the hostage cap)."
 msgstr "Mostrar el estado de los rehenes, o reiniciarlos con 'reset' (requiere el permiso hostage)."

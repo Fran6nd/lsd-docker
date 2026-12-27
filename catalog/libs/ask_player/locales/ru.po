@@ -23,3 +23,8 @@ msgstr "Тебе пока ничего не задавали."
 msgctxt "command"
 msgid "Answer the question the server has asked you."
 msgstr "Ответить на вопрос, который задал сервер."
+
+#: catalog/libs/ask_player/lib_ask_player.lua
+msgctxt "param"
+msgid "number|key"
+msgstr "номер|ключ"

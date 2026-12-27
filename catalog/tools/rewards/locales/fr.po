@@ -80,6 +80,16 @@ msgid "You have no %(what): rewards come every %(kills) kills, and with every ca
 msgstr "Tu n'as pas de %(what) : une récompense toutes les %(kills) éliminations, et à chaque capture."
 
 #: catalog/tools/rewards/lib_rewards.lua
+msgctxt "param"
+msgid "name"
+msgstr "nom"
+
+#: catalog/tools/rewards/lib_rewards.lua
+msgctxt "param"
+msgid "target"
+msgstr "cible"
+
+#: catalog/tools/rewards/lib_rewards.lua
 msgctxt "command"
 msgid "Use one of your rewards (they are in your inventory: /inv)."
 msgstr "Utiliser une de tes récompenses (elles sont dans ton inventaire : /inv)."

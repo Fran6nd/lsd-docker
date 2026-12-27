@@ -78,6 +78,16 @@ msgid "You have no %(what): rewards come every %(kills) kills, and with every ca
 msgstr ""
 
 #: catalog/tools/rewards/lib_rewards.lua
+msgctxt "param"
+msgid "name"
+msgstr ""
+
+#: catalog/tools/rewards/lib_rewards.lua
+msgctxt "param"
+msgid "target"
+msgstr ""
+
+#: catalog/tools/rewards/lib_rewards.lua
 msgctxt "command"
 msgid "Use one of your rewards (they are in your inventory: /inv)."
 msgstr ""

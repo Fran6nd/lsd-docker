@@ -282,6 +282,7 @@ local function position(argv, from)
 end
 
 local cmd = {name = {"inv", "inventory"}, usage = "[number|name] [x y z]",
+	params = {{name = "number or name", optional = true}, {name = "target", type = "point", optional = true}},
 	desc = "Your inventory: /inv lists it, /inv <number|name> uses one."};
 function cmd.func(pid, argv)
 	local have = holding(pid);

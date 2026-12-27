@@ -1,6 +1,6 @@
 ---
 name: update-translations
-description: Bring every language (fr, es, zh, ru) up to date after scripts gained or reworded messages, so the parity test passes. Use when dev/test.sh fails on l10n parity, after adding/changing any {en = ...} text, a command desc, a pie label, or a callout, or when asked to "update translations".
+description: Bring every language (fr, es, zh, ru) up to date after scripts gained or reworded messages, so the parity test passes. Use when dev/test.sh fails on l10n parity, after adding/changing any {en = ...} text, a command desc or usage, a pie label, or a callout, or when asked to "update translations".
 ---
 
 # Update translations

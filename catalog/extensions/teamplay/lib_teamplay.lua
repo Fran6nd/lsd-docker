@@ -908,6 +908,7 @@ local BAD_POSITION = {en = "Nothing to ping: /pingmark needs a position,"
 	.. " three numbers, before the reason."};
 
 local pingmark = {name = "pingmark", usage = "<x> <y> <z> [reason...]",
+	params = {{name = "position", type = "point"}, {name = "reason", optional = true}},
 	desc = "Ping a position for your team."};
 
 -- No wedges of its own: the pie menu's pings are each gamemode's, from

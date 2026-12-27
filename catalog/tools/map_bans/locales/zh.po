@@ -38,6 +38,11 @@ msgid "Ban a map from this server: the one playing, with no name (and move on)."
 msgstr "在本服务器禁用一张地图：不给名称则为当前地图（并切换到下一张）。"
 
 #: catalog/tools/map_bans/map_bans.lua
+msgctxt "param"
+msgid "map"
+msgstr "地图"
+
+#: catalog/tools/map_bans/map_bans.lua
 msgctxt "command"
 msgid "Take a map off the banned ones."
 msgstr "将一张地图从禁用列表中移除。"

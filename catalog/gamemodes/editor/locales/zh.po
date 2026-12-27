@@ -153,9 +153,29 @@ msgid "Place a component; /place alone lists them, /place <c> shows help."
 msgstr "放置组件；单独输入 /place 列出组件，/place <c> 显示帮助。"
 
 #: catalog/gamemodes/editor/editor.lua
+msgctxt "param"
+msgid "component"
+msgstr "组件"
+
+#: catalog/gamemodes/editor/editor.lua
+msgctxt "param"
+msgid "args"
+msgstr "参数"
+
+#: catalog/gamemodes/editor/editor.lua
+msgctxt "param"
+msgid "position"
+msgstr "位置"
+
+#: catalog/gamemodes/editor/editor.lua
 msgctxt "command"
 msgid "Drop a placement mark where you are (or at x y z)."
 msgstr "在你所在位置（或 x y z 处）放置一个放置标记。"
+
+#: catalog/gamemodes/editor/editor.lua
+msgctxt "param"
+msgid "next position"
+msgstr "下一个位置"
 
 #: catalog/gamemodes/editor/editor.lua
 msgctxt "command"
@@ -173,6 +193,11 @@ msgid "Un-place the component whose block you mark (its blocks stay)."
 msgstr "撤销你所标记方块所属的组件（其方块保留）。"
 
 #: catalog/gamemodes/editor/editor.lua
+msgctxt "param"
+msgid "permission"
+msgstr "权限"
+
+#: catalog/gamemodes/editor/editor.lua
 msgctxt "command"
 msgid "Set protection on the nearest component."
 msgstr "设置最近组件的保护。"
@@ -186,6 +211,16 @@ msgstr "列出已放置的组件及其实时状态。"
 msgctxt "command"
 msgid "Save the map (.vxl) and its layout (.editor.json) to maps/."
 msgstr "将地图（.vxl）及其布局（.editor.json）保存到 maps/。"
+
+#: catalog/gamemodes/editor/editor.lua
+msgctxt "param"
+msgid "name"
+msgstr "名称"
+
+#: catalog/gamemodes/editor/editor.lua
+msgctxt "param"
+msgid "shape"
+msgstr "形状"
 
 #: catalog/gamemodes/editor/editor.lua
 msgctxt "command"

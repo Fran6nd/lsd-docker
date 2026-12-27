@@ -650,3 +650,8 @@ msgstr "У меня разведданные"
 msgctxt "command"
 msgid "Say a gamemode callout to your team (the pie menu sends these)."
 msgstr "Сказать команде игровой призыв (круговое меню отправляет такие призывы)."
+
+#: catalog/libs/callouts/lib_callouts.lua
+msgctxt "param"
+msgid "key"
+msgstr "ключ"

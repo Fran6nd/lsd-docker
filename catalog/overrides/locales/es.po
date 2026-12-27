@@ -39,9 +39,21 @@ msgstr "Mostrar una lista alfabética de todos los comandos."
 
 #: catalog/overrides/command_cmds.lua
 #: lsd/scripts/command_cmds.lua
+msgctxt "param"
+msgid "page"
+msgstr "página"
+
+#: catalog/overrides/command_cmds.lua
+#: lsd/scripts/command_cmds.lua
 msgctxt "command"
 msgid "Filter through the list of commands. Does not parse arguments."
 msgstr "Filtrar la lista de comandos. No analiza argumentos."
+
+#: catalog/overrides/command_cmds.lua
+#: lsd/scripts/command_cmds.lua
+msgctxt "param"
+msgid "pattern"
+msgstr "patrón"
 
 #: catalog/overrides/command_cmds.lua
 #: lsd/scripts/command_cmds.lua
@@ -49,11 +61,37 @@ msgctxt "command"
 msgid "Display the invocation and description of a command."
 msgstr "Mostrar la sintaxis y la descripción de un comando."
 
+#: catalog/overrides/command_cmds.lua
+#: lsd/scripts/command_cmds.lua
+msgctxt "param"
+msgid "command"
+msgstr "comando"
+
 #: catalog/overrides/command_ignore.lua
 #: lsd/scripts/command_ignore.lua
 msgctxt "command"
 msgid "Silence a player."
 msgstr "Silenciar a un jugador."
+
+#: catalog/overrides/command_ignore.lua
+#: lsd/scripts/babel_unlocks.lua
+#: lsd/scripts/bans.lua
+#: lsd/scripts/bans_aliases.lua
+#: lsd/scripts/command_an.lua
+#: lsd/scripts/command_caps.lua
+#: lsd/scripts/command_cli.lua
+#: lsd/scripts/command_ignore.lua
+#: lsd/scripts/command_ip.lua
+#: lsd/scripts/command_kick.lua
+#: lsd/scripts/command_kill.lua
+#: lsd/scripts/command_ping.lua
+#: lsd/scripts/command_pm.lua
+#: lsd/scripts/command_ratio.lua
+#: lsd/scripts/command_switch.lua
+#: lsd/scripts/toggles.lua
+msgctxt "param"
+msgid "player"
+msgstr "jugador"
 
 #: catalog/overrides/command_secspec.lua
 #: lsd/scripts/command_secspec.lua
@@ -70,6 +108,12 @@ msgstr "%(arg) debe ser uno de {%(freqs)} (Hz)"
 #: lsd/scripts/command_ups.lua
 msgid "Current update rate: %(freq) Hz"
 msgstr "Frecuencia de actualización actual: %(freq) Hz"
+
+#: catalog/overrides/command_ups.lua
+#: lsd/scripts/command_ups.lua
+msgctxt "param"
+msgid "freq"
+msgstr "frecuencia"
 
 #: catalog/overrides/command_ups.lua
 #: lsd/scripts/command_ups.lua
@@ -121,6 +165,11 @@ msgstr "Idioma"
 #: catalog/overrides/lib_l10n.lua
 msgid "Show or change the language you read"
 msgstr "Ver o cambiar el idioma en que lees"
+
+#: catalog/overrides/lib_l10n.lua
+msgctxt "param"
+msgid "code|auto"
+msgstr "código|auto"
 
 #: catalog/overrides/map_meta.lua
 #: lsd/scripts/map_meta.lua
@@ -203,9 +252,24 @@ msgid "Couldn't find any block in that cast. You're certain you're not looking a
 msgstr "No se encontró ningún bloque en esa trayectoria. ¿Seguro que no estás mirando al cielo?"
 
 #: catalog/overrides/sel.lua
+msgctxt "param"
+msgid "first corner"
+msgstr "primera esquina"
+
+#: catalog/overrides/sel.lua
+msgctxt "param"
+msgid "other corner"
+msgstr "otra esquina"
+
+#: catalog/overrides/sel.lua
 msgctxt "command"
 msgid "Select a box, by aiming at its corners or by naming them."
 msgstr "Seleccionar una caja, apuntando a sus esquinas o indicándolas."
+
+#: catalog/overrides/sel.lua
+msgctxt "param"
+msgid "corner"
+msgstr "esquina"
 
 #: catalog/overrides/sel.lua
 #: lsd/scripts/sel.lua
@@ -251,6 +315,12 @@ msgstr "Detener una selección."
 
 #: catalog/overrides/sel.lua
 #: lsd/scripts/sel.lua
+msgctxt "param"
+msgid "shape"
+msgstr "forma"
+
+#: catalog/overrides/sel.lua
+#: lsd/scripts/sel.lua
 msgctxt "command"
 msgid "Change selection shape."
 msgstr "Cambiar la forma de la selección."
@@ -262,10 +332,23 @@ msgid "Change \"fn\" selection shape. Does not parse args."
 msgstr "Cambiar la forma de selección \"fn\". No analiza argumentos."
 
 #: catalog/overrides/sel.lua
+#: lsd/scripts/command_exec.lua
+#: lsd/scripts/sel.lua
+msgctxt "param"
+msgid "lua"
+msgstr "lua"
+
+#: catalog/overrides/sel.lua
 #: lsd/scripts/sel.lua
 msgctxt "command"
 msgid "Change selection noise."
 msgstr "Cambiar el ruido de la selección."
+
+#: catalog/overrides/sel.lua
+#: lsd/scripts/sel.lua
+msgctxt "param"
+msgid "noise"
+msgstr "ruido"
 
 #: catalog/overrides/sel.lua
 #: lsd/scripts/sel.lua
@@ -299,6 +382,18 @@ msgstr "Cambiar el color de todos los bloques de una caja."
 
 #: catalog/overrides/sel.lua
 #: lsd/scripts/sel.lua
+msgctxt "param"
+msgid "times"
+msgstr "veces"
+
+#: catalog/overrides/sel.lua
+#: lsd/scripts/sel.lua
+msgctxt "param"
+msgid "direction"
+msgstr "dirección"
+
+#: catalog/overrides/sel.lua
+#: lsd/scripts/sel.lua
 msgctxt "command"
 msgid "Duplicate the selection in a direction a certain number of times."
 msgstr "Duplicar la selección en una dirección un número dado de veces."
@@ -317,9 +412,33 @@ msgstr "Mover la selección, y luego seleccionar el área movida."
 
 #: catalog/overrides/sel.lua
 #: lsd/scripts/sel.lua
+msgctxt "param"
+msgid "x"
+msgstr "x"
+
+#: catalog/overrides/sel.lua
+#: lsd/scripts/sel.lua
+msgctxt "param"
+msgid "y"
+msgstr "y"
+
+#: catalog/overrides/sel.lua
+#: lsd/scripts/sel.lua
+msgctxt "param"
+msgid "z"
+msgstr "z"
+
+#: catalog/overrides/sel.lua
+#: lsd/scripts/sel.lua
 msgctxt "command"
 msgid "Move the selection dist blocks in the direction you're facing, then select the moved area."
 msgstr "Mover la selección dist bloques en la dirección a la que miras, y luego seleccionar el área movida."
+
+#: catalog/overrides/sel.lua
+#: lsd/scripts/sel.lua
+msgctxt "param"
+msgid "dist"
+msgstr "distancia"
 
 #: catalog/overrides/sel.lua
 #: lsd/scripts/sel.lua
@@ -431,9 +550,36 @@ msgid "Create an account."
 msgstr "Crear una cuenta."
 
 #: lsd/scripts/auth.lua
+#: lsd/scripts/bans.lua
+#: lsd/scripts/command_savemap.lua
+msgctxt "param"
+msgid "name"
+msgstr "nombre"
+
+#: lsd/scripts/auth.lua
+msgctxt "param"
+msgid "password"
+msgstr "contraseña"
+
+#: lsd/scripts/auth.lua
 msgctxt "command"
 msgid "Setup TOTP for your account."
 msgstr "Configurar TOTP para tu cuenta."
+
+#: lsd/scripts/auth.lua
+msgctxt "param"
+msgid "algorithm"
+msgstr "algoritmo"
+
+#: lsd/scripts/auth.lua
+msgctxt "param"
+msgid "period"
+msgstr "período"
+
+#: lsd/scripts/auth.lua
+msgctxt "param"
+msgid "digits"
+msgstr "dígitos"
 
 #: lsd/scripts/auth.lua
 msgctxt "command"
@@ -446,9 +592,27 @@ msgid "Finish setting up TOTP for your account."
 msgstr "Terminar de configurar TOTP para tu cuenta."
 
 #: lsd/scripts/auth.lua
+msgctxt "param"
+msgid "otp"
+msgstr "código de un solo uso"
+
+#: lsd/scripts/auth.lua
 msgctxt "command"
 msgid "Set an account's capabilities."
 msgstr "Establecer los permisos de una cuenta."
+
+#: lsd/scripts/auth.lua
+#: lsd/scripts/irc_console.lua
+msgctxt "param"
+msgid "user"
+msgstr "usuario"
+
+#: lsd/scripts/auth.lua
+#: lsd/scripts/bans.lua
+#: lsd/scripts/command_caps.lua
+msgctxt "param"
+msgid "caps"
+msgstr "permisos"
 
 #: lsd/scripts/auth.lua
 msgctxt "command"
@@ -515,6 +679,12 @@ msgid "Paint an image on the babel platform."
 msgstr "Pintar una imagen en la plataforma de Babel."
 
 #: lsd/scripts/babel_heaven.lua
+#: lsd/scripts/emote.lua
+msgctxt "param"
+msgid "image"
+msgstr "imagen"
+
+#: lsd/scripts/babel_heaven.lua
 msgctxt "command"
 msgid "Paint an image on the babel platform regardless of the timer's opinion."
 msgstr "Pintar una imagen en la plataforma de Babel sin importar lo que diga el temporizador."
@@ -579,9 +749,25 @@ msgid "Ban a naughty player."
 msgstr "Banear a un jugador travieso."
 
 #: lsd/scripts/bans.lua
+msgctxt "param"
+msgid "duration"
+msgstr "duración"
+
+#: lsd/scripts/bans.lua
+#: lsd/scripts/bans_aliases.lua
+msgctxt "param"
+msgid "comment"
+msgstr "comentario"
+
+#: lsd/scripts/bans.lua
 msgctxt "command"
 msgid "Ban a naughty player with custom badcaps."
 msgstr "Banear a un jugador travieso con badcaps personalizados."
+
+#: lsd/scripts/bans.lua
+msgctxt "param"
+msgid "badcaps"
+msgstr "restricciones"
 
 #: lsd/scripts/bans.lua
 msgctxt "command"
@@ -592,6 +778,12 @@ msgstr "Banear a un jugador travieso (¿bueno?) con permisos personalizados."
 msgctxt "command"
 msgid "Ban a naughty IPv4 address or CIDR range."
 msgstr "Banear una dirección IPv4 o rango CIDR travieso."
+
+#: lsd/scripts/bans.lua
+#: lsd/scripts/bans_aliases.lua
+msgctxt "param"
+msgid "range"
+msgstr "rango"
 
 #: lsd/scripts/bans.lua
 msgctxt "command"
@@ -607,6 +799,11 @@ msgstr "Banear una dirección IPv4 o rango CIDR travieso (¿bueno?) con permisos
 msgctxt "command"
 msgid "Revoke a given ban ID."
 msgstr "Revocar un ID de baneo dado."
+
+#: lsd/scripts/bans.lua
+msgctxt "param"
+msgid "id"
+msgstr "id"
 
 #: lsd/scripts/bans.lua
 msgctxt "command"
@@ -749,6 +946,14 @@ msgid "Send a message to staff. Does not parse arguments."
 msgstr "Enviar un mensaje al staff. No analiza argumentos."
 
 #: lsd/scripts/command_admin.lua
+#: lsd/scripts/command_pm.lua
+#: lsd/scripts/command_say.lua
+#: lsd/scripts/command_who.lua
+msgctxt "param"
+msgid "msg"
+msgstr "mensaje"
+
+#: lsd/scripts/command_admin.lua
 msgctxt "command"
 msgid "Send a message to staff, but only staff can use it. Does not parse arguments."
 msgstr "Enviar un mensaje al staff, pero solo el staff puede usarlo. No analiza argumentos."
@@ -855,6 +1060,21 @@ msgctxt "command"
 msgid "Get or set the fog color."
 msgstr "Ver o cambiar el color de la niebla."
 
+#: lsd/scripts/command_fog.lua
+msgctxt "param"
+msgid "r"
+msgstr "r"
+
+#: lsd/scripts/command_fog.lua
+msgctxt "param"
+msgid "g"
+msgstr "v"
+
+#: lsd/scripts/command_fog.lua
+msgctxt "param"
+msgid "b"
+msgstr "a"
+
 #: lsd/scripts/command_ip.lua
 msgid "%(name): %(addr)"
 msgstr "%(name): %(addr)"
@@ -895,6 +1115,11 @@ msgstr "Desregistrar todos los módulos."
 msgctxt "command"
 msgid "Reload all registered modules."
 msgstr "Recargar todos los módulos registrados."
+
+#: lsd/scripts/command_modutils.lua
+msgctxt "param"
+msgid "module"
+msgstr "módulo"
 
 #: lsd/scripts/command_modutils.lua
 msgctxt "command"
@@ -983,6 +1208,11 @@ msgctxt "command"
 msgid "Move a player (or you) to a different team."
 msgstr "Mover a un jugador (o a ti) a otro equipo."
 
+#: lsd/scripts/command_switch.lua
+msgctxt "param"
+msgid "team"
+msgstr "equipo"
+
 #: lsd/scripts/command_tp.lua
 msgid "You have gone nowhere successfully."
 msgstr "Has ido a ninguna parte con éxito."
@@ -991,6 +1221,16 @@ msgstr "Has ido a ninguna parte con éxito."
 msgctxt "command"
 msgid "Teleport one player (or you) to a different player."
 msgstr "Teletransportar a un jugador (o a ti) hasta otro jugador."
+
+#: lsd/scripts/command_tp.lua
+msgctxt "param"
+msgid "moveplayer"
+msgstr "jugador a mover"
+
+#: lsd/scripts/command_tp.lua
+msgctxt "param"
+msgid "toplayer"
+msgstr "jugador de destino"
 
 #: lsd/scripts/command_version.lua
 msgid "Running %(server_name) commit %(commit)"
@@ -1144,6 +1384,11 @@ msgid "Link an auth account to an IRC nick."
 msgstr "Vincular una cuenta a un nick de IRC."
 
 #: lsd/scripts/irc_console.lua
+msgctxt "param"
+msgid "nick"
+msgstr "apodo"
+
+#: lsd/scripts/irc_console.lua
 msgctxt "command"
 msgid "Unlink an auth account from IRC."
 msgstr "Desvincular una cuenta de IRC."
@@ -1162,6 +1407,11 @@ msgstr "Listar la cola de mapas predeterminada."
 msgctxt "command"
 msgid "Append a map to the temporary map queue."
 msgstr "Añadir un mapa a la cola temporal de mapas."
+
+#: lsd/scripts/map_queue.lua
+msgctxt "param"
+msgid "path"
+msgstr "ruta"
 
 #: lsd/scripts/map_queue.lua
 msgctxt "command"
@@ -1264,6 +1514,11 @@ msgstr "Necesitas el permiso %(cap) para fijar el límite de tiempo."
 msgctxt "command"
 msgid "Print or set the time remaining until the game ends."
 msgstr "Ver o fijar el tiempo que queda hasta el final de la partida."
+
+#: lsd/scripts/time_limit.lua
+msgctxt "param"
+msgid "new_time"
+msgstr "nuevo tiempo"
 
 #: lsd/scripts/toggles.lua
 msgid "Added %(cap) to %(name)"

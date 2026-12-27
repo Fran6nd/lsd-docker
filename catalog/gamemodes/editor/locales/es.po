@@ -153,9 +153,29 @@ msgid "Place a component; /place alone lists them, /place <c> shows help."
 msgstr "Colocar un componente; /place solo los lista, /place <c> muestra la ayuda."
 
 #: catalog/gamemodes/editor/editor.lua
+msgctxt "param"
+msgid "component"
+msgstr "componente"
+
+#: catalog/gamemodes/editor/editor.lua
+msgctxt "param"
+msgid "args"
+msgstr "argumentos"
+
+#: catalog/gamemodes/editor/editor.lua
+msgctxt "param"
+msgid "position"
+msgstr "posición"
+
+#: catalog/gamemodes/editor/editor.lua
 msgctxt "command"
 msgid "Drop a placement mark where you are (or at x y z)."
 msgstr "Poner una marca de colocación donde estás (o en x y z)."
+
+#: catalog/gamemodes/editor/editor.lua
+msgctxt "param"
+msgid "next position"
+msgstr "posición siguiente"
 
 #: catalog/gamemodes/editor/editor.lua
 msgctxt "command"
@@ -173,6 +193,11 @@ msgid "Un-place the component whose block you mark (its blocks stay)."
 msgstr "Deshacer la colocación del componente cuyo bloque marques (sus bloques se quedan)."
 
 #: catalog/gamemodes/editor/editor.lua
+msgctxt "param"
+msgid "permission"
+msgstr "permiso"
+
+#: catalog/gamemodes/editor/editor.lua
 msgctxt "command"
 msgid "Set protection on the nearest component."
 msgstr "Fijar la protección del componente más cercano."
@@ -186,6 +211,16 @@ msgstr "Listar los componentes colocados y su estado actual."
 msgctxt "command"
 msgid "Save the map (.vxl) and its layout (.editor.json) to maps/."
 msgstr "Guardar el mapa (.vxl) y su disposición (.editor.json) en maps/."
+
+#: catalog/gamemodes/editor/editor.lua
+msgctxt "param"
+msgid "name"
+msgstr "nombre"
+
+#: catalog/gamemodes/editor/editor.lua
+msgctxt "param"
+msgid "shape"
+msgstr "forma"
 
 #: catalog/gamemodes/editor/editor.lua
 msgctxt "command"
