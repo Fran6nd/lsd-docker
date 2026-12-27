@@ -125,8 +125,20 @@ local restocks = {};
 function server.restock(pid) players[pid].hp = 100; restocks[pid] = (restocks[pid] or 0) + 1; end
 function server.tick() end
 function server.after_map_altered() end       -- lib_ctf's
+local function hurt(pid, hp, ktype, by)
+	players[pid].hp = (players[pid].hp or 100) - hp;
+	if (players[pid].hp <= 0) then kill(pid, ktype, by); end
+end
+function server.damage_player(pid, hp, ktype, by) hurt(pid, hp, ktype, by); end
+function server.damage_player_directional(pid, hp, pos, ktype, by) hurt(pid, hp, ktype, by); end
+-- the waves' sections keep a map
+local on_rm, on_cull, on_map_done = function() return 0; end, function() end, function() end;
+function server.block_action_rm(pos) return on_rm(pos); end
+function server.block_action_cull() on_cull(); end
+function server.finish_cull() end
+function server.block_action() end
 function server.on_disconnect(pid) end
-function server.finish_map_load() end
+function server.finish_map_load() on_map_done(); end
 function server.pickup_intel(pid) core[#core + 1] = {"pickup", pid}; end
 function server.send_connected_players(pid) core[#core + 1] = {"existing", pid}; end
 function server.send_state(pid) core[#core + 1] = {"state", pid}; end
@@ -162,6 +174,7 @@ load_mod("catalog/libs/team_lock/lib_team_lock.lua");
 load_mod("catalog/extensions/teams_and_scores/lib_teams_and_scores.lua");
 zombie_waves = 0;     -- sections 1 to 14 are the classic game's; the waves are 15 on
 load_mod("catalog/libs/resupply/lib_resupply.lua");
+package.loaded.lib_bulk_destroy = load_mod("lsd/scripts/lib_bulk_destroy.lua");
 local mod = load_mod("catalog/gamemodes/zombie/zombie.lua");
 
 --============================= HELPERS ==============================--
@@ -670,15 +683,33 @@ check(listed == 1 and unlisted == 1, "and the scoreboard is the same on it");
 
 --============================= THE WAVES ============================--
 -- lib_ctf's tent, lib_botlink's level, and the core's health and restock
-local tent = {x = 200, y = 256, z = 50};
+local tent, put_tent = {x = 200, y = 256, z = 50}, {x = 200, y = 256};
 function get_tentloc() return {tent, {x = 440, y = 256, z = 50}}; end
+function move_tent(team, pos) if (team == 1) then tent = pos; end end
 local walls = {};          -- lib_block_filter's: "x y z" -> the team that built it
 function block_team(x, y, z) return walls[x .. " " .. y .. " " .. z]; end
 local level_of = {};
 function botlink_level(pid, level) level_of[pid] = level; return level; end
 function get_hp(pid) return players[pid].hp or 100; end
 function set_hp(pid, hp) players[pid].hp = hp; end
-is_solid = function(p) return p.z >= 50; end      -- flat land, at the tent's level
+-- the map: `land`, less the voxels gone, which a new map has again
+local land = function(p) return p.z >= 50; end    -- flat, at the tent's level
+local gone, edits_as_server, culled, map_done = {}, 0, 0, 0;
+local function vox(p) return (p.z * 512 + p.y) * 512 + p.x; end
+is_solid = function(p) return p.z >= 63 or (p.z >= 0 and land(p) and not gone[vox(p)]); end
+local serving = false;
+function server_edit(fn, ...) serving = true; fn(...); serving = false; end   -- lib_block_filter's
+function get_anon_pid() return 255; end
+function set_block_color() end
+on_rm = function(pos)
+	if (not is_solid(pos)) then return 0; end
+	assert(serving and pos.z < 63 and map_done == 0, "cut as the server, over the bottom, before the map is given out");
+	gone[vox(pos)] = true;
+	edits_as_server = edits_as_server + 1;
+	return 1;
+end
+on_cull = function() culled = culled + 1; end
+on_map_done = function() map_done = map_done + 1; end
 function get_floor(p)
 	for z = p.z, 63 do if (is_solid({x = p.x, y = p.y, z = z})) then return z; end end
 	return 64;
@@ -691,7 +722,7 @@ function botlink_add(opts)      -- a bot spawns where the chain says, as lib_bot
 	if (pid ~= nil) then level_of[pid] = opts.level; at_pid[pid] = get_spawn_position(pid); end
 	return pid;
 end
-local HOME = {x = 200.5, y = 256.5, z = 50 - 2.251};     -- in the sanctuary
+local HOME = {x = 200.5, y = 256.5, z = 64 - 2.251};     -- in the sanctuary, on the bottom of the map
 local AWAY = {x = 300.5, y = 256.5, z = 50 - 2.251};     -- and not
 local function horde()
 	local list = {};
@@ -721,6 +752,8 @@ local function new_map(...)
 	for pid in pairs(players) do
 		if (bots[pid] == nil) then on_disconnect(pid); players[pid] = nil; end
 	end
+	gone, edits_as_server, culled, map_done = {}, 0, 0, 0;
+	tent = {x = put_tent.x, y = put_tent.y, z = 50};         -- as ctf puts it
 	finish_map_load();
 	captured = nil;
 	reset();
@@ -734,7 +767,7 @@ run(300);
 check(#horde() == 0 and captured == nil and not told(PID_BROADCAST, "Build phase"),
 	"nobody there: no game, however long");
 new_map(0);
-check(told(0, "10 waves"), "who joins is told what he defends");
+check(told(0, "10 waves"), "who joins is told what awaits him");
 step(1);
 check(told(PID_BROADCAST, "Build phase: 90 s"), "with the first person the build phase begins, and is told");
 check(on_team(2) == 0, "with no zombie, not a dead one either: those of the game before are sent away");
@@ -828,7 +861,8 @@ run(30);
 kill(horde()[1], 0, 0);
 run(30);
 check(at_pid[horde()[1]] == STUCK, "a kill begins the count again");
-at_pid[horde()[1]] = {x = HOME.x + 2, y = HOME.y, z = HOME.z};
+at_pid[0] = AWAY;
+at_pid[horde()[1]] = {x = AWAY.x + 2, y = AWAY.y, z = AWAY.z};
 run(100);
 check(at_pid[horde()[2]] == STUCK, "a zombie in reach of a survivor: nobody is moved");
 new_map(0);
@@ -841,7 +875,53 @@ run(62);
 check(at_pid[horde()[1]] ~= STUCK, "but not for ever");
 zombie_wave_size, zombie_build_secs = 15, 90;
 
-print("\n19. the sanctuary");
+print("\n19. the sanctuary: cleared to the sky as the map loads, before anybody has it");
+-- a rock hung over it, a wall of the map's through it, and land 13 over the bottom
+land = function(p)
+	return p.z >= 50 or (p.x == 205 and p.z >= 30) or (p.z == 10 and math.abs(p.x - 200) < 40 and math.abs(p.y - 256) < 40);
+end
+-- how many voxels stand over the bottom in the disc of that radius round x, y
+local function standing(x0, y0, r)
+	local n = 0;
+	for x = x0 - r - 1, x0 + r do for y = y0 - r - 1, y0 + r do
+		if ((x + 0.5 - x0)^2 + (y + 0.5 - y0)^2 <= r * r) then
+			for z = 0, 62 do if (is_solid({x = x, y = y, z = z})) then n = n + 1; end end
+		end
+	end end
+	return n;
+end
+new_map(0, 1);
+check(standing(200, 256, 16) == 0 and is_solid({x = 200, y = 256, z = 63}),
+	"nothing over the bottom of the map in the sanctuary and eight blocks round it, up to the sky");
+check(is_solid({x = 200 + 12, y = 256 + 12, z = 50}) and standing(200, 256, 18) > 0, "and the land goes on past that");
+check(culled == edits_as_server and culled > 0, "what hung on it is left to the server's collapse");
+check(map_done == 1, "then the map is given to the clients and the bots");
+check(tent.x == 200 and tent.y == 256 and tent.z == 63, "the tent on its floor, where it stood");
+-- a man's walk: up a block as he goes, two with a jump, out of the water too
+local function walks_out(dx, dy)
+	local x, y, feet = 200 + (dx < 0 and -16 or dx * 15), 256 + (dy < 0 and -16 or dy * 15), 64;
+	for _ = 1, 40 do
+		x, y = x + dx, y + dy;
+		local top = get_floor({x = x, y = y, z = 11});        -- under the rock
+		if (top == 63) then top = 64; end
+		if (feet - top > 2) then return false; end
+		feet = top;
+	end
+	return feet == 50;
+end
+check(walks_out(1, 0) and walks_out(-1, 0) and walks_out(0, 1) and walks_out(0, -1), "a way out on each side, up onto the land");
+check(not walks_out(1, 1), "(and cliffs elsewhere)");
+put_tent = {x = 5, y = 509};
+new_map(0);
+check(tent.x == 16 and tent.y == 496 and standing(16, 496, 16) == 0, "by the map's edge: kept whole inside the map");
+put_tent = {x = 200, y = 256};
+zombie_sanctuary_size, zombie_sanctuary_margin = 6, 0;
+new_map(0);
+check(standing(200, 256, 3) == 0 and standing(200, 256, 8) > 0, "its size and the clear ring's width are settings");
+zombie_sanctuary_size, zombie_sanctuary_margin = 16, 8;
+
+print("\n20. the sanctuary: what may be done there");
+land = function(p) return p.z >= 50; end
 new_map(0, 1);
 step(1);
 players[0].hp, players[1].hp = 40, 40;
@@ -858,137 +938,74 @@ restock(1);
 check(players[1].hp == 100, "a restock anywhere else is the core's");
 run(20);
 local digger = horde()[1];
-check(digger ~= nil and may_edit_block(digger, {x = 196, y = 252, z = 50}, 1) == false
-	and may_edit_block(digger, {x = 203, y = 259, z = 60}, 1) == false
-	and may_edit_block(digger, {x = 200, y = 256, z = 20}, 1) == false, "a zombie digs none of the map's blocks in its eight across, at any height");
-walls["196 252 47"] = 1;
-check(may_edit_block(digger, {x = 196, y = 252, z = 47}, 1) == true, "but what a player built in it, it does: nobody is safe walled in");
-check(may_edit_block(digger, {x = 197, y = 252, z = 47}, 1) == false, "that block, and not the one beside it");
-walls["196 252 47"] = nil;
-check(may_edit_block(digger, {x = 195, y = 256, z = 50}, 1) == true and may_edit_block(digger, {x = 204, y = 256, z = 50}, 1) == true,
-	"and may dig right beside it");
-check(may_edit_block(0, {x = 200, y = 256, z = 50}, 1) == true and may_edit_block(0, {x = 200, y = 256, z = 49}, 0) == true,
-	"a survivor builds and digs in it");
-zombie_sanctuary_size = 20;
-check(may_edit_block(digger, {x = 195, y = 256, z = 50}, 1) == false, "its size is a setting");
-zombie_sanctuary_size = 8;
+local function safe_at(pos)
+	at_pid[0], players[0].hp = pos, 100;
+	damage_player(0, 50, 0, digger);
+	damage_player_directional(0, 50, AWAY, 2, digger);
+	damage_player(0, 10, 4, 0);
+	return players[0].hp == 100;
+end
+check(safe_at(HOME), "nothing hurts who is in it: no blow, no blast, no fall, no water");
+check(safe_at({x = 207.5, y = 256.5, z = 20}), "to its edge, and at every height");
+at_pid[0], players[0].hp = {x = 208.5, y = 256.5, z = HOME.z}, 100;
+damage_player(0, 30, 0, digger);
+check(players[0].hp == 70, "a step out of it he is hurt as anywhere");
+at_pid[0] = HOME;
+damage_player(0, -10, 0, 0);
+check(players[0].hp == 80, "in it what gives health still does");
+local function may(who, x, y, z) return may_edit_block(who, {x = x, y = y, z = z}, 0), may_edit_block(who, {x = x, y = y, z = z}, 1); end
+local function refused(who, x, y, z) local b, d = may(who, x, y, z); return b == false and d == false; end
+check(refused(digger, 200, 256, 60) and refused(digger, 214, 256, 61) and refused(digger, 214, 256, 3),
+	"a zombie neither builds nor digs in it nor in the ring round it, at any height");
+check(select(2, may(digger, 216, 256, 55)) == true and select(2, may(digger, 183, 256, 55)) == true, "but right beside the ring it digs");
+local b, d = may(0, 200, 256, 60);
+check(b == true and d == true, "a survivor builds in the sanctuary, and takes down");
+check(refused(0, 214, 256, 60) and refused(0, 209, 256, 20), "and not in the ring: it stays clear");
+b, d = may(0, 216, 256, 49);
+check(b == true and d == true, "past it he builds as anywhere");
+check(refused(nil, 200, 256, 60), "nor does the world (a blast of nobody's) break what is built there");
+protected = 200;
+check(refused(0, 200, 256, 60), "what the mode below protects stays protected in it");
+protected = nil;
+-- a zombie in it burns
+local h = horde();
+park(h, AWAY);
+at_pid[1] = HOME;
+at_pid[h[1]], players[h[1]].hp = HOME, 100;
+at_pid[h[2]], players[h[2]].hp = {x = 214.5, y = 256.5, z = HOME.z}, 100;
+local score_then = scores_team(1);
+step(1);
+check(players[h[1]].hp == 75 and players[h[2]].hp == 100, "a zombie in the sanctuary burns, one in the ring does not");
+run(3);
+check(not players[h[1]].alive and scores_team(1) == score_then, "four seconds and it is dead, no point to anybody");
+-- where the survivors come back
 local out, places = 0, {};
 for _ = 1, 200 do
 	local p = get_spawn_position(0);
-	if (p.x < 196 or p.x >= 204 or p.y < 252 or p.y >= 260 or p.z ~= 50 - 2.251) then out = out + 1; end
+	if (flat(p, {x = 200, y = 256}) > 8 or p.z ~= HOME.z) then out = out + 1; end
 	places[p.x .. " " .. p.y] = true;
 end
-check(out == 0 and next(places, (next(places))) ~= nil, "a survivor spawns in it, standing on its floor");
-is_solid = function(p) return p.z >= 50 or p.z == 44; end
-check(get_spawn_position(0).z == 50 - 2.251, "under the roof they built, not on it");
-is_solid = function(p) return p.z >= 50 or (p.z >= 20 and p.x < 250); end
-check(get_spawn_position(0).x == 1, "no room in it at all: the tent's own spawn");
-is_solid = function(p) return p.z >= 50; end
+check(out == 0 and next(places, (next(places))) ~= nil, "a survivor spawns in it, standing on the bottom of the map");
+local flat_land = land;
+land = function(p) return p.z >= 50 or p.z == 58; end
+gone = {}; for x = 180, 220 do for y = 236, 276 do for z = 50, 62 do if (z ~= 58) then gone[vox({x = x, y = y, z = z})] = true; end end end end
+check(get_spawn_position(0).z == HOME.z, "under the roof they built, not on it");
+gone = {}; for x = 180, 220 do for y = 236, 276 do for z = 50, 61 do if (z ~= 58) then gone[vox({x = x, y = y, z = z})] = true; end end end end
+check(get_spawn_position(0).z == 62 - 2.251, "on the floor they built, where there is one");
+land = flat_land;
 players[0].alive, players[1].alive = false, false;
 local far = 0;
 for _ = 1, 100 do far = math.max(far, flat(get_spawn_position(digger), HOME)); end
 check(far <= 162, "nobody alive: the zombies come round the sanctuary");
 players[0].alive, players[1].alive = true, true;
-
-print("\n20. the sanctuary overrun");
-new_map(0, 1);
-zombie_build_secs = 0;
-run(2);
-park(horde(), AWAY);
-reset();
-run(5);
-check(not told(PID_BROADCAST, "outnumber"), "no zombie in it: nothing said");
-local h = horde();
-park({h[1], h[2]}, HOME);
-run(20);
-check(not told(PID_BROADCAST, "outnumber") and captured == nil, "two against two: not outnumbered");
-at_pid[h[3]] = HOME;
-step(1);
-check(told(PID_BROADCAST, "Lost in 15 s"), "three against two: everybody is told how long is left");
-run(5);
-check(told(PID_BROADCAST, "Lost in 10 s"), "and again as it runs");
-run(7);
-check(told(PID_BROADCAST, "Lost in 3 s") and captured == nil, "each of the last seconds");
-at_pid[h[3]] = AWAY;
-step(1);
-check(told(PID_BROADCAST, "The sanctuary holds"), "one leaves: it holds, and that is told");
-reset();
-run(20);
-check(captured == nil and #L.chat == 0, "for good");
-at_pid[h[3]] = HOME;
-run(14);
-check(captured == nil, "the count begins again from the start");
-at_pid[h[3]] = AWAY;
-run(6);
-players[0].alive, players[1].alive = false, false;
-at_pid[h[2]] = AWAY;
-reset();
-step(1);
-check(told(PID_BROADCAST, "Lost in"), "the dead do not count: one zombie in an empty sanctuary outnumbers them");
-run(16);
-check(captured ~= nil and captured.win == true and players[captured.pid].team == 2 and told(PID_BROADCAST, "Zombie wins"),
-	"fifteen seconds of it: the zombies win, by the core's winning capture");
-captured = nil;
-run(30);
-check(captured == nil, "once");
-
-print("\n20b. where the horde marches with nobody to go for");
--- a setting of the world as last told, and how often it was
+-- a setting of the world as last told
 local function world_setting(key)
-	local v, n = nil, 0;
-	for _, s in ipairs(settings) do if (s[1] == key and s[3] == nil) then v, n = s[2], n + 1; end end
-	return v, n;
+	local v;
+	for _, s in ipairs(settings) do if (s[1] == key and s[3] == nil) then v = s[2]; end end
+	return v;
 end
-local place, said = world_setting("place.sanctuary");
-check(place == "200.0 256.0 47.75", "the engine is told where the sanctuary is, at a man's eye there (" .. tostring(place) .. ")");
-check(said == 1, "once, while it does not move");
-tent.z = 52;
-step(1);
-check(world_setting("place.sanctuary") == "200.0 256.0 49.75", "again when the tent goes down with its ground");
-tent.z = 50;
-step(1);
-local function zone_told() return world_setting("zone"); end
-check(zone_told() == "196 252 203 259 z 50 63 nodig team 2", "and what no zombie can dig in it, the map's ground there (" .. tostring(zone_told()) .. ")");
--- a wall of the map's three high along its first column, one block of it a player's
-is_solid = function(p) return p.z >= 50 or (p.x == 196 and p.z >= 47); end
-walls["196 255 48"] = 1;
-local _, before_wall = zone_told();
-step(1);
-check(select(2, zone_told()) == before_wall, "not looked at again while no block changes");
-after_map_altered();
-step(1);
-local zones = {};
-for one in string.gmatch(zone_told(), "[^;]+") do zones[#zones + 1] = one; end
-local function in_zone(x, y, z)
-	local n = 0;
-	for _, one in ipairs(zones) do
-		local x0, y0, x1, y1, z0, z1 = string.match(one, "(%d+) (%d+) (%d+) (%d+) z (%d+) (%d+) nodig team 2");
-		if (x >= tonumber(x0) and x <= tonumber(x1) and y >= tonumber(y0) and y <= tonumber(y1)
-			and z >= tonumber(z0) and z <= tonumber(z1)) then n = n + 1; end
-	end
-	return n;
-end
-local wrong = 0;
-for x = 194, 205 do
-	for y = 250, 261 do
-		for z = 40, 62 do
-			local core = x >= 196 and x <= 203 and y >= 252 and y <= 259;
-			local want = core and is_solid({x = x, y = y, z = z}) and block_team(x, y, z) == nil and 1 or 0;
-			if (in_zone(x, y, z) ~= want) then wrong = wrong + 1; end
-		end
-	end
-end
-check(wrong == 0 and #zones <= 6, "a wall of the map's too, round the block a player built in it: each voxel as the server has it (" .. #zones .. " boxes)");
-is_solid = function(p) return p.z >= 50 or (p.x >= 196 and p.x <= 203 and (p.x + p.y + p.z) % 2 == 0 and p.z >= 30); end
-after_map_altered();
-step(1);
-zones = {};
-for one in string.gmatch(zone_told(), "[^;]+") do zones[#zones + 1] = one; end
-check(#zones == 32 and in_zone(200, 256, 60) > 0, "never more boxes than the engine holds, the largest kept");
-is_solid = function(p) return p.z >= 50; end
-walls["196 255 48"] = nil;
-after_map_altered();
-step(1);
+check(world_setting("place.sanctuary") == nil and world_setting("zone") == nil, "the horde is sent to no sanctuary");
+zombie_build_secs = 0;
 
 print("\n21. the last wave");
 zombie_waves = 2;
@@ -1025,11 +1042,15 @@ check(#horde() == 20 and get_spawn_time(horde()[1]) == 12345 and get_spawn_posit
 	and may_edit_block(horde()[1], {x = 200, y = 256, z = 50}, 1) == true,
 	"zombie_waves 0, at the next map: the classic game, with no sanctuary");
 
-check(world_setting("place.sanctuary") == "" and zone_told() == "clear",
-	"and the engine told there is none");
+mod.on_unload();
+zombie_waves = 10;
+mod.on_load();
+person(0);
+step(1);
+check(told(0, "best score") and edits_as_server == 0, "loaded onto a map already out: the classic game, and nothing cut, until the next");
 
 print("\n22. the setup asks for them");
-check(defaults.zombie_waves == 10 and defaults.zombie_build_secs == 90 and defaults.zombie_sanctuary_size == 8,
+check(defaults.zombie_waves == 10 and defaults.zombie_build_secs == 90 and defaults.zombie_sanctuary_size == 16,
 	"the waves, the time to build and the sanctuary's size");
 
 L.clean(check);

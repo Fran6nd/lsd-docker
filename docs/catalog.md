@@ -353,16 +353,25 @@ People against a horde: `lsdctl gamemode zombie`, `zombie` in the quick
 setup, or `lsdctl play zombie random 30 night` for a casual game against up to 30
 at once in the dark.
 
-The survivors spawn in one **sanctuary** and defend it against
-**waves** of zombies.
+The survivors spawn in one **sanctuary** and fight **waves** of zombies
+from it.
 
-- **The sanctuary** is the square of `zombie_sanctuary_size` (8) blocks
-  round their tent, at every height. In it a survivor is restocked every
+- **The sanctuary** is a disc `zombie_sanctuary_size` (16) blocks across,
+  where their tent was, on the bottom of the map: level 63, which nothing
+  digs under. As the map loads, before anybody is sent it, everything over
+  the disc and `zombie_sanctuary_margin` (8) blocks round it is taken away,
+  up to the sky, and a way out is cut on each of its four sides, a slope of
+  a block up each block out until it meets the land (its first step takes a
+  jump). Where the land is high that is a pit, with cliffs between the ways.
+  The bottom is under a shallow water: a man wades there, at two thirds of
+  his speed, and the client lets nobody put a block straight on it.
+  Nothing hurts a survivor in the disc, at whatever height: no zombie, no
+  blast, no fall into it, no water that hurts. A zombie in it burns, 25
+  health a second. Nobody but the survivors builds or digs in the disc, and
+  nobody at all in the ring round it. In it a survivor is restocked every
   8 s and healed slowly (`zombie_sanctuary_heal`, 3 health every
   `zombie_sanctuary_heal_secs`, 3): no restock there gives the health
-  back at once. No zombie can dig the map's own blocks there; what the
-  players build, in it or outside, is dug as below, so nobody is safe
-  walled in. The dead come back in it, after `zombie_respawn` seconds (10) and
+  back at once. The dead come back in it, after `zombie_respawn` seconds (10) and
   `zombie_respawn_growth` (2) more for each wave past the first.
 - **The build phase**: `zombie_build_secs` (90) with no zombie at all,
   from the coming of the first person; told as it begins, at 30 s and at
@@ -378,19 +387,15 @@ The survivors spawn in one **sanctuary** and defend it against
   and the next comes in `zombie_wave_break` seconds (25). Zombies stuck
   out of everybody's reach do not hold a wave up: with fewer than 4 left
   and none killed or near a survivor for 45 s (120 s with more left), they
-  are put down again near the sanctuary. A zombie that knows of nobody --
-  all dead, or hidden by night -- marches on the sanctuary and stays in it,
-  through what was built round it if it may dig.
+  are put down again near the sanctuary.
 - **The end**: the last of `zombie_waves` (10) cleared, the survivors win.
-  The zombies win when they outnumber the living survivors inside the
-  sanctuary for `zombie_overrun_secs` (15) on end, a countdown telling
-  everybody; one zombie in an empty sanctuary is enough. The points decide
-  nothing. When the last person leaves the game is over, and the next one
+  The points decide nothing. When the last person leaves the game is over, and the next one
   begins with the next to come.
 
 `zombie_waves = 0` is the classic game: `zombie_zombies` zombies kept
 alive for `zombie_minutes` (10), no sanctuary, and the higher score wins.
-Either is taken up as a map begins. What follows is true of both.
+Either is taken up as a map begins; on a server the mode is loaded onto
+while it runs, the classic game is played until the next map. What follows is true of both.
 
 Each setup asks whether it is night (`zombie_night`, off): the
 people then have their flashlights, and the zombies need no light. By

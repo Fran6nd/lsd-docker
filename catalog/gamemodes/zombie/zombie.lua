@@ -7,16 +7,21 @@
 -- nobody can pick it up.
 --
 -- THE GAME (zombie_waves, 10). The survivors spawn in ONE SANCTUARY and
--- defend it against waves of zombies:
+-- fight waves of zombies from it:
 --
---   the sanctuary   the square of zombie_sanctuary_size blocks round the
---                   survivors' tent, every height of it. A survivor in it
+--   the sanctuary   a disc zombie_sanctuary_size blocks across, where the
+--                   survivors' tent was, on the bottom of the map (z 63:
+--                   nothing digs under it). As a map loads, everything over
+--                   it and zombie_sanctuary_margin blocks round it is taken
+--                   away, up to the sky: THE CLEARING (lay_sanctuary), with
+--                   a way out cut on each of its four sides. Nothing hurts a
+--                   survivor who is in the disc, at whatever height. A zombie
+--                   may neither build nor dig in the clearing, and burns in
+--                   the disc. The survivors build in the disc; in the
+--                   ring round it nobody does. A survivor in the disc
 --                   is restocked, and healed slowly: a restock there gives
---                   no health (the core's gives it all). No zombie digs
---                   the map's own blocks there; what a player built in it
---                   they dig as anywhere (block_team), or the survivors
---                   would wall themselves in and could not lose. The dead
---                   come back in it.
+--                   no health (the core's gives it all). The dead come back
+--                   in it.
 --   the build phase zombie_build_secs before the first wave, from the
 --                   first person's coming: no zombie, time to fortify.
 --   a wave          a BUDGET of zombies to kill (zombie_wave_size, and
@@ -29,10 +34,7 @@
 --                   least). However a zombie dies, it is one less.
 --   the break       zombie_wave_break seconds once the last is dead:
 --                   everybody restocked and healed, the dead back.
---   the end         the last wave cleared, the survivors win. The zombies
---                   win when they have outnumbered the living survivors
---                   inside the sanctuary for zombie_overrun_secs without a
---                   break (one in an empty sanctuary does).
+--   the end         the last wave cleared, the survivors win.
 --
 -- A game is for somebody: with no person among the survivors there is
 -- none, and it begins again, from the build phase, with the next to come.
@@ -42,7 +44,9 @@
 -- zombie_waves = 0 is THE CLASSIC GAME: zombie_zombies zombies all the
 -- time, for zombie_minutes, and the better score wins. What follows is
 -- true of both, but where it says which. Which of the two is played is
--- read as a map begins.
+-- read as a map begins: the clearing is cut before anybody has the map. On a
+-- server the mode is loaded onto while it runs, it is the classic game until
+-- the next map.
 --
 -- TWO TEAMS. Team 1, the survivors: people, and by zombie_survivor_bots
 -- some bots of tdm's tree. Team 2, the zombies: bots, and nobody else --
@@ -84,12 +88,8 @@
 -- vision, a light nobody else sees, lets him walk among them -- until he
 -- shoots. Where he was last known is where they go and look.
 --
--- WITH NOBODY THEY KNOW OF -- all dead, or hidden -- the zombies of a wave
--- march on the sanctuary and stay in it: the engine is told where it is,
--- the place `@sanctuary` of the tree zombie.bt. The classic game tells
--- none, and there they go looking about the survivors' base. It is told
--- which blocks of the sanctuary no zombie can dig too (`zone`): a zombie
--- finds out for itself, three seconds a block and all of them at it.
+-- WITH NOBODY THEY KNOW OF -- all dead, or hidden -- they go looking about
+-- the survivors' base.
 --
 -- RESPAWNS. In the classic game a zombie comes back as any dead bot does,
 -- by the core's timing; in a wave, when the wave has more to send. A
@@ -120,16 +120,17 @@
 -- so on a server the mode is loaded onto while it runs, the scoreboard
 -- changes at the next map.
 local mod = init_mod();
+require "lib_bulk_destroy";
 
-getcfg("zombie_waves", 10, "Waves of zombies to hold the sanctuary against (0: the classic game, a fixed count of zombies until the time is up, and the score wins). Read as a map begins.");
-getcfg("zombie_build_secs", 90, "Seconds without zombies to fortify the sanctuary, before the first wave.");
+getcfg("zombie_waves", 10, "Waves of zombies to fight from the sanctuary (0: the classic game, a fixed count of zombies until the time is up, and the score wins). Read as a map begins.");
+getcfg("zombie_build_secs", 90, "Seconds without zombies to build and get ready, before the first wave.");
 getcfg("zombie_wave_size", 15, "Zombies to kill in the first wave (a tenth more for each survivor beyond the first, twice as many at most).");
 getcfg("zombie_wave_growth", 10, "Zombies more in each wave than in the one before.");
 getcfg("zombie_wave_break", 25, "Seconds without zombies between two waves.");
-getcfg("zombie_sanctuary_size", 8, "Blocks across of the sanctuary, round the survivors' tent (6 at least, to hold the tent).");
+getcfg("zombie_sanctuary_size", 16, "Blocks across of the sanctuary, the safe disc on the bottom of the map where the survivors' tent was (6 at least, to hold the tent). Read as a map begins.");
+getcfg("zombie_sanctuary_margin", 8, "Blocks of open ground kept clear, up to the sky, round the sanctuary: nobody builds there. Read as a map begins.");
 getcfg("zombie_sanctuary_heal", 3, "Health a survivor in the sanctuary gets back each time (0: none).");
 getcfg("zombie_sanctuary_heal_secs", 3, "Seconds between two of those.");
-getcfg("zombie_overrun_secs", 15, "Seconds the zombies must outnumber the living survivors in the sanctuary to win.");
 getcfg("zombie_respawn_growth", 2, "Seconds more before a dead survivor respawns, for each wave past the first.");
 getcfg("zombie_zombies", 20, "Zombies (bots, spade only) kept alive; with waves, the most alive at once.");
 getcfg("zombie_night", false, "Night instead of day: the people have their flashlights, the zombies need no light.");
@@ -166,10 +167,10 @@ local win_msg = {
 	en = "%(team) wins, %(s) - %(z)!",
 };
 local waves_welcome_msg = {
-	en = "ZOMBIE: hold the sanctuary, the ground round your tent, against %(waves) waves of bots with spades only. Lose it to the %(zombies) and the game is lost.",
+	en = "ZOMBIE: %(waves) waves of bots with spades only. Nothing can hurt you in the sanctuary, round your tent.",
 };
 local build_msg = {
-	en = "Build phase: %(secs) s to fortify the sanctuary, no zombies until then.",
+	en = "Build phase: %(secs) s to build and get ready, no zombies until then.",
 };
 local coming_msg = {
 	en = "Wave %(wave) of %(waves) in %(secs) s",
@@ -182,15 +183,6 @@ local left_msg = {
 };
 local cleared_msg = {
 	en = "Wave %(wave) cleared! The next one in %(secs) s.",
-};
-local overrun_msg = {
-	en = "The zombies outnumber you in the sanctuary! Lost in %(secs) s",
-};
-local held_msg = {
-	en = "The sanctuary holds.",
-};
-local lost_msg = {
-	en = "The sanctuary is lost: %(team) wins!",
 };
 local survived_msg = {
 	en = "The last wave is cleared: %(team) wins!",
@@ -333,87 +325,183 @@ end
 local FULL_HP = 100;
 local RESTOCK_EVERY = 8;     -- seconds, as at a tent (restock.lua)
 local BODY = 3;              -- blocks of air a standing man needs over his floor
-local LEVEL = 9;             -- a floor this far from the tent's is still at its level: a drop that does not hurt
+local WAY_HALF = 2;          -- a way out is so many blocks wide each side of its middle one
+local WAY_IN = 3;            -- it begins so many blocks inside the clearing, whose edge is round
+local BURN = 25;             -- health a zombie in the sanctuary loses a second
+local KILL_FALL = 4;         -- KillType, protocol.h: what the map does to a player
+local SAFE_COLOR = {r = 214, g = 224, b = 232};    -- the sanctuary's floor
+local CLEAR_COLOR = {r = 44, g = 92, b = 120};     -- and the ring's round it
 local restock_at = {};       -- survivor pid -> when the sanctuary restocks him next
 local heal_at = {};          -- survivor pid in the sanctuary -> when it heals him next
 
--- The sanctuary as it is now: its first and last column each way, and the
--- tent in it. Asked each time, since the tent goes down with the ground
--- under it. nil in the classic game, which has none.
-local function sanctuary()
-	local tent = game ~= nil and get_tentloc()[SURVIVORS] or nil;
-	if (tent == nil) then
-		return nil;
-	end
-	local size = math.max(1, math.floor(zombie_sanctuary_size));
-	local x, y = math.floor(tent.x - size / 2), math.floor(tent.y - size / 2);
-	return {x0 = x, y0 = y, x1 = x + size - 1, y1 = y + size - 1, tent = tent};
+-- The sanctuary of this map: its middle x, y (a corner of four blocks),
+-- its radius r, and that of the clearing. nil in the classic game.
+local home = nil;
+
+-- is the column in the disc of that radius round the middle
+local function in_disc(x, y, r)
+	return (math.floor(x) + 0.5 - home.x)^2 + (math.floor(y) + 0.5 - home.y)^2 <= r * r;
 end
 
--- every height of its columns: who stands on its roof is in it, and the
--- ground that holds it up is of it
-local function inside(box, pos)
-	local x, y = math.floor(pos.x), math.floor(pos.y);
-	return x >= box.x0 and x <= box.x1 and y >= box.y0 and y <= box.y1;
+-- every height of its columns: who stands on what they built in it is in it
+local function in_sanctuary(pos)
+	return home ~= nil and in_disc(pos.x, pos.y, home.r);
 end
 
--- the floor of a column a man can stand on nearest the tent's level: under
--- a roof the survivors built, not on it
-local function floor_near(x, y, level)
-	local function stands(z)
-		if (z < BODY or z >= SEA or not is_solid({x = x, y = y, z = z})) then
-			return false;
+local function each_column(r, fn)
+	for x = math.floor(home.x - r), math.ceil(home.x + r) do
+		for y = math.floor(home.y - r), math.ceil(home.y + r) do
+			if (in_disc(x, y, r)) then fn(x, y); end
 		end
-		for above = z - BODY, z - 1 do
-			if (is_solid({x = x, y = y, z = above})) then return false; end
-		end
-		return true;
 	end
-	for off = 0, LEVEL do
-		if (stands(level - off)) then return level - off; end
-		if (stands(level + off)) then return level + off; end
+end
+
+-- everything over that floor, from the sky down; how many blocks
+local function open_column(x, y, floor)
+	local n = 0;
+	local z = get_floor({x = x, y = y, z = 0});          -- itself, or the first block under it
+	while (z < floor) do
+		bdestroy_block_action({x = x, y = y, z = z}, 1);
+		n = n + 1;
+		z = get_floor({x = x, y = y, z = z});
+	end
+	return n;
+end
+
+-- the top of the ground, of what goes down unbroken to the map's bottom: a
+-- tree or a bridge over it is none
+local function ground_top(x, y)
+	local z = SEA;
+	while (z > 0 and is_solid({x = x, y = y, z = z - 1})) do z = z - 1; end
+	return z;
+end
+
+-- A WAY OUT, toward dx, dy: a slope a man walks up, a block higher each
+-- block out (its first step, out of the water of the bottom, takes a jump),
+-- open to the sky, until it comes out on the ground.
+local function cut_way(dx, dy)
+	local n = 0;
+	for step = 1 - WAY_IN, SEA do
+		local floor = SEA - math.max(0, step);
+		local out = math.ceil(home.clear) + step;
+		local row, buried = {}, false;
+		for side = -WAY_HALF, WAY_HALF do
+			local x = dx ~= 0 and (dx > 0 and home.x + out - 1 or home.x - out) or home.x + side;
+			local y = dy ~= 0 and (dy > 0 and home.y + out - 1 or home.y - out) or home.y + side;
+			if (x < 0 or y < 0 or x >= MAP_SIZE or y >= MAP_SIZE) then return n; end
+			row[#row + 1] = {x, y};
+			buried = buried or ground_top(x, y) < floor;
+		end
+		if (step > 0 and not buried) then return n; end
+		for _, c in ipairs(row) do n = n + open_column(c[1], c[2], floor); end
+	end
+	return n;
+end
+
+local function paint_floor(r, color)
+	local anon = get_anon_pid();
+	set_block_color(anon, color);
+	each_column(r, function(x, y) block_action({x = x, y = y, z = SEA}, 0, anon); end);
+end
+
+-- The clearing cut round the survivors' tent, kept whole inside the map, and
+-- the tent put on its floor. What hung on what is gone falls with it: the
+-- server's own collapse, at the end of the session.
+local function lay_sanctuary()
+	local tent = get_tentloc()[SURVIVORS];
+	local r = math.max(6, math.floor(zombie_sanctuary_size)) / 2;
+	local clear = r + math.max(0, math.floor(zombie_sanctuary_margin));
+	local function fit(at)
+		return math.max(math.ceil(clear), math.min(MAP_SIZE - math.ceil(clear), math.floor(at)));
+	end
+	home = {x = fit(tent.x), y = fit(tent.y), r = r, clear = clear};
+	local began, n = os.clock(), 0;
+	bdestroy_session(function()
+		each_column(clear, function(x, y) n = n + open_column(x, y, SEA); end);
+		for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do n = n + cut_way(d[1], d[2]); end
+	end);
+	paint_floor(clear, CLEAR_COLOR);
+	paint_floor(r, SAFE_COLOR);
+	move_tent(SURVIVORS, {x = home.x, y = home.y, z = SEA});
+	log("zombie: the sanctuary is at %d, %d: %d blocks cleared in %.0f ms", home.x, home.y, n,
+		1000 * (os.clock() - began));
+end
+
+-- The last thing before the core ends the load: the tents are where the
+-- modes below and the map's own data put them, and neither the clients nor
+-- the bot engine have been given the map.
+function mod.late.before.finish_map_load()
+	home = nil;
+	if ((tonumber(zombie_waves) or 0) >= 1) then
+		server_edit(lay_sanctuary);
+	end
+end
+
+-- where who stands lowest in a column is, on the bottom or on what was
+-- built there: under a roof, not on it. On the bottom a man wades: his feet
+-- are at the foot of z 63, which stops a body nowhere but there (demoncore's
+-- clip_phys).
+local function lowest_place(x, y)
+	local air = 1;                   -- z 63 itself, to a body
+	for z = SEA - 1, 0, -1 do
+		if (is_solid({x = x, y = y, z = z})) then
+			air = 0;
+		else
+			air = air + 1;
+			if (air == BODY) then
+				return {x = x + 0.5, y = y + 0.5, z = z + BODY - EYE};
+			end
+		end
 	end
 	return nil;
 end
 
 -- a place to stand in the sanctuary, drawn; nil when it has none
-local function sanctuary_place(box)
-	local floors = {};
-	for x = math.max(0, box.x0), math.min(MAP_SIZE - 1, box.x1) do
-		for y = math.max(0, box.y0), math.min(MAP_SIZE - 1, box.y1) do
-			local z = floor_near(x, y, math.floor(box.tent.z));
-			if (z ~= nil) then
-				floors[#floors + 1] = {x = x + 0.5, y = y + 0.5, z = z - EYE};
-			end
-		end
-	end
-	return #floors > 0 and floors[math.random(#floors)] or nil;
+local function sanctuary_place()
+	local places = {};
+	each_column(home.r, function(x, y) places[#places + 1] = lowest_place(x, y); end);
+	return #places > 0 and places[math.random(#places)] or nil;
 end
 
 function mod.get_spawn_position(pid)
 	local team = get_next_team(pid);
-	local box = sanctuary();
 	local pos;
 	if (team == ZOMBIES) then
-		-- with nobody alive to come for, the horde of a wave comes for the
-		-- sanctuary
-		pos = hidden_place(#living_survivors() == 0 and box ~= nil and box.tent or nil);
-	elseif (team == SURVIVORS and box ~= nil) then
-		pos = sanctuary_place(box);
+		-- with nobody alive to come for, the horde of a wave comes round
+		-- the sanctuary
+		pos = hidden_place(#living_survivors() == 0 and home or nil);
+	elseif (team == SURVIVORS and home ~= nil) then
+		pos = sanctuary_place();
 	end
 	return pos or mod.next.get_spawn_position(pid);
+end
+
+-- NOTHING HURTS WHO IS IN IT: a zombie's spade, a grenade, the fall into it,
+-- water that hurts (the map's water_damage: the floor is under water). What
+-- gives health goes on (a damage under 0).
+local function is_safe(pid, hp)
+	return hp > 0 and get_team(pid) == SURVIVORS and in_sanctuary(get_position(pid));
+end
+
+function mod.damage_player(pid, hp, type, damager)
+	if (is_safe(pid, hp)) then return; end
+	return mod.next.damage_player(pid, hp, type, damager);
+end
+
+function mod.damage_player_directional(pid, hp, pos, type, damager)
+	if (is_safe(pid, hp)) then return; end
+	return mod.next.damage_player_directional(pid, hp, pos, type, damager);
 end
 
 -- The core's restock gives all the health back, and the tent in the middle
 -- of the sanctuary restocks every few seconds: there a survivor keeps the
 -- health he has, and gets it back slowly (tend).
 function mod.restock(pid)
-	local box = sanctuary();
-	if (box == nil or get_team(pid) ~= SURVIVORS) then
+	if (home == nil or get_team(pid) ~= SURVIVORS) then
 		return mod.next.restock(pid);
 	end
 	restock_at[pid] = get_time() + RESTOCK_EVERY;
-	if (inside(box, get_position(pid))) then
+	if (in_sanctuary(get_position(pid))) then
 		return resupply(pid, mod.next.restock);
 	end
 	return mod.next.restock(pid);
@@ -421,10 +509,8 @@ end
 
 -- once a second: what the sanctuary does for who is in it
 local function tend(now)
-	local box = sanctuary();
-	if (box == nil) then return; end
 	for _, pid in ipairs(living_survivors()) do
-		if (not inside(box, get_position(pid))) then
+		if (not in_sanctuary(get_position(pid))) then
 			heal_at[pid] = nil;
 		else
 			if (now >= (restock_at[pid] or 0)) then
@@ -474,17 +560,15 @@ function mod.on_grenade(pid, pos, vel, fuse)
 end
 
 -- the one question every edit answers to: a zombie builds nothing, and
--- digs only where the mode allows, and in the sanctuary only what a
--- player built
+-- digs only where the mode allows. In the clearing nobody edits, nor does
+-- the world: but the survivors, in the sanctuary
 function mod.may_edit_block(who, pos, type)
-	if (who ~= nil and is_zombie(who)) then
-		if (type == 0 or not zombie_dig) then
-			return false;
-		end
-		local box = sanctuary();
-		if (box ~= nil and inside(box, pos) and block_team(pos.x, pos.y, pos.z) == nil) then
-			return false;
-		end
+	if (who ~= nil and is_zombie(who) and (type == 0 or not zombie_dig)) then
+		return false;
+	end
+	if (home ~= nil and in_disc(pos.x, pos.y, home.clear)
+	    and not (in_sanctuary(pos) and who ~= nil and get_team(who) == SURVIVORS)) then
+		return false;
 	end
 	local below = mod.next.may_edit_block;
 	return below == nil or below(who, pos, type);
@@ -569,134 +653,6 @@ local function keep(kind, want)
 		knows_told[pid] = nil;
 		n = n - 1;
 	end
-end
-
--- where the horde marches with nobody to go for, over the floor of the
--- tent, which goes down with the ground under it: said when it changes, and
--- taken back for the classic game, which has no such place
-local place_told = "";
-local function tell_place()
-	local box = sanctuary();
-	local place = box ~= nil
-		and string.format("%.1f %.1f %.2f", box.tent.x, box.tent.y, box.tent.z - EYE) or "";
-	if (place_told ~= place) then
-		place_told = place;
-		botlink_set("place.sanctuary", place);
-	end
-end
-
--- WHAT CANNOT BE DUG IN THE SANCTUARY, told to the zombies' routes: the
--- map's own blocks there (may_edit_block), as the engine takes them, boxes
--- of nodig. Each column's runs of them, from the sky down; columns side by
--- side with the same run make one box. From the tent's level down the
--- ground is one run, to the bottom: nobody tunnels there. The
--- engine holds ZONES_MOST boxes: the largest are told, and what is left
--- out the zombies find out.
-local ZONES_MOST = 32;
-local zones_told = "clear";
-local zones_stale = true;      -- a block changed since they were last looked at
-local zones_box = nil;         -- the sanctuary they were looked at for
-
-local function kept_runs(box, x, y)
-	local runs, from = {}, nil;
-	local ground = math.floor(box.tent.z);
-	local z = 0;
-	while (z < SEA) do
-		local top = get_floor({x = x, y = y, z = z});      -- itself, or the first block under it
-		if (from ~= nil and (top > z or block_team(x, y, z) ~= nil)) then
-			runs[#runs + 1] = {from, z - 1};
-			from = nil;
-		end
-		z = top;
-		if (z < SEA and block_team(x, y, z) == nil) then
-			if (z >= ground) then
-				if (from ~= nil) then runs[#runs + 1] = {from, z - 1}; end
-				runs[#runs + 1] = {z, SEA};
-				return runs;
-			end
-			from = from or z;
-		end
-		z = z + 1;
-	end
-	if (from ~= nil) then
-		runs[#runs + 1] = {from, SEA};
-	end
-	return runs;
-end
-
--- the columns of one run, [y][x] = true, as rectangles: each as wide as it
--- goes, then as deep
-local function rectangles(box, columns, add_box)
-	local function row(y, x0, x1)
-		for x = x0, x1 do
-			if (columns[y] == nil or not columns[y][x]) then return false; end
-		end
-		return true;
-	end
-	for y = box.y0, box.y1 do
-		for x = box.x0, box.x1 do
-			if (row(y, x, x)) then
-				local x1, y1 = x, y;
-				while (row(y, x1 + 1, x1 + 1)) do x1 = x1 + 1; end
-				while (row(y1 + 1, x, x1)) do y1 = y1 + 1; end
-				for cy = y, y1 do
-					for cx = x, x1 do columns[cy][cx] = nil; end
-				end
-				add_box(x, y, x1, y1);
-			end
-		end
-	end
-end
-
-local function kept_zones(box)
-	local by_run, order = {}, {};
-	for y = math.max(0, box.y0), math.min(MAP_SIZE - 1, box.y1) do
-		for x = math.max(0, box.x0), math.min(MAP_SIZE - 1, box.x1) do
-			for _, run in ipairs(kept_runs(box, x, y)) do
-				local key = run[1] .. " " .. run[2];
-				if (by_run[key] == nil) then
-					by_run[key] = {z0 = run[1], z1 = run[2], columns = {}};
-					order[#order + 1] = by_run[key];
-				end
-				local columns = by_run[key].columns;
-				columns[y] = columns[y] or {};
-				columns[y][x] = true;
-			end
-		end
-	end
-	local zones = {};
-	for _, run in ipairs(order) do
-		rectangles(box, run.columns, function(x0, y0, x1, y1)
-			zones[#zones + 1] = {
-				size = (x1 - x0 + 1) * (y1 - y0 + 1) * (run.z1 - run.z0 + 1), nth = #zones,
-				text = string.format("%d %d %d %d z %d %d nodig team %d", x0, y0, x1, y1, run.z0, run.z1, ZOMBIES),
-			};
-		end);
-	end
-	table.sort(zones, function(a, b)
-		if (a.size ~= b.size) then return a.size > b.size; end
-		return a.nth < b.nth;
-	end);
-	local texts = {};
-	for i = 1, math.min(ZONES_MOST, #zones) do texts[i] = zones[i].text; end
-	return #texts > 0 and table.concat(texts, "; ") or "clear";
-end
-
-local function tell_zones()
-	local box = sanctuary();
-	local where = box ~= nil and string.format("%d %d %d %d %.1f", box.x0, box.y0, box.x1, box.y1, box.tent.z) or nil;
-	if (where == zones_box and not zones_stale) then return; end
-	zones_box, zones_stale = where, false;
-	local zones = box ~= nil and kept_zones(box) or "clear";
-	if (zones_told ~= zones) then
-		zones_told = zones;
-		botlink_set("zone", zones);
-	end
-end
-
--- a block built, a line, or blocks gone and what fell with them (lib_ctf)
-function mod.after.after_map_altered()
-	zones_stale = true;
 end
 
 -- what the horde may do to the map is the mode's rule, said to the tree
@@ -809,7 +765,7 @@ local function reset()
 	ends_at = now + 60 * zombie_minutes;
 	next_tell = now + TELL_EVERY;
 	name_teams();
-	new_game(math.floor(tonumber(zombie_waves) or 0));
+	new_game(home ~= nil and math.floor(zombie_waves) or 0);
 end
 
 --=============================== THE WAVES ============================--
@@ -821,9 +777,6 @@ end
 --   wave        the wave being fought, or the one last cleared
 --   to_come     zombies of the wave not sent yet
 --   stirred     when the wave last showed it is alive (unstall)
---   losing      since when the zombies outnumber the survivors in the
---               sanctuary; nil: they do not
---   warned      whether that was told, and `warned_at` when last
 
 local ALIVE_FIRST, ALIVE_GROWTH = 10, 3;     -- zombies alive at once: the first wave's, more each wave
 local CROWD_SHARE, CROWD_MOST = 0.1, 2;      -- a wave's budget grows by so much a survivor, to so many times
@@ -833,7 +786,6 @@ local FEW = 4;                               -- under so many zombies left, a wa
 local STALL_SECS, STALL_SECS_MANY = 45, 120; -- without a sign of life of it: with few left, with more
 local STALL_FAR = 64;                        -- blocks from the sanctuary the stuck are put at most
 local REACH = 4;                             -- blocks between two who can come to blows
-local WARN_EVERY = 5;                        -- seconds between two warnings of an overrun, but the last ones
 
 -- to everybody, across the screen of a client that can (Message Types)
 local function announce(msg, args)
@@ -859,6 +811,16 @@ local function living_zombies()
 		if (is_alive(pid)) then list[#list + 1] = pid; end
 	end
 	return list;
+end
+
+-- a zombie does not stay in the sanctuary: it is no cover from the
+-- survivors' guns, and none to wait in for one who comes out
+local function burn()
+	for _, pid in ipairs(living_zombies()) do
+		if (in_sanctuary(get_position(pid))) then
+			damage_player(pid, BURN, KILL_FALL, pid);
+		end
+	end
 end
 
 local function wave_budget(wave, survivors)
@@ -918,43 +880,9 @@ local function unstall(now, left)
 		return;
 	end
 	game.stirred = now;
-	local box = sanctuary();
 	for _, pid in ipairs(alive) do
-		local pos = box ~= nil and hidden_place(box.tent, STALL_FAR) or nil;
-		spawn_player(pid, pos or get_spawn_position(pid));
+		spawn_player(pid, hidden_place(home, STALL_FAR) or get_spawn_position(pid));
 	end
-end
-
--- Is the sanctuary lost? Counts who is in it, and warns: as they begin to
--- outnumber, every few seconds, and each of the last ones. Zombies that
--- come and go at its edge begin again and again: not told each time.
-local function overrun(now)
-	local box = sanctuary();
-	if (box == nil) then return false; end
-	local function count_inside(list)
-		local n = 0;
-		for _, pid in ipairs(list) do
-			if (inside(box, get_position(pid))) then n = n + 1; end
-		end
-		return n;
-	end
-	if (count_inside(living_zombies()) <= count_inside(living_survivors())) then
-		if (game.warned) then
-			announce(held_msg);
-		end
-		game.losing, game.warned = nil, false;
-		return false;
-	end
-	game.losing = game.losing or now;
-	local left = math.ceil(game.losing + zombie_overrun_secs - now);
-	if (left <= 0) then
-		return true;
-	end
-	if (now - (game.warned_at or -math.huge) >= WARN_EVERY or (game.warned and left <= WARN_EVERY)) then
-		game.warned, game.warned_at = true, now;
-		announce(overrun_msg, {secs = left});
-	end
-	return false;
 end
 
 local function begin_pause(now, phase, secs)
@@ -965,7 +893,6 @@ local function begin_wave(now)
 	game.phase, game.wave = "wave", game.wave + 1;
 	game.to_come = wave_budget(game.wave, #living_survivors());
 	game.stirred = now;
-	game.losing, game.warned = nil, false;
 	next_tell = now + TELL_EVERY;
 	announce(wave_msg, {wave = game.wave, waves = game.waves, count = game.to_come});
 	send_zombies(now);
@@ -1006,9 +933,6 @@ local function play_wave(now)
 		else
 			begin_break(now);
 		end
-	elseif (overrun(now)) then
-		announce(lost_msg, {team = get_team_name(ZOMBIES)});
-		win(ZOMBIES);
 	else
 		unstall(now, left);
 		if (now >= next_tell) then
@@ -1025,6 +949,7 @@ local function play(now)
 		new_game(game.waves);
 	end
 	tend(now);
+	burn();
 	if (game.phase == "wave") then
 		play_wave(now);
 		return;
@@ -1103,8 +1028,6 @@ function mod.after.tick()
 		end
 		keep(ALLY_KIND, zombie_survivor_bots);
 		tell_rules();
-		tell_place();
-		tell_zones();
 	end
 	for pid, at in pairs(waiting) do
 		if (not is_connected(pid) or is_alive(pid) or get_team(pid) ~= SURVIVORS) then
@@ -1126,14 +1049,13 @@ end
 function mod.after.on_join(pid, team, gun, name)
 	if (not is_person(pid)) then return; end
 	if (game ~= nil) then
-		l10n_send_chat(pid, waves_welcome_msg, {waves = game.waves, zombies = get_team_name(ZOMBIES)});
+		l10n_send_chat(pid, waves_welcome_msg, {waves = game.waves});
 	else
 		l10n_send_chat(pid, welcome_msg, {zombies = get_team_name(ZOMBIES)});
 	end
 end
 
 function mod.after.finish_map_load()
-	zones_stale = true;
 	reset();
 	park_intels();
 end
@@ -1170,10 +1092,6 @@ function mod.on_unload()
 	end
 	if (daytime_set_night ~= nil) then
 		daytime_set_night(sky_before);
-	end
-	if (botlink_set ~= nil and place_told ~= "") then
-		botlink_set("place.sanctuary", "");
-		botlink_set("zone", "clear");
 	end
 end
 

@@ -270,10 +270,16 @@ sleep 3
 wait_up "after remove"
 echo "ok: set, remove"
 
-# the zombies: the mode makes its own bots, the first of the server. The
-# classic game: with waves there is no zombie till a person plays
+# the zombies' sanctuary: the tent on the bottom of the map, nothing over it
+# up to the sky, and the land still there past the clearing
 docker exec "$NAME" lsdctl gamemode zombie --yes --now >/dev/null || fail "gamemode zombie"
 wait_up "after gamemode zombie"
+sanct=$(docker exec "$NAME" lsdctl exec 'exec local t = get_tentloc()[1]; log("SANCT|" .. t.z .. "|" .. get_floor({x = t.x, y = t.y, z = 0}) .. "|" .. get_floor({x = t.x + 15, y = t.y, z = 0}) .. "|" .. tostring(get_floor({x = t.x + 17, y = t.y + 17, z = 0}) < 63) .. "|")')
+echo "$sanct" | grep -q "SANCT|63|63|63|true|" || fail "zombie: no sanctuary cleared: $sanct"
+docker logs "$NAME" 2>&1 | grep "zombie: the sanctuary is at" | tail -1
+echo "ok: the zombie mode clears its sanctuary"
+# the mode makes its own bots, the first of the server. The classic game:
+# with waves there is no zombie till a person plays
 docker exec "$NAME" lsdctl set zombie_waves 0 --now >/dev/null || fail "set zombie_waves"
 wait_up "after zombie_waves"
 i=0

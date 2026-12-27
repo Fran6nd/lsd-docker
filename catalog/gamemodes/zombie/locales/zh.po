@@ -28,12 +28,12 @@ msgid "%(team) wins, %(s) - %(z)!"
 msgstr "%(team)获胜，%(s) - %(z)！"
 
 #: catalog/gamemodes/zombie/zombie.lua
-msgid "ZOMBIE: hold the sanctuary, the ground round your tent, against %(waves) waves of bots with spades only. Lose it to the %(zombies) and the game is lost."
-msgstr "僵尸模式：守住圣所，也就是你的帐篷周围的地面，抵挡 %(waves) 波只拿铲子的机器人。圣所被%(zombies)夺走，游戏就输了。"
+msgid "ZOMBIE: %(waves) waves of bots with spades only. Nothing can hurt you in the sanctuary, round your tent."
+msgstr "僵尸：%(waves) 波只拿铲子的机器人。在你帐篷周围的圣所里，什么都伤不到你。"
 
 #: catalog/gamemodes/zombie/zombie.lua
-msgid "Build phase: %(secs) s to fortify the sanctuary, no zombies until then."
-msgstr "建造阶段：你有 %(secs) 秒加固圣所，在此之前没有僵尸。"
+msgid "Build phase: %(secs) s to build and get ready, no zombies until then."
+msgstr "建造阶段：你有 %(secs) 秒建造和准备，在此之前没有僵尸。"
 
 #: catalog/gamemodes/zombie/zombie.lua
 msgid "Wave %(wave) of %(waves) in %(secs) s"
@@ -50,18 +50,6 @@ msgstr "第 %(wave) 波（共 %(waves) 波）：还剩 %(count) 只僵尸"
 #: catalog/gamemodes/zombie/zombie.lua
 msgid "Wave %(wave) cleared! The next one in %(secs) s."
 msgstr "第 %(wave) 波已清除！下一波在 %(secs) 秒后到来。"
-
-#: catalog/gamemodes/zombie/zombie.lua
-msgid "The zombies outnumber you in the sanctuary! Lost in %(secs) s"
-msgstr "圣所里的僵尸比你们多！%(secs) 秒后失守"
-
-#: catalog/gamemodes/zombie/zombie.lua
-msgid "The sanctuary holds."
-msgstr "圣所守住了。"
-
-#: catalog/gamemodes/zombie/zombie.lua
-msgid "The sanctuary is lost: %(team) wins!"
-msgstr "圣所失守：%(team)获胜！"
 
 #: catalog/gamemodes/zombie/zombie.lua
 msgid "The last wave is cleared: %(team) wins!"
