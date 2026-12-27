@@ -375,6 +375,13 @@ they ran as it began, how long and how it ended, the seconds a game;
 fault of the verdict, not of the tree: `stranded` is only for one who
 cannot walk away (bc_on_the_land, 2026-12-26).
 
+JOINED: babelgames' `joined:` line counts the walkways a team laid from its
+stairs (`join`: the blueprint `<stair>.join`): in how many team-games one
+was whole and when, their blocks, how long one stood or lay unfinished, and
+the men on them. `BS_VERBOSE=1` before the command and `grep "\.join"` says
+each: from where to where, and which part nobody could put. Read it with
+`-C`: on the bare hills there is little to join a stair to.
+
 CALLS: `-c secs` in modegames and babelgames puts in a person of team 1
 (`bot/tools/caller.h`) who stands at his base and pings every that many
 seconds, as the pie's wedges send it: "Suppress" where he last saw, within
