@@ -48,3 +48,12 @@ applies to the new upstream.
                           /login typed there put the password in the log.
                           Worth offering upstream.
 
+  0005-login-visible.patch  auth.lua answers can_see_command, the question
+                          /help and /cmds ask, with the rule it refuses a
+                          command by: one that needs a capability also
+                          needs a login, or that capability itself. Before,
+                          only caps.lua answered, so a command given to
+                          players by name ("cmd:<name>" in cap_groups) was
+                          listed to those not logged in, then refused.
+                          Command Completion lists what a player may run by
+                          that question. Worth offering upstream.

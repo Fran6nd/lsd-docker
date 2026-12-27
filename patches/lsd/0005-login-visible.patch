@@ -1,0 +1,25 @@
+diff --git a/scripts/auth.lua b/scripts/auth.lua
+--- a/scripts/auth.lua
++++ b/scripts/auth.lua
+@@ -147,12 +147,20 @@
+ 	ldb.close(db);
+ end
+ 
++local function needs_login(pid, cmd)
++	return cmd.caps ~= nil and not has_cap(pid, "login") and not has_cap(pid, cmd.caps);
++end
++
+ function mod.try_run_command(cmd, pid, argv, msg)
+-	if (cmd.caps ~= nil and not has_cap(pid, "login") and not has_cap(pid, cmd.caps)) then
++	if (needs_login(pid, cmd)) then
+ 		l10n_send_chat(pid, login_first_msg);
+ 		return;
+ 	end
+ 	mod.next.try_run_command(cmd, pid, argv, msg);
++end
++
++function mod.can_see_command(pid, cmd)
++	return not needs_login(pid, cmd) and mod.next.can_see_command(pid, cmd);
+ end
+ 
+ local function password_sucks(name, str)
