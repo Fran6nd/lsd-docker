@@ -271,7 +271,7 @@ end
 -- and a behaviour tree's text is often longer: such a value goes in
 -- pieces the engine puts together again -- "+key#<total>=..." first,
 -- "+key=..." between, "+key!=..." last -- and takes only when
--- every one came (bot/core/engine.c, SETTINGS). Never cut short: a tree
+-- every one came (bot/core/settings.c). Never cut short: a tree
 -- that lost its end would still be a tree, and a wrong one.
 local SET_PIECE, SET_MAX = 900, 60000;
 local function push_setting(pid, key, value)
@@ -633,7 +633,7 @@ end
 
 -- WHO BUILT WHAT (lib_block_filter's record): told to an engine that
 -- arrives with the map as it is, so the blocks a team built before it came
--- are that team's to it too. Settings "built=T:k[.n],..." (engine.c,
+-- are that team's to it too. Settings "built=T:k[.n],..." (settings.c,
 -- built_runs): team T built the n voxels from k = x + 512 y + 262144 z on,
 -- one after another; each one record long, each added to what it knows.
 local BUILT_LINE = 900;
