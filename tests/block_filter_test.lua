@@ -523,7 +523,7 @@ check(bot_round_on_block(0, 108, 130, 30, 0, false) == false and solid[k(108, 13
 
 print("\n12. brain_sim.h wears blocks as lib_bot does");
 local function slurp(path) local f = io.open(path, "rb"); if (not f) then return nil; end local t = f:read("*a"); f:close(); return t; end
-local lb, sim = slurp("catalog/libs/bot/lib_bot.lua"), slurp("bot/tests/brain_sim.h");
+local lb, sim = slurp("catalog/libs/bot/lib_bot.lua"), slurp("bot/sim/brain_sim.h");
 local l0, l1, l2 = lb:match("local BLOCK_DMG = {%[0%] = (%d+), %[1%] = (%d+), %[2%] = (%d+)}");
 local lhp, lheal = lb:match("local BLOCK_HP, BLOCK_HEAL = (%d+), (%d+);");
 local s0, s1, s2 = sim:match("block_dmg%[3%] = { (%d+), (%d+), (%d+) }");

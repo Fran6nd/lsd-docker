@@ -4,7 +4,7 @@
 --   luajit tests/babel_world_test.lua      (from the repository root)
 --
 -- The engine's tests play babel on a simulated server whose babel is
--- rewritten in C (bot/tests/babel_world.h). bot/tests/babel_world.fixture is
+-- rewritten in C (bot/sim/babel_world.h). bot/tests/babel_world.fixture is
 -- what that C says, state by state: the ground, what stands, every setting
 -- sent to the bots, every edit refused. Here the REAL scripts -- babel_plus
 -- and lib_stairs, upstream's babel and babel_protect -- run on the same
