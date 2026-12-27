@@ -357,22 +357,21 @@ The survivors spawn in one **sanctuary** and fight **waves** of zombies
 from it.
 
 - **The sanctuary** is a disc `zombie_sanctuary_size` (16) blocks across,
-  where their tent was, on the bottom of the map: level 63, which nothing
-  digs under. As the map loads, before anybody is sent it, everything over
-  the disc and `zombie_sanctuary_margin` (8) blocks round it is taken away,
-  up to the sky, and a way out is cut on each of its four sides, a slope of
-  a block up each block out until it meets the land (its first step takes a
-  jump). Where the land is high that is a pit, with cliffs between the ways.
-  The bottom is under a shallow water: a man wades there, at two thirds of
-  his speed, and the client lets nobody put a block straight on it.
-  Nothing hurts a survivor in the disc, at whatever height: no zombie, no
-  blast, no fall into it, no water that hurts. A zombie in it burns, 25
-  health a second. Nobody but the survivors builds or digs in the disc, and
-  nobody at all in the ring round it. In it a survivor is restocked every
-  8 s and healed slowly (`zombie_sanctuary_heal`, 3 health every
-  `zombie_sanctuary_heal_secs`, 3): no restock there gives the health
-  back at once. The dead come back in it, after `zombie_respawn` seconds (10) and
-  `zombie_respawn_growth` (2) more for each wave past the first.
+  where their tent was, at the foot of the map: level 62, just over the
+  water and the lowest a player can stand on dry, which nobody digs. As the
+  map loads, before anybody is sent it, everything over the disc and
+  `zombie_sanctuary_margin` (8) blocks round it is taken away, up to the
+  sky, and a way out is cut on each of its four sides, a slope of a block up
+  each block out until it meets the land. Where the land is high that is a
+  pit, with cliffs between the ways. Nothing hurts a survivor in the disc,
+  at whatever height: no zombie, no blast, no fall into it, no water that
+  hurts. A zombie in it burns, 25 health a second. Nobody but the survivors
+  builds or digs in the disc, and nobody at all in the ring round it. In it
+  a survivor is restocked every 8 s and healed slowly
+  (`zombie_sanctuary_heal`, 3 health every `zombie_sanctuary_heal_secs`, 3):
+  no restock there gives the health back at once. The dead come back in it,
+  after `zombie_respawn` seconds (10) and `zombie_respawn_growth` (2) more
+  for each wave past the first.
 - **The build phase**: `zombie_build_secs` (90) with no zombie at all,
   from the coming of the first person; told as it begins, at 30 s and at
   10 s.

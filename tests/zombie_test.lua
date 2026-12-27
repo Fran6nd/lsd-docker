@@ -703,7 +703,7 @@ function get_anon_pid() return 255; end
 function set_block_color() end
 on_rm = function(pos)
 	if (not is_solid(pos)) then return 0; end
-	assert(serving and pos.z < 63 and map_done == 0, "cut as the server, over the bottom, before the map is given out");
+	assert(serving and pos.z < 62 and map_done == 0, "cut as the server, over the floor, before the map is given out");
 	gone[vox(pos)] = true;
 	edits_as_server = edits_as_server + 1;
 	return 1;
@@ -722,7 +722,8 @@ function botlink_add(opts)      -- a bot spawns where the chain says, as lib_bot
 	if (pid ~= nil) then level_of[pid] = opts.level; at_pid[pid] = get_spawn_position(pid); end
 	return pid;
 end
-local HOME = {x = 200.5, y = 256.5, z = 64 - 2.251};     -- in the sanctuary, on the bottom of the map
+local FLOOR = 62;                                         -- the mode's: the sanctuary's floor
+local HOME = {x = 200.5, y = 256.5, z = FLOOR - 2.251};  -- in the sanctuary
 local AWAY = {x = 300.5, y = 256.5, z = 50 - 2.251};     -- and not
 local function horde()
 	local list = {};
@@ -880,31 +881,30 @@ print("\n19. the sanctuary: cleared to the sky as the map loads, before anybody 
 land = function(p)
 	return p.z >= 50 or (p.x == 205 and p.z >= 30) or (p.z == 10 and math.abs(p.x - 200) < 40 and math.abs(p.y - 256) < 40);
 end
--- how many voxels stand over the bottom in the disc of that radius round x, y
+-- how many voxels stand over the floor in the disc of that radius round x, y
 local function standing(x0, y0, r)
 	local n = 0;
 	for x = x0 - r - 1, x0 + r do for y = y0 - r - 1, y0 + r do
 		if ((x + 0.5 - x0)^2 + (y + 0.5 - y0)^2 <= r * r) then
-			for z = 0, 62 do if (is_solid({x = x, y = y, z = z})) then n = n + 1; end end
+			for z = 0, FLOOR - 1 do if (is_solid({x = x, y = y, z = z})) then n = n + 1; end end
 		end
 	end end
 	return n;
 end
 new_map(0, 1);
-check(standing(200, 256, 16) == 0 and is_solid({x = 200, y = 256, z = 63}),
-	"nothing over the bottom of the map in the sanctuary and eight blocks round it, up to the sky");
+check(standing(200, 256, 16) == 0 and is_solid({x = 200, y = 256, z = FLOOR}),
+	"nothing over the floor in the sanctuary and eight blocks round it, up to the sky");
 check(is_solid({x = 200 + 12, y = 256 + 12, z = 50}) and standing(200, 256, 18) > 0, "and the land goes on past that");
 check(culled == edits_as_server and culled > 0, "what hung on it is left to the server's collapse");
 check(map_done == 1, "then the map is given to the clients and the bots");
-check(tent.x == 200 and tent.y == 256 and tent.z == 63, "the tent on its floor, where it stood");
--- a man's walk: up a block as he goes, two with a jump, out of the water too
+check(tent.x == 200 and tent.y == 256 and tent.z == FLOOR, "the tent on its floor, where it stood");
+-- a man's walk: up a block as he goes, no jump
 local function walks_out(dx, dy)
-	local x, y, feet = 200 + (dx < 0 and -16 or dx * 15), 256 + (dy < 0 and -16 or dy * 15), 64;
+	local x, y, feet = 200 + (dx < 0 and -16 or dx * 15), 256 + (dy < 0 and -16 or dy * 15), FLOOR;
 	for _ = 1, 40 do
 		x, y = x + dx, y + dy;
 		local top = get_floor({x = x, y = y, z = 11});        -- under the rock
-		if (top == 63) then top = 64; end
-		if (feet - top > 2) then return false; end
+		if (feet - top > 1) then return false; end
 		feet = top;
 	end
 	return feet == 50;
@@ -985,13 +985,13 @@ for _ = 1, 200 do
 	if (flat(p, {x = 200, y = 256}) > 8 or p.z ~= HOME.z) then out = out + 1; end
 	places[p.x .. " " .. p.y] = true;
 end
-check(out == 0 and next(places, (next(places))) ~= nil, "a survivor spawns in it, standing on the bottom of the map");
+check(out == 0 and next(places, (next(places))) ~= nil, "a survivor spawns in it, standing on its floor");
 local flat_land = land;
-land = function(p) return p.z >= 50 or p.z == 58; end
-gone = {}; for x = 180, 220 do for y = 236, 276 do for z = 50, 62 do if (z ~= 58) then gone[vox({x = x, y = y, z = z})] = true; end end end end
+land = function(p) return p.z >= 50 or p.z == 57; end
+gone = {}; for x = 180, 220 do for y = 236, 276 do for z = 50, FLOOR - 1 do if (z ~= 57) then gone[vox({x = x, y = y, z = z})] = true; end end end end
 check(get_spawn_position(0).z == HOME.z, "under the roof they built, not on it");
-gone = {}; for x = 180, 220 do for y = 236, 276 do for z = 50, 61 do if (z ~= 58) then gone[vox({x = x, y = y, z = z})] = true; end end end end
-check(get_spawn_position(0).z == 62 - 2.251, "on the floor they built, where there is one");
+gone = {}; for x = 180, 220 do for y = 236, 276 do for z = 50, FLOOR - 2 do if (z ~= 57) then gone[vox({x = x, y = y, z = z})] = true; end end end end
+check(get_spawn_position(0).z == HOME.z - 1, "on the floor they built, where there is one");
 land = flat_land;
 players[0].alive, players[1].alive = false, false;
 local far = 0;

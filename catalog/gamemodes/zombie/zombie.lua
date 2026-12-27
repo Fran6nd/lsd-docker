@@ -10,8 +10,8 @@
 -- fight waves of zombies from it:
 --
 --   the sanctuary   a disc zombie_sanctuary_size blocks across, where the
---                   survivors' tent was, on the bottom of the map (z 63:
---                   nothing digs under it). As a map loads, everything over
+--                   survivors' tent was, at the foot of the map (FLOOR:
+--                   no player digs there). As a map loads, everything over
 --                   it and zombie_sanctuary_margin blocks round it is taken
 --                   away, up to the sky: THE CLEARING (lay_sanctuary), with
 --                   a way out cut on each of its four sides. Nothing hurts a
@@ -127,7 +127,7 @@ getcfg("zombie_build_secs", 90, "Seconds without zombies to build and get ready,
 getcfg("zombie_wave_size", 15, "Zombies to kill in the first wave (a tenth more for each survivor beyond the first, twice as many at most).");
 getcfg("zombie_wave_growth", 10, "Zombies more in each wave than in the one before.");
 getcfg("zombie_wave_break", 25, "Seconds without zombies between two waves.");
-getcfg("zombie_sanctuary_size", 16, "Blocks across of the sanctuary, the safe disc on the bottom of the map where the survivors' tent was (6 at least, to hold the tent). Read as a map begins.");
+getcfg("zombie_sanctuary_size", 16, "Blocks across of the sanctuary, the safe disc at the foot of the map where the survivors' tent was (6 at least, to hold the tent). Read as a map begins.");
 getcfg("zombie_sanctuary_margin", 8, "Blocks of open ground kept clear, up to the sky, round the sanctuary: nobody builds there. Read as a map begins.");
 getcfg("zombie_sanctuary_heal", 3, "Health a survivor in the sanctuary gets back each time (0: none).");
 getcfg("zombie_sanctuary_heal_secs", 3, "Seconds between two of those.");
@@ -324,6 +324,7 @@ end
 
 local FULL_HP = 100;
 local RESTOCK_EVERY = 8;     -- seconds, as at a tent (restock.lua)
+local FLOOR = 62;            -- the sanctuary's: the lowest a man stands on dry and builds on, and no player digs
 local BODY = 3;              -- blocks of air a standing man needs over his floor
 local WAY_HALF = 2;          -- a way out is so many blocks wide each side of its middle one
 local WAY_IN = 3;            -- it begins so many blocks inside the clearing, whose edge is round
@@ -377,12 +378,11 @@ local function ground_top(x, y)
 end
 
 -- A WAY OUT, toward dx, dy: a slope a man walks up, a block higher each
--- block out (its first step, out of the water of the bottom, takes a jump),
--- open to the sky, until it comes out on the ground.
+-- block out, open to the sky, until it comes out on the ground.
 local function cut_way(dx, dy)
 	local n = 0;
-	for step = 1 - WAY_IN, SEA do
-		local floor = SEA - math.max(0, step);
+	for step = 1 - WAY_IN, FLOOR do
+		local floor = FLOOR - math.max(0, step);
 		local out = math.ceil(home.clear) + step;
 		local row, buried = {}, false;
 		for side = -WAY_HALF, WAY_HALF do
@@ -401,7 +401,7 @@ end
 local function paint_floor(r, color)
 	local anon = get_anon_pid();
 	set_block_color(anon, color);
-	each_column(r, function(x, y) block_action({x = x, y = y, z = SEA}, 0, anon); end);
+	each_column(r, function(x, y) block_action({x = x, y = y, z = FLOOR}, 0, anon); end);
 end
 
 -- The clearing cut round the survivors' tent, kept whole inside the map, and
@@ -417,12 +417,12 @@ local function lay_sanctuary()
 	home = {x = fit(tent.x), y = fit(tent.y), r = r, clear = clear};
 	local began, n = os.clock(), 0;
 	bdestroy_session(function()
-		each_column(clear, function(x, y) n = n + open_column(x, y, SEA); end);
+		each_column(clear, function(x, y) n = n + open_column(x, y, FLOOR); end);
 		for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do n = n + cut_way(d[1], d[2]); end
 	end);
 	paint_floor(clear, CLEAR_COLOR);
 	paint_floor(r, SAFE_COLOR);
-	move_tent(SURVIVORS, {x = home.x, y = home.y, z = SEA});
+	move_tent(SURVIVORS, {x = home.x, y = home.y, z = FLOOR});
 	log("zombie: the sanctuary is at %d, %d: %d blocks cleared in %.0f ms", home.x, home.y, n,
 		1000 * (os.clock() - began));
 end
@@ -437,13 +437,11 @@ function mod.late.before.finish_map_load()
 	end
 end
 
--- where who stands lowest in a column is, on the bottom or on what was
--- built there: under a roof, not on it. On the bottom a man wades: his feet
--- are at the foot of z 63, which stops a body nowhere but there (demoncore's
--- clip_phys).
+-- where who stands lowest in a column of the sanctuary is, on its floor or on
+-- what was built there: under a roof, not on it
 local function lowest_place(x, y)
-	local air = 1;                   -- z 63 itself, to a body
-	for z = SEA - 1, 0, -1 do
+	local air = 0;
+	for z = FLOOR - 1, 0, -1 do
 		if (is_solid({x = x, y = y, z = z})) then
 			air = 0;
 		else
@@ -477,8 +475,8 @@ function mod.get_spawn_position(pid)
 end
 
 -- NOTHING HURTS WHO IS IN IT: a zombie's spade, a grenade, the fall into it,
--- water that hurts (the map's water_damage: the floor is under water). What
--- gives health goes on (a damage under 0).
+-- water that hurts (the map's water_damage). What gives health goes on (a
+-- damage under 0).
 local function is_safe(pid, hp)
 	return hp > 0 and get_team(pid) == SURVIVORS and in_sanctuary(get_position(pid));
 end
