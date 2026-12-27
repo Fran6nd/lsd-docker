@@ -28,8 +28,8 @@ msgid "%(team) wins, %(s) - %(z)!"
 msgstr "Побеждает %(team), %(s) - %(z)!"
 
 #: catalog/gamemodes/zombie/zombie.lua
-msgid "ZOMBIE: %(waves) waves of bots with spades only. Nothing can hurt you in the sanctuary, round your tent."
-msgstr "ЗОМБИ: %(waves) волн ботов с одними лопатами. В святилище вокруг твоей палатки тебя ничто не ранит."
+msgid "ZOMBIE: %(waves) waves of bots with spades only. Each wave, bring the supply crate (the intel) back to the sanctuary round your tent. Nothing can hurt you in there."
+msgstr "ЗОМБИ: %(waves) волн ботов с одними лопатами. В каждой волне принеси ящик с припасами (разведданные) в святилище вокруг твоей палатки. Там тебя ничто не ранит."
 
 #: catalog/gamemodes/zombie/zombie.lua
 msgid "Build phase: %(secs) s to build and get ready, no zombies until then."
@@ -40,17 +40,33 @@ msgid "Wave %(wave) of %(waves) in %(secs) s"
 msgstr "Волна %(wave) из %(waves) через %(secs) с"
 
 #: catalog/gamemodes/zombie/zombie.lua
-msgid "Wave %(wave) of %(waves): %(count) zombies"
-msgstr "Волна %(wave) из %(waves): зомби — %(count)"
+msgid "Wave %(wave) of %(waves): the crate is at %(grid). Bring it home in %(secs) s!"
+msgstr "Волна %(wave) из %(waves): ящик в квадрате %(grid). Принесите его за %(secs) с!"
 
 #: catalog/gamemodes/zombie/zombie.lua
-msgid "Wave %(wave) of %(waves): %(count) zombies left"
-msgstr "Волна %(wave) из %(waves): осталось зомби — %(count)"
+msgid "%(secs) s left to bring the crate home"
+msgstr "Осталось %(secs) с, чтобы принести ящик"
 
 #: catalog/gamemodes/zombie/zombie.lua
-msgid "Wave %(wave) cleared! The next one in %(secs) s."
-msgstr "Волна %(wave) отбита! Следующая через %(secs) с."
+msgid "The crate is home: everybody resupplied! Wave %(wave) of %(waves) in %(secs) s."
+msgstr "Ящик дома: припасы пополнены у всех! Волна %(wave) из %(waves) через %(secs) с."
 
 #: catalog/gamemodes/zombie/zombie.lua
-msgid "The last wave is cleared: %(team) wins!"
-msgstr "Последняя волна отбита: побеждает %(team)!"
+msgid "Too late for the crate! Lives left: %(lives). Wave %(wave) again in %(secs) s."
+msgstr "С ящиком не успели! Осталось жизней: %(lives). Волна %(wave) снова через %(secs) с."
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "Nobody is left alive! Lives left: %(lives). Wave %(wave) again in %(secs) s."
+msgstr "В живых никого! Осталось жизней: %(lives). Волна %(wave) снова через %(secs) с."
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "You are out until the crate is home, or the wave is lost."
+msgstr "Ты вне игры, пока ящик не принесут или волна не будет проиграна."
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "No life left: %(team) wins!"
+msgstr "Жизней не осталось: побеждает %(team)!"
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "The last crate is home: %(team) wins!"
+msgstr "Последний ящик дома: побеждает %(team)!"

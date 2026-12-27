@@ -72,6 +72,7 @@ function teamplay_clear(v, t) LOG[#LOG+1] = {"clear", v, t}; end
 local LOGGED = {};
 function log(fmt, ...) LOGGED[#LOGGED+1] = string.format(fmt, ...); end
 
+dofile("catalog/libs/walk/lib_walk.lua");
 dofile("catalog/libs/stairs/lib_stairs.lua");          -- its stairs (the gamemode requires it)
 -- the sections below lay the straight stair (the default is random: B2)
 babel_stairs = "straight";

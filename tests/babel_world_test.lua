@@ -130,6 +130,7 @@ function botlink_set(key, value, pid)
 	return true;
 end
 
+dofile("catalog/libs/walk/lib_walk.lua");
 dofile("catalog/libs/stairs/lib_stairs.lua");
 local babel, protect, plus;
 -- the mode loaded anew, as on a server started with these kinds of stair

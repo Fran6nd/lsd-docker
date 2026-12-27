@@ -9,7 +9,7 @@
 | bots | `Bot` | server-side players | guards, battle_bots |
 | tools | `Tool` | everything else | votekick, vote_map, vote_peace, map_bans, rewards, inventory, esp_demo, headless, time_limit, ... |
 | demos | `Demo` | set a server up to show something off, not to run for good | demo_reward (every reward free and unlimited) |
-| libs | `Library` | what the others need; installed with them, not listed | ext, ext_policy, bot, shot_detect, player_effect, map_layout, block_filter, stairs, callouts, blast, babel_protect, ask_player, vote, team_lock, resupply |
+| libs | `Library` | what the others need; installed with them, not listed | ext, ext_policy, bot, shot_detect, player_effect, map_layout, block_filter, stairs, walk, callouts, blast, babel_protect, ask_player, vote, team_lock, resupply |
 
 A player effect forced on in setup is everybody's (`<id>_everyone = true`).
 A gamemode can hand one out instead, per player, for a time, until death
@@ -353,8 +353,8 @@ People against a horde: `lsdctl gamemode zombie`, `zombie` in the quick
 setup, or `lsdctl play zombie random 30 night` for a casual game against up to 30
 at once in the dark.
 
-The survivors spawn in one **sanctuary** and fight **waves** of zombies
-from it.
+The survivors spawn in one **sanctuary**. Each **wave** puts a crate out on
+the map, and they fetch it through the zombies and bring it home.
 
 - **The sanctuary** is a disc `zombie_sanctuary_size` (16) blocks across,
   where their tent was, at the foot of the map: level 62, just over the
@@ -366,30 +366,34 @@ from it.
   pit, with cliffs between the ways. Nothing hurts a survivor in the disc,
   at whatever height: no zombie, no blast, no fall into it, no water that
   hurts. A zombie in it burns, 25 health a second. Nobody but the survivors
-  builds or digs in the disc, and nobody at all in the ring round it. In it
-  a survivor is restocked every 8 s and healed slowly
-  (`zombie_sanctuary_heal`, 3 health every `zombie_sanctuary_heal_secs`, 3):
-  no restock there gives the health back at once. The dead come back in it,
-  after `zombie_respawn` seconds (10) and `zombie_respawn_growth` (2) more
-  for each wave past the first.
+  builds or digs in the disc, and nobody at all in the ring round it. It
+  gives nothing by itself: no rounds, no blocks, no health, not at the tent
+  either.
 - **The build phase**: `zombie_build_secs` (90) with no zombie at all,
   from the coming of the first person; told as it begins, at 30 s and at
   10 s.
-- **A wave** is a number of zombies to kill: `zombie_wave_size` (15) in
-  the first, `zombie_wave_growth` (10) more in each, and a tenth more for
-  each survivor alive beyond the first, twice as many at most. Ten are
-  alive at once in the first wave and three more in each, up to
-  `zombie_zombies` (20); the others come as those die. The last wave's
-  are of level `zombie_level` (10), and each wave before it one less, 1 at
-  least: from 1 to 10 over the ten waves. Its last zombie dead,
-  a wave is cleared: everybody is restocked and healed, the dead are back,
-  and the next comes in `zombie_wave_break` seconds (25). Zombies stuck
-  out of everybody's reach do not hold a wave up: with fewer than 4 left
-  and none killed or near a survivor for 45 s (120 s with more left), they
-  are put down again near the sanctuary.
-- **The end**: the last of `zombie_waves` (10) cleared, the survivors win.
-  The points decide nothing. When the last person leaves the game is over, and the next one
-  begins with the next to come.
+- **The crate** is an intel: shown on the map, picked up by walking over it,
+  dropped where its carrier dies (or by `/drop`), and there it stays. Each
+  wave puts it on dry land that can be walked to from the sanctuary and
+  back, out of every survivor's sight, `zombie_run` blocks (64) from the
+  sanctuary and up to 32 more, and `zombie_run_growth` (24) farther each
+  wave, as far as the land goes. Its square of the map is told to all.
+- **A wave** lasts until the crate is home, or lost. Ten zombies are alive
+  at once in the first wave and three more in each, up to `zombie_zombies`
+  (20); a dead one is sent again after 3 s. The last wave's are of level
+  `zombie_level` (10), and each wave before it one less, 1 at least. A
+  survivor who dies is out until the wave's end.
+- **Won**: the crate is carried into the sanctuary. Everybody is restocked
+  and healed, the dead are back.
+- **Lost**: `zombie_wave_secs` (240) are up, or no survivor is alive. One of
+  `zombie_lives` (3) goes, everybody spawns anew in the sanctuary, and the
+  same wave is fought again, its crate somewhere else.
+- **The break**: after either the zombies drop dead, and the next wave comes
+  in `zombie_wave_break` seconds (25). Who dies in the build phase or a
+  break is back after `zombie_respawn` seconds (10).
+- **The end**: the last of `zombie_waves` (10) won, the survivors win; no
+  life left, the zombies do. The points decide nothing. When the last person
+  leaves the game is over, and the next one begins with the next to come.
 
 `zombie_waves = 0` is the classic game: `zombie_zombies` zombies kept
 alive for `zombie_minutes` (10), no sanctuary, and the higher score wins.
@@ -461,8 +465,7 @@ A kill of a
 zombie is `zombie_zombie_points` (1) for the survivors' team, a kill of
 a survivor `zombie_survivor_points` (5) for the zombies'; a team kill
 or a suicide is nothing. The classic game tells the score every minute,
-and after `zombie_minutes` the higher one wins, the survivors on a tie; a
-wave tells every minute how many zombies are left. Every win goes through
+and after `zombie_minutes` the higher one wins, the survivors on a tie. Every win goes through
 the core's winning capture, then the next map. Peace
 (`/votepeace`) stops it as everywhere; destruction goes through the
 block filter; `/pingmark` has a pie of its own (zombies, defend, go,

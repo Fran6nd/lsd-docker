@@ -65,6 +65,7 @@ function log(...)
 	if (say == nil) then print(string.format("  %-10s ", babel_stairs) .. string.format(...)); end
 end
 
+dofile("catalog/libs/walk/lib_walk.lua");
 dofile("catalog/libs/stairs/lib_stairs.lua");
 local plus = dofile("catalog/gamemodes/babel/babel_plus.lua");
 for i = say and 3 or 1, #arg do

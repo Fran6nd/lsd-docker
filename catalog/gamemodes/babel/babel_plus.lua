@@ -245,7 +245,7 @@ local kinds = nil;
 -- floors -- what the team built on the ground since would be ground to
 -- ground_at, and the stair would shrink under the builders' hands
 local laid_ground = {};
--- THE LAND: the floors a man walks to from his team's tent (walk_land), by
+-- THE LAND: the floors a man walks to from his team's tent (team_land), by
 -- voxel and, in each column, the highest; read when the stairs are laid
 local land, land_top = {}, {};
 
@@ -295,60 +295,26 @@ local function laid_ground_at(x, y)
 	return laid_ground[k];
 end
 
--- The floors a team's men walk to from their tent: a flood over the ground
--- from it to the platform and LAND_OUT round, a man stepping or jumping up
--- 2 voxels at most and dropping down, three voxels of air over each floor.
--- A stair whose foot is on none of them -- a rock too steep to climb, an
--- island -- is one no builder gets to (bots' routes here dig, they do not
--- build).
+-- The floors a team's men walk to from their tent (lib_walk), to the
+-- platform and LAND_OUT round. A stair whose foot is on none of them -- a
+-- rock too steep to climb, an island -- is one no builder gets to (bots'
+-- routes here dig, they do not build).
 -- Once a map, when its stairs are laid.
 local LAND_OUT = 40;
-local LAND_STEPS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-local function walk_land(team)
+local function team_land(team)
 	local tent = get_tentloc ~= nil and (get_tentloc() or {})[team] or nil;
 	if (tent == nil) then return; end
-	local tx, ty, p = math.floor(tent.x), math.floor(tent.y), {};
-	local function solid(x, y, z)
-		p.x, p.y, p.z = x, y, z;
-		return z >= 63 or z >= 0 and is_solid(p);
-	end
+	local tx, ty = math.floor(tent.x), math.floor(tent.y);
 	local x0 = math.max(1, math.min(tx, 255 - babel_width / 2) - LAND_OUT);
 	local x1 = math.min(510, math.max(tx, 256 + babel_width / 2) + LAND_OUT);
 	if (team == 1) then x1 = math.max(tx, 255); else x0 = math.min(tx, 256); end
 	local y0 = math.max(1, math.min(ty, 256 - babel_height / 2) - LAND_OUT);
 	local y1 = math.min(510, math.max(ty, 255 + babel_height / 2) + LAND_OUT);
-	local queue, n = {}, 0;
-	local function reach(x, y, z)
-		local v = voxel(x, y, z);
-		if (land[v]) then return; end
-		land[v] = true;
+	walk_land(tent, {x0 = x0, y0 = y0, x1 = x1, y1 = y1}, function(x, y, z)
+		land[voxel(x, y, z)] = true;
 		local k = y * 512 + x;
 		land_top[k] = math.min(land_top[k] or 63, z);
-		queue[n + 1], queue[n + 2], queue[n + 3] = x, y, z;
-		n = n + 3;
-	end
-	local z = math.max(0, math.floor(tent.z));
-	while (not solid(tx, ty, z)) do z = z + 1; end
-	reach(tx, ty, z);
-	local i = 1;
-	while (i <= n) do
-		local x, y, at = queue[i], queue[i + 1], queue[i + 2];
-		i = i + 3;
-		for _, d in ipairs(LAND_STEPS) do
-			local nx, ny, air = x + d[1], y + d[2], 0;
-			if (nx >= x0 and nx <= x1 and ny >= y0 and ny <= y1) then
-				for nz = at - 5, 63 do
-					if (not solid(nx, ny, nz)) then
-						air = air + 1;
-					else
-						if (air >= 3 and nz >= at - 2) then reach(nx, ny, nz); end
-						if (nz >= at) then break; end   -- down to there, no further
-						air = 0;
-					end
-				end
-			end
-		end
-	end
+	end);
 end
 
 -- the rows a stair's top may take: beside the platform, but not its two
@@ -569,7 +535,7 @@ local function lay_stairs()
 	stairs, kinds = {}, stair_kinds_wanted();
 	land, land_top = {}, {};
 	for team = 1, 2 do
-		walk_land(team);
+		team_land(team);
 		stairs[team] = {};
 		first_stair(team);
 	end

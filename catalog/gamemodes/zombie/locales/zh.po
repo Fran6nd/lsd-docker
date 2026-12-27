@@ -28,8 +28,8 @@ msgid "%(team) wins, %(s) - %(z)!"
 msgstr "%(team)获胜，%(s) - %(z)！"
 
 #: catalog/gamemodes/zombie/zombie.lua
-msgid "ZOMBIE: %(waves) waves of bots with spades only. Nothing can hurt you in the sanctuary, round your tent."
-msgstr "僵尸：%(waves) 波只拿铲子的机器人。在你帐篷周围的圣所里，什么都伤不到你。"
+msgid "ZOMBIE: %(waves) waves of bots with spades only. Each wave, bring the supply crate (the intel) back to the sanctuary round your tent. Nothing can hurt you in there."
+msgstr "僵尸：%(waves) 波只拿铲子的机器人。每一波都要把补给箱（情报）带回你帐篷周围的圣所。在那里什么都伤不到你。"
 
 #: catalog/gamemodes/zombie/zombie.lua
 msgid "Build phase: %(secs) s to build and get ready, no zombies until then."
@@ -40,17 +40,33 @@ msgid "Wave %(wave) of %(waves) in %(secs) s"
 msgstr "第 %(wave) 波（共 %(waves) 波）将在 %(secs) 秒后到来"
 
 #: catalog/gamemodes/zombie/zombie.lua
-msgid "Wave %(wave) of %(waves): %(count) zombies"
-msgstr "第 %(wave) 波（共 %(waves) 波）：%(count) 只僵尸"
+msgid "Wave %(wave) of %(waves): the crate is at %(grid). Bring it home in %(secs) s!"
+msgstr "第 %(wave)/%(waves) 波：补给箱在 %(grid)。请在 %(secs) 秒内带回来！"
 
 #: catalog/gamemodes/zombie/zombie.lua
-msgid "Wave %(wave) of %(waves): %(count) zombies left"
-msgstr "第 %(wave) 波（共 %(waves) 波）：还剩 %(count) 只僵尸"
+msgid "%(secs) s left to bring the crate home"
+msgstr "还剩 %(secs) 秒把补给箱带回来"
 
 #: catalog/gamemodes/zombie/zombie.lua
-msgid "Wave %(wave) cleared! The next one in %(secs) s."
-msgstr "第 %(wave) 波已清除！下一波在 %(secs) 秒后到来。"
+msgid "The crate is home: everybody resupplied! Wave %(wave) of %(waves) in %(secs) s."
+msgstr "补给箱到家了：全员补给！第 %(wave)/%(waves) 波将在 %(secs) 秒后开始。"
 
 #: catalog/gamemodes/zombie/zombie.lua
-msgid "The last wave is cleared: %(team) wins!"
-msgstr "最后一波已清除：%(team)获胜！"
+msgid "Too late for the crate! Lives left: %(lives). Wave %(wave) again in %(secs) s."
+msgstr "没能及时带回补给箱！剩余生命：%(lives)。第 %(wave) 波将在 %(secs) 秒后重来。"
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "Nobody is left alive! Lives left: %(lives). Wave %(wave) again in %(secs) s."
+msgstr "无人生还！剩余生命：%(lives)。第 %(wave) 波将在 %(secs) 秒后重来。"
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "You are out until the crate is home, or the wave is lost."
+msgstr "在补给箱到家或这一波失败之前，你无法重生。"
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "No life left: %(team) wins!"
+msgstr "生命已用尽：%(team) 获胜！"
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "The last crate is home: %(team) wins!"
+msgstr "最后一个补给箱到家了：%(team) 获胜！"

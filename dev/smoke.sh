@@ -286,8 +286,9 @@ done
 sanct=$(docker exec "$NAME" lsdctl exec 'exec local t = get_tentloc()[1]; log("SANCT|" .. t.z .. "|" .. get_floor({x = t.x, y = t.y, z = 0}) .. "|" .. get_floor({x = t.x + 15, y = t.y, z = 0}) .. "|" .. tostring(get_floor({x = t.x + 17, y = t.y + 17, z = 0}) < 62) .. "|")')
 echo "$sanct" | grep -q "SANCT|62|62|62|true|" || fail "zombie: no sanctuary cleared: $sanct"
 docker logs "$NAME" 2>&1 | grep "zombie: the sanctuary is at" | tail -1
+docker logs "$NAME" 2>&1 | grep "zombie: [1-9][0-9]* places for a crate" | tail -1 | grep . || fail "zombie: nowhere for a crate"
 docker exec "$NAME" lsdctl map rm High >/dev/null || fail "map rm High"
-echo "ok: the zombie mode clears its sanctuary"
+echo "ok: the zombie mode clears its sanctuary and finds where its crates may be"
 # the mode makes its own bots, the first of the server. The classic game:
 # with waves there is no zombie till a person plays
 docker exec "$NAME" lsdctl set zombie_waves 0 --now >/dev/null || fail "set zombie_waves"

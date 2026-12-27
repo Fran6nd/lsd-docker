@@ -59,7 +59,6 @@ function get_map_meta() return {}; end
 function objgrav(p) return p; end
 function drop_move_intel() end
 function masterlist_set_gamemode() end
-function capture_intel(pid, win) captured = {pid = pid, win = win}; end
 function set_ammo(pid, mag, reserve) players[pid].ammo = {mag, reserve}; end
 local commands = {};
 function register_command(cmd) commands[cmd.name] = cmd; end
@@ -86,7 +85,10 @@ function botlink_remove(pid)
 	removed[#removed + 1] = pid;
 end
 local at_pid = {};
-function get_position(pid) return at_pid[pid] or {x = 200.5, y = 200.5, z = 40}; end
+function get_position(pid)      -- a table of its own each time, as the core's: lib_ctf writes in it
+	local p = at_pid[pid] or {x = 200.5, y = 200.5, z = 40};
+	return {x = p.x, y = p.y, z = p.z};
+end
 function botlink_set(key, value, pid) settings[#settings + 1] = {key, value, pid}; end
 function team_balance_noop() end
 
@@ -114,7 +116,8 @@ function server.get_spawn_position(pid) return {x = 1, y = 2, z = 3}; end
 function server.get_spawn_time(pid) return 12345; end
 local protected;   -- an x the mode below refuses
 function server.may_edit_block(who, pos) return pos.x ~= protected; end
-function server.kill(pid, ktype, killer) players[pid].alive = false; end
+function server.kill(pid, ktype, killer) players[pid].alive = false; after_player_destroy(pid); end
+function server.after_player_destroy(pid) end
 local on_spawn;            -- the waves' sections keep health and places too
 function server.spawn_player(pid, pos)
 	players[pid].alive = true;
@@ -139,7 +142,9 @@ function server.finish_cull() end
 function server.block_action() end
 function server.on_disconnect(pid) end
 function server.finish_map_load() on_map_done(); end
-function server.pickup_intel(pid) core[#core + 1] = {"pickup", pid}; end
+local on_pickup, on_capture = function() end, function() end;      -- the waves' sections keep the intels
+function server.pickup_intel(pid) core[#core + 1] = {"pickup", pid}; on_pickup(pid); end
+function server.capture_intel(pid, win) captured = {pid = pid, win = win}; on_capture(pid, win); end
 function server.send_connected_players(pid) core[#core + 1] = {"existing", pid}; end
 function server.send_state(pid) core[#core + 1] = {"state", pid}; end
 function server.on_any_packet(pid, data) return 1; end
@@ -173,7 +178,7 @@ load_mod("lsd/scripts/command_switch.lua");
 load_mod("catalog/libs/team_lock/lib_team_lock.lua");
 load_mod("catalog/extensions/teams_and_scores/lib_teams_and_scores.lua");
 zombie_waves = 0;     -- sections 1 to 14 are the classic game's; the waves are 15 on
-load_mod("catalog/libs/resupply/lib_resupply.lua");
+load_mod("catalog/libs/walk/lib_walk.lua");
 package.loaded.lib_bulk_destroy = load_mod("lsd/scripts/lib_bulk_destroy.lua");
 local mod = load_mod("catalog/gamemodes/zombie/zombie.lua");
 
@@ -682,10 +687,17 @@ listed, unlisted = teams_of_map();
 check(listed == 1 and unlisted == 1, "and the scoreboard is the same on it");
 
 --============================= THE WAVES ============================--
--- lib_ctf's tent, lib_botlink's level, and the core's health and restock
+-- lib_ctf's tent, lib_botlink's level, and the core's health, restock and intels
 local tent, put_tent = {x = 200, y = 256, z = 50}, {x = 200, y = 256};
 function get_tentloc() return {tent, {x = 440, y = 256, z = 50}}; end
 function move_tent(team, pos) if (team == 1) then tent = pos; end end
+function get_col_top(p) local z = p.z; while (z > 0 and is_solid({x = p.x, y = p.y, z = z - 1})) do z = z - 1; end return z; end
+local intel = {{x = 0, y = 0, z = 0}, {x = 0, y = 0, z = 0}};     -- each a place, or the pid that has it
+function get_intelloc() return {intel[1], intel[2]}; end
+function move_intel(team, pos) intel[team] = pos; end
+function drop_intel(pid, pos) intel[3 - players[pid].team] = pos; end
+on_pickup = function(pid) intel[3 - players[pid].team] = pid; end
+on_capture = function(pid) intel[3 - players[pid].team] = {x = 0, y = 0, z = 0}; end
 local walls = {};          -- lib_block_filter's: "x y z" -> the team that built it
 function block_team(x, y, z) return walls[x .. " " .. y .. " " .. z]; end
 local level_of = {};
@@ -722,7 +734,7 @@ function botlink_add(opts)      -- a bot spawns where the chain says, as lib_bot
 	if (pid ~= nil) then level_of[pid] = opts.level; at_pid[pid] = get_spawn_position(pid); end
 	return pid;
 end
-local FLOOR = 62;                                         -- the mode's: the sanctuary's floor
+local FLOOR = 62;          -- the mode's: the sanctuary's floor
 local HOME = {x = 200.5, y = 256.5, z = FLOOR - 2.251};  -- in the sanctuary
 local AWAY = {x = 300.5, y = 256.5, z = 50 - 2.251};     -- and not
 local function horde()
@@ -732,29 +744,36 @@ local function horde()
 	end
 	return list;
 end
+-- the real ctf under the mode, and the core's restock at a tent. The map's own
+-- place for the tent, said after ctf's
+local place = init_mod();
+place.name = "place";
+function place.before.finish_map_load() tent = {x = put_tent.x, y = put_tent.y, z = 50}; end
+register(place);
+function pid_spawn_table(v) return setmetatable({}, {__index = function() return v; end}); end
+getcfg("lib_ctf_tent_radius", 3);
+load_mod("lsd/scripts/lib_ctf.lua");
+load_mod("lsd/scripts/ctf.lua");
+load_mod("lsd/scripts/restock.lua");
 local function run(secs) for _ = 1, secs do step(1); end end
 local function park(pids, pos) for _, pid in ipairs(pids) do at_pid[pid] = pos; end end
--- one second after another, all that are alive killed: how many it took
--- until none came any more, and the most ever alive at once
-local function slay(by)
-	local killed, most = 0, 0;
-	reset();
-	for _ = 1, 400 do
-		local list = horde();
-		most = math.max(most, #list);
-		for _, pid in ipairs(list) do kill(pid, 0, by); killed = killed + 1; end
-		step(1);
-		if (#horde() == 0 and told(PID_BROADCAST, "leared")) then break; end
+-- he walks over the crate, the others at home, and home with it
+local function take(pid)
+	for other in piditer() do
+		if (bots[other] == nil and players[other].alive) then at_pid[other] = HOME; end
 	end
-	return killed, most;
+	at_pid[pid] = {x = intel[2].x, y = intel[2].y, z = intel[2].z - 2.25};
+	step(0.1);
 end
+local function bring(pid) take(pid); at_pid[pid] = HOME; step(0.1); end
+local function crate_dist() return flat(intel[2], {x = 200, y = 256}); end
+local function crate_out() return type(intel[2]) == "number" or intel[2].x < 511; end
 -- a new map, with these people on it, at home, and nobody else
 local function new_map(...)
 	for pid in pairs(players) do
 		if (bots[pid] == nil) then on_disconnect(pid); players[pid] = nil; end
 	end
 	gone, edits_as_server, culled, map_done = {}, 0, 0, 0;
-	tent = {x = put_tent.x, y = put_tent.y, z = 50};         -- as ctf puts it
 	finish_map_load();
 	captured = nil;
 	reset();
@@ -781,10 +800,14 @@ check(told(PID_BROADCAST, "Wave 1 of 10 in 10 s"), "and 10 s left");
 run(9);
 check(on_team(2) == 0 and not told(PID_BROADCAST, "Wave 1 of 10:"), "no zombie to its last second");
 step(1);
-check(told(PID_BROADCAST, "Wave 1 of 10: 15 zombies"), "then the first wave, announced with its zombies");
+check(told(PID_BROADCAST, "Wave 1 of 10: the crate is at") and told(PID_BROADCAST, "in 240 s"),
+	"then the first wave: where its crate is and how long there is");
+local letter, digit = string.match(L.chat[#L.chat].text, "at (%u)(%d)");
+check(letter == string.char(65 + math.floor(intel[2].x / 64)) and tonumber(digit) == 1 + math.floor(intel[2].y / 64),
+	"by its square of the map (" .. tostring(letter) .. tostring(digit) .. ")");
 
-print("\n16. a wave: its budget, how many at once, its level");
-check(#horde() == 10, "ten at once in the first wave");
+print("\n16. a wave: the horde, the crate, what a death is");
+check(#horde() == 10, "ten zombies at once in the first wave");
 local levels = true;
 for _, pid in ipairs(horde()) do levels = levels and level_of[pid] == 1; end
 check(levels, "at level 1: nine waves under the last one's, zombie_level (10)");
@@ -792,89 +815,165 @@ check(get_spawn_time(horde()[1]) == 0, "the core respawns none of them: the wave
 local first = horde()[1];
 kill(first, 0, 0);
 step(1);
-check(#horde() == 9 and #made > 0 and on_team(2) == 10, "one killed is seen dead first, and no other is made for it");
+check(#horde() == 9 and on_team(2) == 10, "one killed is seen dead first, and no other is made for it");
 run(3);
 check(#horde() == 10 and players[first].alive and players[first].ammo[1] == 0, "then sent again, with no round");
-local killed, most = slay(0);
-check(killed == 14 and most == 10, "fifteen killed in all and never more than ten alive (" .. killed .. " more, " .. most .. ")");
-check(told(PID_BROADCAST, "Wave 1 cleared! The next one in 25 s"), "the last dead: the wave is cleared");
-check(captured == nil, "and the game goes on");
-
-print("\n17. the break, and the next wave");
-players[1] = nil;
-person(1); at_pid[1] = AWAY; players[1].hp = 20;
--- the break has begun: what it does for the living is done as it begins,
--- so it is looked at on the next one
-run(20);
-check(#horde() == 0, "no zombie during the break");
-check(told(PID_BROADCAST, "Wave 2 of 10 in 10 s"), "its last 10 s are told");
-run(5);
-check(told(PID_BROADCAST, "Wave 2 of 10: 28 zombies"), "wave 2: ten more, and a tenth more for the second survivor");
-check(#horde() == 13, "three more at once");
-levels = true;
-for _, pid in ipairs(horde()) do levels = levels and level_of[pid] == 2; end
-check(levels, "a level higher, those there already too");
-players[1].hp = 20;
+for _ = 1, 15 do
+	for _, pid in ipairs(horde()) do kill(pid, 0, 0); end
+	run(4);
+end
+check(#horde() == 10 and crate_out(), "150 killed: they keep coming, no wave is won by killing");
+check(crate_dist() >= 64 and crate_dist() <= 64 + 32 and intel[2].z == 50, "the crate lies on the land, 64 blocks and a bit from the sanctuary");
+pickup_intel(horde()[1]);
+check(type(intel[1]) == "table" and type(intel[2]) == "table", "no zombie picks an intel up");
+local far_off = intel[2];
+person(1); at_pid[1] = AWAY;
+take(1);
+check(intel[2] == 1, "a survivor who walks over it carries it");
+at_pid[1] = AWAY;
 reset();
-kill(0, 0, horde()[1]);
-check(told(0, "respawn in 12 s"), "in wave 2 a dead survivor waits 2 s more");
-local before_break = restocks[1] or 0;
-killed, most = slay(1);
-check(killed == 28 and most == 13, "28 killed, 13 at once");
-check(players[1].hp == 100 and (restocks[1] or 0) > before_break, "cleared: a survivor out of the sanctuary is restocked and whole again");
-kill(0, 0, 0);
-run(30);
-reset();
-check(#horde() == 16, "wave 3: 16 at once");
-kill(0, 0, horde()[1]);
-check(told(0, "respawn in 14 s"), "and 4 s more in wave 3");
-step(1);
-slay(1);
-check(players[0].alive or (function() step(1); return players[0].alive; end)(), "cleared: the dead are back at once");
-run(27);
-check(#horde() == 19, "wave 4: 19");
-slay(1);
-run(27);
-check(#horde() == 20, "wave 5: zombie_zombies is the most at once");
-zombie_zombies = 5;
-zombie_level = 3;
-slay(1);
-run(27);
-check(#horde() == 5, "lowered, live");
-check(level_of[horde()[1]] == 1, "and no level under 1, with a zombie_level under the waves left");
-zombie_zombies, zombie_level = 20, 10;
-
-print("\n18. a wave cannot be stalled");
-new_map(0);
-zombie_wave_size, zombie_build_secs = 3, 0;
-run(2);
-check(#horde() == 3 and not told(PID_BROADCAST, "Build phase"), "no build phase with zombie_build_secs 0: a wave of three at once");
-local STUCK = {x = 20.5, y = 20.5, z = 50 - 2.251};
-park(horde(), STUCK);
-run(43);
-check(at_pid[horde()[1]] == STUCK, "three stuck far away are left there for a while");
-run(3);
-local near_home = true;
-for _, pid in ipairs(horde()) do near_home = near_home and flat(at_pid[pid], HOME) < 70 and flat(at_pid[pid], HOME) > 25; end
-check(#horde() == 3 and near_home, "after 45 s they are put down near the sanctuary, no more and no fewer");
-park(horde(), STUCK);
-run(30);
-kill(horde()[1], 0, 0);
-run(30);
-check(at_pid[horde()[1]] == STUCK, "a kill begins the count again");
-at_pid[0] = AWAY;
-at_pid[horde()[1]] = {x = AWAY.x + 2, y = AWAY.y, z = AWAY.z};
-run(100);
-check(at_pid[horde()[2]] == STUCK, "a zombie in reach of a survivor: nobody is moved");
-new_map(0);
-zombie_wave_size = 8;
-run(2);
-park(horde(), STUCK);
+kill(1, 0, horde()[1]);
+check(type(intel[2]) == "table" and flat(intel[2], AWAY) < 1 and intel[2].z == 50, "its carrier dead, it lies where he fell");
+check(told(1, "You are out until"), "and he is told he is out until the wave's end");
 run(60);
-check(at_pid[horde()[1]] == STUCK, "with more left, they are given longer: on their way");
-run(62);
-check(at_pid[horde()[1]] ~= STUCK, "but not for ever");
-zombie_wave_size, zombie_build_secs = 15, 90;
+check(not players[1].alive and flat(intel[2], AWAY) < 1, "out he is, however long, and there it stays");
+
+print("\n17. the crate brought home, and the next wave");
+players[0].hp, restocks = 20, {};
+captured = nil;
+take(0);
+at_pid[0] = {x = 214.5, y = 256.5, z = HOME.z};
+step(0.1);
+check(intel[2] == 0 and captured == nil, "in the ring round it he is not home yet");
+at_pid[0] = {x = 207.5, y = 256.5, z = HOME.z};
+reset();
+step(0.1);
+check(captured ~= nil and captured.pid == 0 and captured.win == false, "a step into the sanctuary he is: a capture, which does not end the game");
+check(told(PID_BROADCAST, "The crate is home: everybody resupplied! Wave 2 of 10 in 25 s"), "told to all");
+check(players[0].hp == 100 and restocks[0] == 1, "the living are restocked and whole again");
+check(players[1].alive, "the dead are back");
+check(#horde() == 0 and not crate_out(), "the horde is struck down, the crate away");
+players[1].hp = 100;
+run(14);
+check(#horde() == 0, "no zombie during the break");
+kill(1, 0, 1);
+check(told(1, "respawn in 10 s"), "who dies in it is back after zombie_respawn");
+take(0);
+check(type(intel[2]) == "table", "no crate to be had: the parked intel is nobody's");
+at_pid[0] = HOME;
+run(11);
+check(told(PID_BROADCAST, "Wave 2 of 10 in 10 s"), "its last 10 s are told");
+check(told(PID_BROADCAST, "Wave 2 of 10: the crate is at") and players[1].alive, "wave 2, whoever died in the break in it");
+check(#horde() == 13 and level_of[horde()[1]] == 2, "three zombies more at once, a level higher, those there already too");
+check(crate_dist() >= 88 and crate_dist() <= 88 + 32, "the crate 24 blocks farther (" .. math.floor(crate_dist()) .. ")");
+for wave = 3, 5 do bring(0); run(27); end
+check(#horde() == 20, "wave 5: zombie_zombies is the most at once");
+zombie_zombies, zombie_level = 5, 3;
+bring(0); run(27);
+check(#horde() == 5 and level_of[horde()[1]] == 1, "lowered, live, and no level under 1");
+zombie_zombies, zombie_level = 20, 10;
+restocks = {};
+run(30);
+check(next(restocks) == nil, "nothing is free: no restock at the tent, however long");
+players[0].hp = 40;
+run(30);
+check(players[0].hp == 40, "nor any health");
+restock(0);
+check(players[0].hp == 100, "a restock got another way (a reward) is the core's");
+
+print("\n18. a wave lost, and the game");
+zombie_build_secs = 0;
+new_map(0, 1);
+run(2);
+check(#horde() == 10 and not told(PID_BROADCAST, "Build phase"), "no build phase with zombie_build_secs 0");
+reset();
+run(120);
+check(told(PID_BROADCAST, "120 s left to bring the crate home"), "the time left is told, by halves");
+run(110);
+check(told(PID_BROADCAST, "10 s left to bring"), "to its last ten seconds");
+take(1);
+at_pid[1], at_pid[0], players[0].hp = AWAY, AWAY, 30;
+run(10);
+check(told(PID_BROADCAST, "Too late for the crate! Lives left: 2. Wave 1 again in 25 s"), "the time up: a life of three gone, the same wave again");
+check(#horde() == 0 and not crate_out() and flat(at_pid[0], HOME) < 12 and flat(at_pid[1], HOME) < 12 and players[0].hp == 100,
+	"the horde struck down, the crate off its carrier, everybody spawned anew in the sanctuary");
+local before_dist = crate_dist();
+run(27);
+check(told(PID_BROADCAST, "Wave 1 of 10: the crate is at") and crate_out(), "then wave 1 again, a crate out again");
+reset();
+kill(0, 0, horde()[1]);
+step(1);
+check(not told(PID_BROADCAST, "Nobody is left"), "one dead of two: the wave goes on");
+kill(1, 0, horde()[1]);
+step(1);
+check(told(PID_BROADCAST, "Nobody is left alive! Lives left: 1. Wave 1 again"), "both: a life gone");
+check(players[0].alive and players[1].alive, "and both are back");
+run(27);
+captured = nil;
+kill(0, 0, horde()[1]); kill(1, 0, horde()[1]);
+step(1);
+check(told(PID_BROADCAST, "No life left: Zombie wins!") and captured ~= nil and captured.win == true and players[captured.pid].team == 2,
+	"the last life: the zombies win, by the core's winning capture");
+captured = nil;
+run(30);
+check(captured == nil, "once");
+zombie_lives = 1;
+new_map(0);
+run(2);
+kill(0, 0, horde()[1]);
+step(1);
+check(captured ~= nil and captured.win == true, "zombie_lives is a setting");
+zombie_lives = 3;
+zombie_wave_secs = 30;
+new_map(0);
+run(2);
+reset();
+run(30);
+check(told(PID_BROADCAST, "Too late"), "zombie_wave_secs too");
+zombie_wave_secs = 240;
+
+print("\n18b. where a crate may be");
+-- an island of 100 round the sanctuary with a mesa on it of sheer sides and a
+-- beach to the west; across the sea a beach there, and a cliff to the east
+local flat_was = land;
+land = function(p)
+	local d = flat(p, {x = 200, y = 256});
+	if (d < 100) then return p.z >= ((p.x > 240 and p.x < 270) and 40 or 55 + math.max(0, math.ceil((115 - p.x) / 2))); end
+	return p.x > 400 and p.z >= 50 or p.x < 60 and p.z >= 62;
+end
+zombie_run, zombie_run_growth = 0, 60;
+new_map(0);
+run(2);
+local mesa, over_sea, shore, wet, near, seen_it = 0, 0, 0, 0, 0, 0;
+for wave = 1, 9 do
+	local c = intel[2];
+	if (c.x > 240 and c.x < 270) then mesa = mesa + 1; end
+	if (c.x > 400) then over_sea = over_sea + 1; end
+	if (c.x < 60) then shore = shore + 1; end
+	if (c.z >= 63) then wet = wet + 1; end
+	if (crate_dist() <= 16) then near = near + 1; end
+	bring(0); run(27);
+end
+check(mesa == 0 and over_sea == 0, "never where nobody walks up to: a mesa, a coast of cliffs");
+check(shore > 0, "but a beach across the sea is walked to");
+check(wet == 0 and near == 0, "never in the water, nor in the clearing");
+zombie_run, zombie_run_growth = 64, 24;
+land = flat_was;
+bot_can_see = function(_, pos) return pos.x < 200; end
+local open = 0;
+for _ = 1, 12 do
+	new_map(0);
+	run(2);
+	if (intel[2].x < 200) then open = open + 1; end
+end
+check(open == 0, "out of the survivors' sight");
+bot_can_see = function() return true; end
+land = function() return false; end
+new_map(0);
+run(2);
+check(crate_out() and flat(intel[2], {x = 217, y = 257}) < 2, "a map with no land at all: right outside the clearing");
+land = flat_was;
+zombie_build_secs = 90;
 
 print("\n19. the sanctuary: cleared to the sky as the map loads, before anybody has it");
 -- a rock hung over it, a wall of the map's through it, and land 13 over the bottom
@@ -926,17 +1025,8 @@ new_map(0, 1);
 step(1);
 players[0].hp, players[1].hp = 40, 40;
 at_pid[1] = AWAY;
-restocks = {};
-run(10);
-check((restocks[0] or 0) >= 1 and restocks[1] == nil, "it restocks who is in it, and nobody else");
-check(players[0].hp > 40 and players[0].hp <= 55, "it heals him slowly: a restock there is not all his health (" .. players[0].hp .. ")");
-check(players[1].hp == 40, "and not who is out of it");
-run(70);
-check(players[0].hp == 100, "up to all of it");
-players[1].hp = 40;
-restock(1);
-check(players[1].hp == 100, "a restock anywhere else is the core's");
-run(20);
+at_pid[1] = AWAY;
+run(100);
 local digger = horde()[1];
 local function safe_at(pos)
 	at_pid[0], players[0].hp = pos, 100;
@@ -993,11 +1083,13 @@ check(get_spawn_position(0).z == HOME.z, "under the roof they built, not on it")
 gone = {}; for x = 180, 220 do for y = 236, 276 do for z = 50, FLOOR - 2 do if (z ~= 57) then gone[vox({x = x, y = y, z = z})] = true; end end end end
 check(get_spawn_position(0).z == HOME.z - 1, "on the floor they built, where there is one");
 land = flat_land;
-players[0].alive, players[1].alive = false, false;
-local far = 0;
-for _ = 1, 100 do far = math.max(far, flat(get_spawn_position(digger), HOME)); end
-check(far <= 162, "nobody alive: the zombies come round the sanctuary");
-players[0].alive, players[1].alive = true, true;
+local inside = 0;
+at_pid[0], at_pid[1] = {x = 240.5, y = 256.5, z = HOME.z}, {x = 240.5, y = 256.5, z = HOME.z};
+walls = {};
+land = function(p) return p.z >= 50 or p.z == 45; end       -- a floor put over it all since
+for _ = 1, 300 do if (flat(get_spawn_position(digger), {x = 200, y = 256}) <= 16) then inside = inside + 1; end end
+land = flat_land;
+check(inside == 0, "no zombie appears in the clearing");
 -- a setting of the world as last told
 local function world_setting(key)
 	local v;
@@ -1011,25 +1103,29 @@ print("\n21. the last wave");
 zombie_waves = 2;
 new_map(0);
 run(2);
-slay(0);
-check(captured == nil, "the first of two cleared: not won yet");
+bring(0);
+check(captured.win == false, "the first of two won: not the game yet");
 run(27);
 reset();
 check(level_of[horde()[1]] == 10, "the last wave's are of zombie_level");
-slay(0);
-check(told(PID_BROADCAST, "The last wave is cleared: Survivors wins") and captured ~= nil and captured.win == true
-	and players[captured.pid].team == 1, "the last wave cleared: the survivors win");
-check(scores_team(1) == (15 + 25) * zombie_zombie_points, "each kill still gave its points");
+captured = nil;
+bring(0);
+check(told(PID_BROADCAST, "The last crate is home: Survivors wins") and captured ~= nil and captured.win == true
+	and captured.pid == 0, "the last crate home: the survivors win, by its carrier's capture");
+captured = nil;
+run(30);
+check(captured == nil, "once");
 zombie_waves = 10;
 new_map(0);
-now = now + 60 * zombie_minutes + 1;
 run(2);
-check(captured == nil, "with waves no clock ends the game");
+take(0);
+at_pid[0] = AWAY;
 kill(horde()[1], 0, 0);
+after_player_destroy(0);
 on_disconnect(0);
 players[0] = nil;
 run(2);
-check(#horde() == 0, "the last person gone: the game is over with him");
+check(#horde() == 0 and not crate_out(), "the last person gone: the game is over with him, the crate away");
 reset();
 person(0);
 at_pid[0] = HOME;
@@ -1052,6 +1148,7 @@ check(told(0, "best score") and edits_as_server == 0, "loaded onto a map already
 print("\n22. the setup asks for them");
 check(defaults.zombie_waves == 10 and defaults.zombie_build_secs == 90 and defaults.zombie_sanctuary_size == 16,
 	"the waves, the time to build and the sanctuary's size");
+check(defaults.zombie_wave_secs == zombie_wave_secs and defaults.zombie_lives == zombie_lives and needs.walk, "a wave's time and the lives; and it needs lib_walk");
 
 L.clean(check);
 print(string.format("\n%d passed, %d failed", passed, failed));

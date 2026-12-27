@@ -28,8 +28,8 @@ msgid "%(team) wins, %(s) - %(z)!"
 msgstr "%(team) gagne, %(s) - %(z) !"
 
 #: catalog/gamemodes/zombie/zombie.lua
-msgid "ZOMBIE: %(waves) waves of bots with spades only. Nothing can hurt you in the sanctuary, round your tent."
-msgstr "ZOMBIE : %(waves) vagues de bots armés de pelles uniquement. Rien ne peut te blesser dans le sanctuaire, autour de ta tente."
+msgid "ZOMBIE: %(waves) waves of bots with spades only. Each wave, bring the supply crate (the intel) back to the sanctuary round your tent. Nothing can hurt you in there."
+msgstr "ZOMBIE : %(waves) vagues de bots armés de pelles uniquement. À chaque vague, rapporte la caisse de ravitaillement (les renseignements) au sanctuaire autour de ta tente. Rien ne peut t'y blesser."
 
 #: catalog/gamemodes/zombie/zombie.lua
 msgid "Build phase: %(secs) s to build and get ready, no zombies until then."
@@ -40,17 +40,33 @@ msgid "Wave %(wave) of %(waves) in %(secs) s"
 msgstr "Vague %(wave) sur %(waves) dans %(secs) s"
 
 #: catalog/gamemodes/zombie/zombie.lua
-msgid "Wave %(wave) of %(waves): %(count) zombies"
-msgstr "Vague %(wave) sur %(waves) : %(count) zombies"
+msgid "Wave %(wave) of %(waves): the crate is at %(grid). Bring it home in %(secs) s!"
+msgstr "Vague %(wave) sur %(waves) : la caisse est en %(grid). Rapportez-la en %(secs) s !"
 
 #: catalog/gamemodes/zombie/zombie.lua
-msgid "Wave %(wave) of %(waves): %(count) zombies left"
-msgstr "Vague %(wave) sur %(waves) : il reste %(count) zombies"
+msgid "%(secs) s left to bring the crate home"
+msgstr "Plus que %(secs) s pour rapporter la caisse"
 
 #: catalog/gamemodes/zombie/zombie.lua
-msgid "Wave %(wave) cleared! The next one in %(secs) s."
-msgstr "Vague %(wave) repoussée ! La prochaine dans %(secs) s."
+msgid "The crate is home: everybody resupplied! Wave %(wave) of %(waves) in %(secs) s."
+msgstr "La caisse est rentrée : tout le monde est ravitaillé ! Vague %(wave) sur %(waves) dans %(secs) s."
 
 #: catalog/gamemodes/zombie/zombie.lua
-msgid "The last wave is cleared: %(team) wins!"
-msgstr "La dernière vague est repoussée : %(team) gagne !"
+msgid "Too late for the crate! Lives left: %(lives). Wave %(wave) again in %(secs) s."
+msgstr "Trop tard pour la caisse ! Vies restantes : %(lives). La vague %(wave) reprend dans %(secs) s."
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "Nobody is left alive! Lives left: %(lives). Wave %(wave) again in %(secs) s."
+msgstr "Plus personne en vie ! Vies restantes : %(lives). La vague %(wave) reprend dans %(secs) s."
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "You are out until the crate is home, or the wave is lost."
+msgstr "Tu es hors jeu jusqu'à ce que la caisse soit rentrée, ou la vague perdue."
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "No life left: %(team) wins!"
+msgstr "Plus aucune vie : %(team) gagne !"
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "The last crate is home: %(team) wins!"
+msgstr "La dernière caisse est rentrée : %(team) gagne !"

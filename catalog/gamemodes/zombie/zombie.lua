@@ -2,12 +2,12 @@
 -- Copyright (C) 2026 Fran6nd. GPL-3.0-or-later; see LICENSE.
 --
 -- ctf underneath, for what a team game needs and the protocol only has
--- in ctf terms: the tents (spawns, restock) and the team score the
--- client shows. The intel is not played: it is parked in a corner and
--- nobody can pick it up.
+-- in ctf terms: the tents (spawns, restock), the team score the client
+-- shows, and an intel, which is the crate of the waves below. An intel out
+-- of play is parked in a corner and nobody can pick it up.
 --
--- THE GAME (zombie_waves, 10). The survivors spawn in ONE SANCTUARY and
--- fight waves of zombies from it:
+-- THE GAME (zombie_waves, 10). The survivors spawn in ONE SANCTUARY and,
+-- each wave, fetch a CRATE through the zombies and carry it home:
 --
 --   the sanctuary   a disc zombie_sanctuary_size blocks across, where the
 --                   survivors' tent was, at the foot of the map (FLOOR:
@@ -18,28 +18,34 @@
 --                   survivor who is in the disc, at whatever height. A zombie
 --                   may neither build nor dig in the clearing, and burns in
 --                   the disc. The survivors build in the disc; in the
---                   ring round it nobody does. A survivor in the disc
---                   is restocked, and healed slowly: a restock there gives
---                   no health (the core's gives it all). The dead come back
---                   in it.
+--                   ring round it nobody does. It gives nothing by itself,
+--                   neither rounds nor health: the crate does.
 --   the build phase zombie_build_secs before the first wave, from the
---                   first person's coming: no zombie, time to fortify.
---   a wave          a BUDGET of zombies to kill (zombie_wave_size, and
---                   zombie_wave_growth more each wave; a tenth more for
---                   each survivor alive beyond the first, twice at most),
---                   of which only some are alive at once: ten in the first
---                   wave, three more each wave, zombie_zombies at most.
---                   The others come as those die. The last wave's are of
---                   level zombie_level, each wave before it one less (1 at
---                   least). However a zombie dies, it is one less.
---   the break       zombie_wave_break seconds once the last is dead:
---                   everybody restocked and healed, the dead back.
---   the end         the last wave cleared, the survivors win.
+--                   first person's coming: no zombie, time to get ready.
+--   the crate       the zombies' intel, which a client shows on its map and
+--                   a survivor picks up by walking over it. Each wave puts it
+--                   out on dry land one can walk to from the sanctuary and
+--                   back, where no survivor sees it: zombie_run blocks away
+--                   in the first wave, zombie_run_growth farther each wave.
+--                   Where its carrier falls it stays.
+--   a wave          zombies as long as it lasts, the dead sent again: ten
+--                   alive at once in the first wave, three more each wave,
+--                   zombie_zombies at most. The last wave's are of level
+--                   zombie_level, each wave before it one less (1 at least).
+--                   A survivor who dies is out until the wave's end.
+--   won             the crate is carried into the sanctuary: everybody is
+--                   restocked and healed, the dead are back.
+--   lost            zombie_wave_secs are up, or no survivor is alive: one of
+--                   the survivors' zombie_lives goes, everybody spawns
+--                   again, in the sanctuary, and the wave is to be fought
+--                   again, its crate somewhere else.
+--   the break       zombie_wave_break seconds after either, the horde struck
+--                   down.
+--   the end         the last wave won, the survivors win; no life left, the
+--                   zombies do.
 --
 -- A game is for somebody: with no person among the survivors there is
 -- none, and it begins again, from the build phase, with the next to come.
--- A wave cannot be stalled by zombies stuck where nobody finds them: see
--- unstall.
 --
 -- zombie_waves = 0 is THE CLASSIC GAME: zombie_zombies zombies all the
 -- time, for zombie_minutes, and the better score wins. What follows is
@@ -92,11 +98,11 @@
 -- the survivors' base.
 --
 -- RESPAWNS. In the classic game a zombie comes back as any dead bot does,
--- by the core's timing; in a wave, when the wave has more to send. A
--- survivor, a person or a bot, after zombie_respawn seconds, and
--- zombie_respawn_growth more for each wave past the first. Where the mode
--- decides, the core's respawn is switched off (get_spawn_time 0, the one
--- value that is no unit) and the mode puts the player back itself.
+-- by the core's timing; in a wave, RISE_SECS after it died. A survivor, a
+-- person or a bot, after zombie_respawn seconds; dead in a wave, at its end.
+-- Where the mode decides, the core's respawn is switched off
+-- (get_spawn_time 0, the one value that is no unit) and the mode puts the
+-- player back itself.
 --
 -- THE SCORE. A kill of an enemy is zombie_zombie_points for the
 -- survivors' team when it was a zombie, zombie_survivor_points for the
@@ -105,8 +111,8 @@
 -- zombie_minutes; at its end the team with the higher score wins -- the
 -- survivors on a tie, having outlasted the clock. Every win goes through
 -- capture_intel's winning case: the client's own victory, then the next
--- map, as in tdm. (It is the only way to a team score from Lua,
--- and a capture's jingle once a game, at the win, is right.)
+-- map, as in tdm. (It is the only way to a team score from Lua.) A crate
+-- brought home is a capture too, one that does not win.
 --
 -- THE SCOREBOARD, for a client with Teams and Scores
 -- (lib_teams_and_scores, which comes with the mode): it lists ONE team,
@@ -124,20 +130,19 @@ require "lib_bulk_destroy";
 
 getcfg("zombie_waves", 10, "Waves of zombies to fight from the sanctuary (0: the classic game, a fixed count of zombies until the time is up, and the score wins). Read as a map begins.");
 getcfg("zombie_build_secs", 90, "Seconds without zombies to build and get ready, before the first wave.");
-getcfg("zombie_wave_size", 15, "Zombies to kill in the first wave (a tenth more for each survivor beyond the first, twice as many at most).");
-getcfg("zombie_wave_growth", 10, "Zombies more in each wave than in the one before.");
+getcfg("zombie_wave_secs", 240, "Seconds the survivors have to bring a wave's crate to the sanctuary.");
+getcfg("zombie_lives", 3, "Waves the survivors may lose (the time up, or all of them dead at once): the last one lost, the zombies win.");
+getcfg("zombie_run", 64, "Blocks from the sanctuary to the first wave's crate.");
+getcfg("zombie_run_growth", 24, "Blocks farther each wave's crate is than the one before's (as far as the land goes).");
 getcfg("zombie_wave_break", 25, "Seconds without zombies between two waves.");
 getcfg("zombie_sanctuary_size", 16, "Blocks across of the sanctuary, the safe disc at the foot of the map where the survivors' tent was (6 at least, to hold the tent). Read as a map begins.");
 getcfg("zombie_sanctuary_margin", 8, "Blocks of open ground kept clear, up to the sky, round the sanctuary: nobody builds there. Read as a map begins.");
-getcfg("zombie_sanctuary_heal", 3, "Health a survivor in the sanctuary gets back each time (0: none).");
-getcfg("zombie_sanctuary_heal_secs", 3, "Seconds between two of those.");
-getcfg("zombie_respawn_growth", 2, "Seconds more before a dead survivor respawns, for each wave past the first.");
 getcfg("zombie_zombies", 20, "Zombies (bots, spade only) kept alive; with waves, the most alive at once.");
 getcfg("zombie_night", false, "Night instead of day: the people have their flashlights, the zombies need no light.");
 getcfg("zombie_night_stealth", true, "By night the zombies know only the survivors who show themselves: a flashlight lit, or a gun firing. Night vision does not show.");
 getcfg("zombie_survivor_bots", 0, "Bots on the survivors' side, beside the people.");
 getcfg("zombie_minutes", 10, "Minutes a round of the classic game (zombie_waves 0) lasts.");
-getcfg("zombie_respawn", 10, "Seconds before a dead survivor respawns.");
+getcfg("zombie_respawn", 10, "Seconds before a dead survivor respawns; with waves, one who dies in a wave waits for its end.");
 getcfg("zombie_zombie_points", 1, "Points the survivors' team scores for a zombie killed.");
 getcfg("zombie_survivor_points", 5, "Points the zombies' team scores for a survivor killed.");
 getcfg("zombie_dig", true, "May the zombies dig: through what is in their way, and down what a man stands on out of their reach (a tower). Off: such a man is safe. They build nothing either way.");
@@ -167,7 +172,7 @@ local win_msg = {
 	en = "%(team) wins, %(s) - %(z)!",
 };
 local waves_welcome_msg = {
-	en = "ZOMBIE: %(waves) waves of bots with spades only. Nothing can hurt you in the sanctuary, round your tent.",
+	en = "ZOMBIE: %(waves) waves of bots with spades only. Each wave, bring the supply crate (the intel) back to the sanctuary round your tent. Nothing can hurt you in there.",
 };
 local build_msg = {
 	en = "Build phase: %(secs) s to build and get ready, no zombies until then.",
@@ -176,16 +181,28 @@ local coming_msg = {
 	en = "Wave %(wave) of %(waves) in %(secs) s",
 };
 local wave_msg = {
-	en = "Wave %(wave) of %(waves): %(count) zombies",
+	en = "Wave %(wave) of %(waves): the crate is at %(grid). Bring it home in %(secs) s!",
 };
 local left_msg = {
-	en = "Wave %(wave) of %(waves): %(count) zombies left",
+	en = "%(secs) s left to bring the crate home",
 };
-local cleared_msg = {
-	en = "Wave %(wave) cleared! The next one in %(secs) s.",
+local won_msg = {
+	en = "The crate is home: everybody resupplied! Wave %(wave) of %(waves) in %(secs) s.",
+};
+local time_up_msg = {
+	en = "Too late for the crate! Lives left: %(lives). Wave %(wave) again in %(secs) s.",
+};
+local all_dead_msg = {
+	en = "Nobody is left alive! Lives left: %(lives). Wave %(wave) again in %(secs) s.",
+};
+local out_msg = {
+	en = "You are out until the crate is home, or the wave is lost.",
+};
+local lost_msg = {
+	en = "No life left: %(team) wins!",
 };
 local survived_msg = {
-	en = "The last wave is cleared: %(team) wins!",
+	en = "The last crate is home: %(team) wins!",
 };
 
 team_lock(ZOMBIES, locked_msg);
@@ -228,6 +245,20 @@ local function is_zombie(pid)
 	return get_team(pid) == ZOMBIES and not is_person(pid);
 end
 
+-- The sanctuary of this map: its middle x, y (a corner of four blocks),
+-- its radius r, and that of the clearing. nil in the classic game.
+local home = nil;
+
+-- is the column in the disc of that radius round the middle
+local function in_disc(x, y, r)
+	return (math.floor(x) + 0.5 - home.x)^2 + (math.floor(y) + 0.5 - home.y)^2 <= r * r;
+end
+
+-- every height of its columns: who stands on what they built in it is in it
+local function in_sanctuary(pos)
+	return home ~= nil and in_disc(pos.x, pos.y, home.r);
+end
+
 --============================ WHAT A ZOMBIE IS ========================--
 
 -- no round, in the gun or beside it: every (re)spawn restocks
@@ -240,7 +271,8 @@ end
 -- WHERE A ZOMBIE APPEARS. A column drawn round a living survivor, himself
 -- drawn, so that the horde comes from every side and to all of them: no
 -- nearer than SPAWN_NEAR to any, no farther than SPAWN_FAR from the one
--- drawn, on land (the sea is the map's floor, z 63), and hidden from every
+-- drawn, on land (the sea is the map's floor, z 63), out of the
+-- sanctuary's clearing, and hidden from every
 -- one of them -- past the client's fog, or with blocks between his eyes
 -- and the whole of the zombie, whichever way he looks: he may turn round.
 -- On a map too open for that, the farthest of the places drawn. With
@@ -286,24 +318,22 @@ local function living_survivors()
 	return list;
 end
 
-local function draw_column(at, spawn_far)
+local function draw_column(at)
 	if (at == nil) then
 		return math.random(0, MAP_SIZE - 1), math.random(0, MAP_SIZE - 1);
 	end
 	local angle = math.random() * 2 * math.pi;
-	local far = SPAWN_NEAR + math.random() * (spawn_far - SPAWN_NEAR);
+	local far = SPAWN_NEAR + math.random() * (SPAWN_FAR - SPAWN_NEAR);
 	return at.x + far * math.cos(angle), at.y + far * math.sin(angle);
 end
 
--- round `centre` where it is given, no farther than `spawn_far` from it
-local function hidden_place(centre, spawn_far)
+local function hidden_place()
 	local people = living_survivors();
 	local best, best_near;
 	for _ = 1, SPAWN_DRAWS do
 		local around = people[math.random(math.max(1, #people))];
-		local pos = stand_on(draw_column(centre or (around ~= nil and get_position(around) or nil),
-			spawn_far or SPAWN_FAR));
-		if (pos ~= nil) then
+		local pos = stand_on(draw_column(around ~= nil and get_position(around) or nil));
+		if (pos ~= nil and not (home ~= nil and in_disc(pos.x, pos.y, home.clear))) then
 			local near, seen = math.huge, false;
 			for _, pid in ipairs(people) do
 				near = math.min(near, ground_distance(get_position(pid), pos));
@@ -322,8 +352,6 @@ end
 
 --============================ THE SANCTUARY ==========================--
 
-local FULL_HP = 100;
-local RESTOCK_EVERY = 8;     -- seconds, as at a tent (restock.lua)
 local FLOOR = 62;            -- the sanctuary's: the lowest a man stands on dry and builds on, and no player digs
 local BODY = 3;              -- blocks of air a standing man needs over his floor
 local WAY_HALF = 2;          -- a way out is so many blocks wide each side of its middle one
@@ -332,22 +360,6 @@ local BURN = 25;             -- health a zombie in the sanctuary loses a second
 local KILL_FALL = 4;         -- KillType, protocol.h: what the map does to a player
 local SAFE_COLOR = {r = 214, g = 224, b = 232};    -- the sanctuary's floor
 local CLEAR_COLOR = {r = 44, g = 92, b = 120};     -- and the ring's round it
-local restock_at = {};       -- survivor pid -> when the sanctuary restocks him next
-local heal_at = {};          -- survivor pid in the sanctuary -> when it heals him next
-
--- The sanctuary of this map: its middle x, y (a corner of four blocks),
--- its radius r, and that of the clearing. nil in the classic game.
-local home = nil;
-
--- is the column in the disc of that radius round the middle
-local function in_disc(x, y, r)
-	return (math.floor(x) + 0.5 - home.x)^2 + (math.floor(y) + 0.5 - home.y)^2 <= r * r;
-end
-
--- every height of its columns: who stands on what they built in it is in it
-local function in_sanctuary(pos)
-	return home ~= nil and in_disc(pos.x, pos.y, home.r);
-end
 
 local function each_column(r, fn)
 	for x = math.floor(home.x - r), math.ceil(home.x + r) do
@@ -427,6 +439,28 @@ local function lay_sanctuary()
 		1000 * (os.clock() - began));
 end
 
+-- WHERE A CRATE MAY BE: the floors a survivor walks to from the sanctuary and
+-- back, but in the clearing and in the water; one column in CRATE_GRID each
+-- way will do. By their distance d from the sanctuary, the nearest first.
+-- Read as the map loads, since it takes a while (lib_walk); a crate is put
+-- where one still stands.
+local CRATE_GRID = 4;
+local crate_places = {};
+local function find_crate_places()
+	local began = os.clock();
+	crate_places = {};
+	walk_land({x = home.x, y = home.y, z = FLOOR}, {x0 = 1, y0 = 1, x1 = MAP_SIZE - 2, y1 = MAP_SIZE - 2}, function(x, y, z)
+		if (x % CRATE_GRID == 0 and y % CRATE_GRID == 0 and z < SEA and not in_disc(x, y, home.clear)) then
+			crate_places[#crate_places + 1] = {x = x + 0.5, y = y + 0.5, z = z,
+				d = ground_distance(home, {x = x + 0.5, y = y + 0.5})};
+		end
+	end, true);
+	table.sort(crate_places, function(a, b) return a.d < b.d; end);
+	local n = #crate_places;
+	log("zombie: %d places for a crate, up to %.0f blocks away, found in %.0f ms", n,
+		n > 0 and crate_places[n].d or 0, 1000 * (os.clock() - began));
+end
+
 -- The last thing before the core ends the load: the tents are where the
 -- modes below and the map's own data put them, and neither the clients nor
 -- the bot engine have been given the map.
@@ -434,6 +468,7 @@ function mod.late.before.finish_map_load()
 	home = nil;
 	if ((tonumber(zombie_waves) or 0) >= 1) then
 		server_edit(lay_sanctuary);
+		find_crate_places();
 	end
 end
 
@@ -465,9 +500,7 @@ function mod.get_spawn_position(pid)
 	local team = get_next_team(pid);
 	local pos;
 	if (team == ZOMBIES) then
-		-- with nobody alive to come for, the horde of a wave comes round
-		-- the sanctuary
-		pos = hidden_place(#living_survivors() == 0 and home or nil);
+		pos = hidden_place();
 	elseif (team == SURVIVORS and home ~= nil) then
 		pos = sanctuary_place();
 	end
@@ -491,40 +524,11 @@ function mod.damage_player_directional(pid, hp, pos, type, damager)
 	return mod.next.damage_player_directional(pid, hp, pos, type, damager);
 end
 
--- The core's restock gives all the health back, and the tent in the middle
--- of the sanctuary restocks every few seconds: there a survivor keeps the
--- health he has, and gets it back slowly (tend).
-function mod.restock(pid)
-	if (home == nil or get_team(pid) ~= SURVIVORS) then
-		return mod.next.restock(pid);
-	end
-	restock_at[pid] = get_time() + RESTOCK_EVERY;
-	if (in_sanctuary(get_position(pid))) then
-		return resupply(pid, mod.next.restock);
-	end
-	return mod.next.restock(pid);
-end
-
--- once a second: what the sanctuary does for who is in it
-local function tend(now)
-	for _, pid in ipairs(living_survivors()) do
-		if (not in_sanctuary(get_position(pid))) then
-			heal_at[pid] = nil;
-		else
-			if (now >= (restock_at[pid] or 0)) then
-				restock(pid);
-			end
-			if (heal_at[pid] == nil) then
-				heal_at[pid] = now + zombie_sanctuary_heal_secs;
-			elseif (now >= heal_at[pid]) then
-				heal_at[pid] = now + zombie_sanctuary_heal_secs;
-				local hp = get_hp(pid);
-				if (hp < FULL_HP and zombie_sanctuary_heal > 0) then
-					set_hp(pid, math.min(FULL_HP, hp + zombie_sanctuary_heal));
-				end
-			end
-		end
-	end
+-- The survivors' tent is in it to be seen, and gives nothing: no restock
+-- (restock.lua), and no capture in ctf's way either (bring_home, below)
+function mod.tent_in_range(pos, tent)
+	if (home ~= nil) then return false; end
+	return mod.next.tent_in_range(pos, tent);
 end
 
 --========================== WHAT A ZOMBIE MAY DO ======================--
@@ -572,9 +576,12 @@ function mod.may_edit_block(who, pos, type)
 	return below == nil or below(who, pos, type);
 end
 
--- not chaining is the veto: ctf's tick asks for every player who walks
--- over an intel, and nobody gets it
+-- ctf's tick asks for every player who walks over an intel: a survivor gets
+-- the crate, and nobody anything else (not chaining is the veto)
 function mod.pickup_intel(pid)
+	if (game ~= nil and game.phase == "wave" and get_team(pid) == SURVIVORS) then
+		return mod.next.pickup_intel(pid);
+	end
 end
 
 --============================== THE BOTS ==============================--
@@ -744,9 +751,13 @@ local function finish()
 end
 
 -- out of play: a corner, on the ground
+local CRATE = ZOMBIES;        -- the intel the survivors can carry
+local function park_crate()
+	drop_move_intel(CRATE, objgrav{x = 511.5, y = 511.5, z = 0});
+end
 local function park_intels()
-	drop_move_intel(1, objgrav{x = 0.5, y = 0.5, z = 0});
-	drop_move_intel(2, objgrav{x = 511.5, y = 511.5, z = 0});
+	drop_move_intel(SURVIVORS, objgrav{x = 0.5, y = 0.5, z = 0});
+	park_crate();
 end
 
 -- a game from its beginning: of so many waves, or (0) the classic one
@@ -754,7 +765,7 @@ local function new_game(waves)
 	points[SURVIVORS], points[ZOMBIES] = 0, 0;
 	show_points();
 	over = false;
-	game = waves > 0 and {waves = waves, phase = "empty", wave = 0, to_come = 0} or nil;
+	game = waves > 0 and {waves = waves, phase = "empty", wave = 1, lives = math.max(1, math.floor(zombie_lives))} or nil;
 end
 
 local function reset()
@@ -769,21 +780,17 @@ end
 --=============================== THE WAVES ============================--
 -- `game`, played once a second (play), is
 --   waves       how many there are
+--   wave        the one being fought, or the next to be
+--   lives       how many more of them may be lost, the last one the game
 --   phase       "empty": no person to play it; "build"; "wave"; "break"
---   ends, said  build and break: when it ends, and the seconds left when
---               they were last told
---   wave        the wave being fought, or the one last cleared
---   to_come     zombies of the wave not sent yet
---   stirred     when the wave last showed it is alive (unstall)
+--   ends, said  when it ends, and the seconds left when they were last told
 
 local ALIVE_FIRST, ALIVE_GROWTH = 10, 3;     -- zombies alive at once: the first wave's, more each wave
-local CROWD_SHARE, CROWD_MOST = 0.1, 2;      -- a wave's budget grows by so much a survivor, to so many times
 local RISE_SECS = 3;                         -- a dead zombie is seen dead so long before it is sent again
-local TELL_AT = {30, 10};                    -- seconds left of a build phase or a break that are told
-local FEW = 4;                               -- under so many zombies left, a wave can be waiting for stuck ones
-local STALL_SECS, STALL_SECS_MANY = 45, 120; -- without a sign of life of it: with few left, with more
-local STALL_FAR = 64;                        -- blocks from the sanctuary the stuck are put at most
-local REACH = 4;                             -- blocks between two who can come to blows
+local TELL_PAUSE = {30, 10};                 -- seconds left of a build phase or a break that are told
+local TELL_WAVE = {120, 60, 30, 10};         -- and of a wave
+local CRATE_SPREAD = 32;                     -- a crate is so many blocks farther than asked at most
+local CRATE_DRAWS = 64;
 
 -- to everybody, across the screen of a client that can (Message Types)
 local function announce(msg, args)
@@ -821,122 +828,146 @@ local function burn()
 	end
 end
 
-local function wave_budget(wave, survivors)
-	local crowd = math.min(CROWD_MOST, 1 + CROWD_SHARE * math.max(0, survivors - 1));
-	return math.max(1, math.floor((zombie_wave_size + zombie_wave_growth * (wave - 1)) * crowd + 0.5));
-end
-
--- a wave's zombies as it has them to send: the dead sent again and, up to
--- how many may be alive at once, new ones made
+-- the wave's zombies: the dead sent again and, up to how many may be alive
+-- at once, new ones made
 local function send_zombies(now)
 	local level = math.max(1, zombie_level - (game.waves - game.wave));
 	local at_once = math.min(math.max(1, zombie_zombies), ALIVE_FIRST + ALIVE_GROWTH * (game.wave - 1));
 	local alive = #living_zombies();
-	local function more()
-		return game.to_come > 0 and alive < at_once;
-	end
-	local function sent()
-		game.to_come, alive = game.to_come - 1, alive + 1;
-	end
 	for pid in pairs(zombies) do
 		botlink_level(pid, level);
-		if (more() and not is_alive(pid) and now >= (rises_at[pid] or 0)) then
+		if (alive < at_once and not is_alive(pid) and now >= (rises_at[pid] or 0)) then
 			spawn_player(pid, get_spawn_position(pid));
-			sent();
+			alive = alive + 1;
 		end
 	end
-	while (more() and count(zombies) < at_once and add(ZOMBIE_KIND, level) ~= nil) do
-		sent();
-	end
+	while (count(zombies) < at_once and add(ZOMBIE_KIND, level) ~= nil) do end
 end
 
-local function in_reach(pid, people)
-	local a = get_position(pid);
-	for _, other in ipairs(people) do
-		local b = get_position(other);
-		if ((a.x - b.x)^2 + (a.y - b.y)^2 + (a.z - b.z)^2 <= REACH * REACH) then
-			return true;
+-- A place for the wave's crate: about as far as the wave asks, or as the
+-- land goes, that no survivor sees. On a map with none, the foot of the way
+-- out toward its middle.
+local function crate_place()
+	local n = #crate_places;
+	if (n == 0) then
+		local out = math.ceil(home.clear);
+		return {x = (home.x < MAP_SIZE / 2 and home.x + out or home.x - out - 1) + 0.5, y = home.y + 0.5, z = 0};
+	end
+	local want = math.min(zombie_run + zombie_run_growth * (game.wave - 1), crate_places[n].d - CRATE_SPREAD);
+	local first = 1;
+	while (crate_places[first].d < want) do first = first + 1; end
+	local last = first;
+	while (last < n and crate_places[last + 1].d <= want + CRATE_SPREAD) do last = last + 1; end
+	local people, place = living_survivors(), nil;
+	for _ = 1, CRATE_DRAWS do
+		local at = crate_places[math.random(first, last)];
+		local stands = is_solid({x = math.floor(at.x), y = math.floor(at.y), z = at.z})
+			and not is_solid({x = math.floor(at.x), y = math.floor(at.y), z = at.z - 1});
+		if (stands or place == nil) then
+			local seen = false;
+			for _, pid in ipairs(people) do
+				seen = seen or sees(pid, {x = at.x, y = at.y, z = at.z - EYE});
+			end
+			place = at;
+			if (stands and not seen) then return place; end
 		end
 	end
-	return false;
+	return place;
 end
 
--- A zombie stuck in a hole or on an island nobody goes to would keep its
--- wave open for good. A wave shows it is alive when one of its zombies dies
--- or comes within reach of a survivor; one that has not for a while has
--- those it has left put down again near the sanctuary. More than a few left
--- are given longer: they may only be on their way.
-local function unstall(now, left)
-	local alive, people = living_zombies(), living_survivors();
-	for _, pid in ipairs(alive) do
-		if (in_reach(pid, people)) then
-			game.stirred = now;
-			return;
-		end
-	end
-	if (now - game.stirred < (left < FEW and STALL_SECS or STALL_SECS_MANY)) then
-		return;
-	end
-	game.stirred = now;
-	for _, pid in ipairs(alive) do
-		spawn_player(pid, hidden_place(home, STALL_FAR) or get_spawn_position(pid));
-	end
+-- the square of the client's map it is in: A1 to H8
+local function grid_square(pos)
+	return string.char(65 + math.floor(pos.x / 64)) .. (1 + math.floor(pos.y / 64));
 end
 
-local function begin_pause(now, phase, secs)
+local function begin_phase(now, phase, secs)
 	game.phase, game.ends, game.said = phase, now + secs, secs;
 end
 
 local function begin_wave(now)
-	game.phase, game.wave = "wave", game.wave + 1;
-	game.to_come = wave_budget(game.wave, #living_survivors());
-	game.stirred = now;
-	next_tell = now + TELL_EVERY;
-	announce(wave_msg, {wave = game.wave, waves = game.waves, count = game.to_come});
+	begin_phase(now, "wave", zombie_wave_secs);
+	for pid in pairs(waiting) do waiting[pid] = now; end        -- who died as the break ended is in it
+	local at = objgrav(crate_place());
+	drop_move_intel(CRATE, at);
+	announce(wave_msg, {wave = game.wave, waves = game.waves, grid = grid_square(at), secs = zombie_wave_secs});
 	send_zombies(now);
 end
 
--- everybody whole again, and the dead back at once (the tick puts them)
+-- a wave over, one way or the other: the horde struck down, the crate away
 local function begin_break(now)
-	begin_pause(now, "break", zombie_wave_break);
-	announce(cleared_msg, {wave = game.wave, secs = zombie_wave_break});
-	for _, pid in ipairs(living_survivors()) do
-		restock(pid);
-		set_hp(pid, FULL_HP);
+	begin_phase(now, "break", zombie_wave_break);
+	park_crate();
+	for _, pid in ipairs(living_zombies()) do kill(pid, KILL_FALL, pid); end
+end
+
+-- the crate is in the sanctuary, carried by him
+local function win_wave(now, pid)
+	if (game.wave >= game.waves) then
+		announce(survived_msg, {team = get_team_name(SURVIVORS)});
+		over = true;
+		capture_intel(pid, true);
+		return;
 	end
-	for pid in pairs(waiting) do waiting[pid] = now; end
+	capture_intel(pid, false);
+	game.wave = game.wave + 1;
+	begin_break(now);
+	announce(won_msg, {wave = game.wave, waves = game.waves, secs = zombie_wave_break});
+	for _, other in ipairs(living_survivors()) do restock(other); end      -- and all his health
+	for other in pairs(waiting) do waiting[other] = now; end     -- the tick puts them back
+end
+
+local function lose_wave(now, msg)
+	game.lives = game.lives - 1;
+	if (game.lives <= 0) then
+		announce(lost_msg, {team = get_team_name(ZOMBIES)});
+		win(ZOMBIES);
+		return;
+	end
+	begin_break(now);
+	announce(msg, {lives = game.lives, wave = game.wave, secs = zombie_wave_break});
+	for pid in piditer(PID_BROADCAST) do
+		if (is_connected(pid) and is_joined(pid) and get_team(pid) == SURVIVORS) then
+			waiting[pid] = nil;
+			spawn_player(pid, get_spawn_position(pid));
+		end
+	end
+end
+
+-- every tick of a wave: he runs through it in less than a second
+local function bring_home(now)
+	local carrier = get_intelloc()[CRATE];
+	if (type(carrier) == "number" and in_sanctuary(get_position(carrier))) then
+		win_wave(now, carrier);
+	end
+end
+
+-- the seconds left, said to everybody as each of `marks` is passed
+local function tell_left(now, marks, msg, args)
+	local left = math.ceil(game.ends - now);
+	for _, at in ipairs(marks) do
+		if (left <= at and game.said > at) then
+			game.said, args.secs = left, left;
+			announce(msg, args);
+		end
+	end
 end
 
 local function play_pause(now)
 	if (now >= game.ends) then
 		begin_wave(now);
-		return;
-	end
-	local left = math.ceil(game.ends - now);
-	for _, at in ipairs(TELL_AT) do
-		if (left <= at and game.said > at) then
-			game.said = left;
-			announce(coming_msg, {wave = game.wave + 1, waves = game.waves, secs = left});
-		end
+	else
+		tell_left(now, TELL_PAUSE, coming_msg, {wave = game.wave, waves = game.waves});
 	end
 end
 
 local function play_wave(now)
-	send_zombies(now);
-	local left = game.to_come + #living_zombies();
-	if (left == 0) then
-		if (game.wave >= game.waves) then
-			announce(survived_msg, {team = get_team_name(SURVIVORS)});
-			win(SURVIVORS);
-		else
-			begin_break(now);
-		end
+	if (now >= game.ends) then
+		lose_wave(now, time_up_msg);
+	elseif (#living_survivors() == 0) then
+		lose_wave(now, all_dead_msg);
 	else
-		unstall(now, left);
-		if (now >= next_tell) then
-			next_tell = now + TELL_EVERY;
-			l10n_send_chat(PID_BROADCAST, left_msg, {wave = game.wave, waves = game.waves, count = left});
-		end
+		send_zombies(now);
+		tell_left(now, TELL_WAVE, left_msg, {});
 	end
 end
 
@@ -945,44 +976,36 @@ local function play(now)
 	if (over) then return; end
 	if (game.phase ~= "empty" and not anybody_to_play()) then
 		new_game(game.waves);
+		park_crate();
 	end
-	tend(now);
 	burn();
 	if (game.phase == "wave") then
 		play_wave(now);
 		return;
 	end
-	if (game.wave == 0) then
+	if (game.phase ~= "break") then
 		keep(ZOMBIE_KIND, 0);          -- those of the game before
 	end
 	if (game.phase ~= "empty") then
 		play_pause(now);
 	elseif (anybody_to_play()) then
-		begin_pause(now, "build", zombie_build_secs);
+		begin_phase(now, "build", zombie_build_secs);
 		if (zombie_build_secs > 0) then
 			announce(build_msg, {secs = zombie_build_secs});
 		end
 	end
 end
 
--- a dead survivor's wait, longer as the waves go
-local function respawn_secs()
-	local past = game ~= nil and math.max(0, game.wave - 1) or 0;
-	return zombie_respawn + zombie_respawn_growth * past;
-end
-
 function mod.after.kill(pid, ktype, killer)
 	local team = get_team(pid);
 	if (team == SURVIVORS) then
-		local secs = respawn_secs();
-		waiting[pid] = get_time() + secs;
-		heal_at[pid] = nil;
+		local out = game ~= nil and game.phase == "wave";
+		waiting[pid] = out and math.huge or get_time() + zombie_respawn;
 		if (is_person(pid)) then
-			l10n_send_chat(pid, respawn_msg, {secs = secs});
+			l10n_send_chat(pid, out and out_msg or respawn_msg, {secs = zombie_respawn});
 		end
 	elseif (game ~= nil and zombies[pid]) then
 		rises_at[pid] = get_time() + RISE_SECS;
-		game.stirred = get_time();
 	end
 	if (over or killer == nil or killer == pid or not is_connected(killer)) then
 		return;
@@ -1006,13 +1029,16 @@ function mod.get_spawn_time(pid)
 end
 
 function mod.after.on_disconnect(pid)
-	waiting[pid], rises_at[pid], restock_at[pid], heal_at[pid] = nil, nil, nil, nil;
+	waiting[pid], rises_at[pid] = nil, nil;
 	zombies[pid], allies[pid], edit_told[pid], knows_told[pid] = nil, nil, nil, nil;
 end
 
 local next_second = 0;
 function mod.after.tick()
 	local now = get_time();
+	if (game ~= nil and game.phase == "wave" and not over) then
+		bring_home(now);
+	end
 	if (now >= next_second) then
 		next_second = now + 1;
 		name_teams();

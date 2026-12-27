@@ -1,18 +1,22 @@
--- Rides on ctf: its tents (spawns, restock), the intel parked out of
--- play. The zombies are engine bots of their own tree (zombie.bt).
+-- Rides on ctf: its tents (spawns, restock), an intel for the crate of the
+-- waves. The zombies are engine bots of their own tree (zombie.bt).
 return Gamemode {
 	title = "Zombie",
-	summary = "People fight waves of bots armed with spades only from one sanctuary, where nothing hurts them: time to build first, then wave after wave; the last one cleared wins. Or, with no waves, a horde until the time is up and the best score wins.",
+	summary = "People against bots armed with spades only: each wave, a crate to fetch and bring back to the one sanctuary where nothing hurts them, in time and before they are all dead; the last one home wins, three waves lost lose. Or, with no waves, a horde until the time is up and the best score wins.",
 	base = "ctf",
 	rider = "zombie",
 	-- teams_and_scores: the scoreboard lists the survivors only, the horde
 	-- is an unlisted team (zombie.lua)
-	requires = {"bot", "botlink", "block_filter", "team_lock", "night", "teams_and_scores", "resupply"},
+	requires = {"bot", "botlink", "block_filter", "team_lock", "night", "teams_and_scores", "walk"},
 	questions = {
 		{key = "zombie_waves", type = "number", default = 10, min = 0, max = 100,
-			ask = "Waves of zombies to fight from the sanctuary (0: no waves, a horde until the time is up)"},
+			ask = "Waves of zombies, each with a crate to bring back to the sanctuary (0: no waves, a horde until the time is up)"},
 		{key = "zombie_build_secs", type = "number", default = 90, min = 0, max = 900,
 			ask = "With waves: seconds to build before the first one"},
+		{key = "zombie_wave_secs", type = "number", default = 240, min = 30, max = 3600,
+			ask = "With waves: seconds to bring each one's crate home"},
+		{key = "zombie_lives", type = "number", default = 3, min = 1, max = 100,
+			ask = "With waves: how many lost waves lose the game"},
 		{key = "zombie_sanctuary_size", type = "number", default = 16, min = 6, max = 64,
 			ask = "With waves: blocks across of the sanctuary, the safe ground cleared round the survivors' tent"},
 		{key = "zombie_zombies", type = "number", default = 20, min = 1, max = 200,
@@ -26,7 +30,7 @@ return Gamemode {
 		{key = "zombie_minutes", type = "number", default = 10, min = 1, max = 120,
 			ask = "Without waves: minutes a round lasts"},
 		{key = "zombie_respawn", type = "number", default = 10, min = 0, max = 300,
-			ask = "Seconds before a dead survivor respawns"},
+			ask = "Seconds before a dead survivor respawns (dead in a wave, he waits for its end)"},
 		{key = "zombie_zombie_points", type = "number", default = 1, min = 0, max = 100,
 			ask = "Points the survivors score for a zombie killed"},
 		{key = "zombie_survivor_points", type = "number", default = 5, min = 0, max = 100,
