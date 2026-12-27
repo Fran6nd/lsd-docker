@@ -1123,10 +1123,24 @@ function mod.after.tick()
 	end
 end
 
+-- Where the game is, for who comes into it: what the others were told as
+-- it happened. (With nobody before him the build phase begins with him,
+-- and is told to all.)
+local function tell_state(pid, now)
+	if (game.phase == "wave") then
+		l10n_send_chat(pid, left_msg, {wave = game.wave, waves = game.waves,
+			count = game.to_come + #living_zombies()});
+	elseif (game.phase ~= "empty") then
+		l10n_send_chat(pid, coming_msg, {wave = game.wave + 1, waves = game.waves,
+			secs = math.max(0, math.ceil(game.ends - now))});
+	end
+end
+
 function mod.after.on_join(pid, team, gun, name)
 	if (not is_person(pid)) then return; end
 	if (game ~= nil) then
 		l10n_send_chat(pid, waves_welcome_msg, {waves = game.waves, zombies = get_team_name(ZOMBIES)});
+		if (not over) then tell_state(pid, get_time()); end
 	else
 		l10n_send_chat(pid, welcome_msg, {zombies = get_team_name(ZOMBIES)});
 	end
