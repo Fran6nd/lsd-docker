@@ -144,7 +144,7 @@ end
 -- The defaults that came after servers existed: a settings file that
 -- never heard of one is given it, once (init), then its owner's removing
 -- it is final. A new file is written knowing them all.
-local NEWER_DEFAULTS = {"vote_peace", "map_bans"};
+local NEWER_DEFAULTS = {"vote_peace", "map_bans", "command_completion"};
 
 -- Those of them this settings file was never offered.
 local function not_offered(doc)
