@@ -39,8 +39,10 @@
 --                  same order (empty when the kind needs none)
 --     stair.foot   {x, y, z}: the ground a body climbs onto its lowest step
 --                  from: a column beside it, not refused, its ground at
---                  most a voxel under that step, with air for a body over
---                  it. None: the stair is not laid.
+--                  most a voxel under that step and a body's height over it
+--                  (higher, the stair has run into a wall: the foot of a
+--                  cliff, not a way onto it), with air for a body over it.
+--                  None: the stair is not laid.
 --
 --   stair_kinds()  -> the kinds, {"straight", "corridor", ...}
 --
@@ -102,7 +104,8 @@
 --               a pillar beside each outer landing, from the ground up.
 --   spiral      steps round a pillar, a ring of the 8 columns round it,
 --               one voxel up a step and the last at the top; the pillar a
---               column from the ground up to the top's level. The smallest
+--               column from the ground up to the top's level, laid with the
+--               steps: at each step's level just before it. The smallest
 --               footprint: 3 by 3. Its pillar holds it; nothing to widen.
 local mod = init_mod();
 
@@ -304,8 +307,12 @@ function LAY.switchback(spec)
 end
 
 -- the pillar a column out from the top (so the top is the ring's column
--- toward the place it leads to), from the ground up to the top's level,
--- first and as one line; then the ring's band, bottom first
+-- toward the place it leads to), from the ground up to the top's level, and
+-- the ring's band round it, bottom first, the pillar's voxel at a step's
+-- level before that step: they rise together. (The whole pillar first is
+-- one line, but builders have no stand to lay it from before the ring is
+-- there: its last voxels were seen from the place the stair leads to alone,
+-- and three builders waited under it 160 s of 231.)
 function LAY.spiral(spec)
 	local t, dx, ground = spec.top, spec.dx, spec.ground;
 	local cx, cy = t.x + dx, t.y;
@@ -318,17 +325,20 @@ function LAY.spiral(spec)
 	if (not on_map(cx, cy) or ground(cx, cy) <= t.z) then
 		return nil, "no room for its pillar";
 	end
-	local cells = {};
-	for z = ground(cx, cy) - 1, t.z, -1 do cells[#cells + 1] = {x = cx, y = cy, z = z}; end
-	for _, c in ipairs(band(steps, ground)) do cells[#cells + 1] = c; end
+	local cells, up = {}, ground(cx, cy) - 1;       -- the pillar's next voxel
+	for _, p in ipairs(steps) do
+		for z = up, p.z, -1 do cells[#cells + 1] = {x = cx, y = cy, z = z}; end
+		up = math.min(up, p.z - 1);
+		for _, c in ipairs(band({p}, ground)) do cells[#cells + 1] = c; end
+	end
 	return {steps = steps, cells = cells, widen = {}, want = want};
 end
 
 -- the ground a body climbs onto the lowest step from: the column the path
 -- would have gone on to if it serves, else any column beside the lowest
 -- step that does -- on the map, not refused, its ground at most a voxel
--- under the step, and air for a body over it that no voxel of the stair
--- takes
+-- under the step and BODY over it, and air for a body over it that no voxel
+-- of the stair takes
 local function foot_of(spec, bottom, want, taken)
 	local around = {
 		want,
@@ -338,7 +348,7 @@ local function foot_of(spec, bottom, want, taken)
 	for _, c in ipairs(around) do
 		if (on_map(c.x, c.y) and not refused(spec, c.x, c.y, nil)) then
 			local g = spec.ground(c.x, c.y);
-			local clear = g - bottom.z <= 1;
+			local clear = g - bottom.z <= 1 and bottom.z - g <= BODY;
 			for z = g - BODY, g - 1 do
 				if (taken[key(c.x, c.y, z)]) then clear = false; end
 			end
@@ -371,12 +381,20 @@ function stair_lay(kind, spec)
 	end
 	-- what widens it is no part of it: where it may not go, it goes without
 	if (not allowed(spec, st.widen)) then st.widen = {}; end
-	-- every kind's foot by the one rule
-	local taken = {};
-	for _, list in ipairs({st.cells, st.widen}) do
-		for _, c in ipairs(list) do taken[key(c.x, c.y, c.z)] = true; end
+	-- every kind's foot by the one rule; what widens the stair goes without
+	-- where it would take the only one
+	local function foot(...)
+		local taken = {};
+		for _, list in ipairs({...}) do
+			for _, c in ipairs(list) do taken[key(c.x, c.y, c.z)] = true; end
+		end
+		return foot_of(spec, st.steps[1], st.want, taken);
 	end
-	st.foot = foot_of(spec, st.steps[1], st.want, taken);
+	st.foot = foot(st.cells, st.widen);
+	if (st.foot == nil and #st.widen > 0) then
+		st.widen = {};
+		st.foot = foot(st.cells);
+	end
 	st.want = nil;
 	if (st.foot == nil) then return nil, "no way onto its lowest step"; end
 	st.kind, st.top = kind, st.steps[#st.steps];

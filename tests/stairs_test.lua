@@ -139,6 +139,20 @@ do
 	check(why4 ~= nil, "a kind there is none of", why4);
 end
 
+do
+	-- the straight stair runs into a sheer wall, its top far over it: the
+	-- step inside the wall is no way onto the stair, nor is the wall's top
+	local function wall(x, y) return x <= 185 and 20 or 60; end
+	for _, kind in ipairs({"straight", "corridor"}) do
+		local st, why = stair_lay(kind, {top = TOP, dx = -1, rows = {255}, ground = wall});
+		check(st == nil and why ~= nil, kind .. ": into the foot of a cliff: not laid, and why",
+			why or st.foot.x .. " " .. st.foot.y .. " " .. st.foot.z);
+	end
+	local st, why = stair_lay("straight", {top = TOP, dx = -1, rows = {255},
+		ground = function(x, y) return x <= 185 and 52 or 60; end});
+	check(st ~= nil and st.foot.z == 52, "straight: into a bank it comes out on: laid, its foot on the bank", why);
+end
+
 print("E. the corridor: the straight stair's steps, a wall each side of each, laid with its step");
 do
 	local flat = function() return 50; end
@@ -210,6 +224,34 @@ do
 	local _, why2 = stair_lay("corridor", {top = TOP, dx = -1, rows = {255}, ground = flat,
 		refuse = function(x, y) return x == mouth.x and y == mouth.y; end});
 	check(why2 ~= nil, "corridor: its mouth refused, not laid, and why", why2);
+end
+
+print("F. the spiral: its pillar rises with its steps");
+do
+	local spec = {top = TOP, dx = -1, rows = {255}, ground = function() return 50; end};
+	local st = stair_lay("spiral", spec);
+	local up, level, n = 50, true, 0;
+	for _, c in ipairs(st.cells) do
+		if (c.x == TOP.x - 1 and c.y == TOP.y) then
+			up, n = c.z, n + 1;
+		elseif (c.floor) then
+			-- the pillar as high as the step, and no higher: it is laid
+			-- from the steps, by the men who climb them
+			level = level and up == c.z;
+		end
+	end
+	check(level, "spiral: at each step, the pillar at that step's level and no higher");
+	check(n == 50 - TOP.z, "spiral: its pillar from the ground up to its top's level", n);
+end
+
+print("G. what widens a stair takes its only foot: the stair without it");
+do
+	-- the straight stair's lowest step at (191, 255, 49); a pit all round
+	-- it but on the row that would widen it
+	local function pit(x, y) return (x == 190 or y == 254) and 60 or 50; end
+	local st, why = stair_lay("straight", {top = TOP, dx = -1, rows = {255}, ground = pit, wide = 256});
+	check(st ~= nil and st.foot.y == 256, "straight: laid, its foot on that row", why);
+	check(st ~= nil and #st.widen == 0, "straight: and not widened");
 end
 
 print(string.format("\n%d checks, %d failed", checks, failures));
