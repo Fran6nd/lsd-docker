@@ -342,8 +342,47 @@ before the holding cell (version 3) is refused, the log says so:
 ## Zombie
 
 People against a horde: `lsdctl gamemode zombie`, `zombie` in the quick
-setup, or `lsdctl play zombie random 30 night` for a casual game against 30 in the
-dark. Each setup asks whether it is night (`zombie_night`, off): the
+setup, or `lsdctl play zombie random 30 night` for a casual game against up to 30
+at once in the dark.
+
+The survivors spawn in one **sanctuary** and defend it against
+**waves** of zombies.
+
+- **The sanctuary** is the square of `zombie_sanctuary_size` (8) blocks
+  round their tent, at every height. In it a survivor is restocked every
+  8 s and healed slowly (`zombie_sanctuary_heal`, 3 health every
+  `zombie_sanctuary_heal_secs`, 3): no restock there gives the health
+  back at once. No zombie can dig the map's own blocks there; what the
+  players build, in it or outside, is dug as below, so nobody is safe
+  walled in. The dead come back in it, after `zombie_respawn` seconds (10) and
+  `zombie_respawn_growth` (2) more for each wave past the first.
+- **The build phase**: `zombie_build_secs` (90) with no zombie at all,
+  from the coming of the first person; told as it begins, at 30 s and at
+  10 s.
+- **A wave** is a number of zombies to kill: `zombie_wave_size` (15) in
+  the first, `zombie_wave_growth` (10) more in each, and a tenth more for
+  each survivor alive beyond the first, twice as many at most. Ten are
+  alive at once in the first wave and three more in each, up to
+  `zombie_zombies` (20); the others come as those die. The last wave's
+  are of level `zombie_level` (10), and each wave before it one less, 1 at
+  least: from 1 to 10 over the ten waves. Its last zombie dead,
+  a wave is cleared: everybody is restocked and healed, the dead are back,
+  and the next comes in `zombie_wave_break` seconds (25). Zombies stuck
+  out of everybody's reach do not hold a wave up: with fewer than 4 left
+  and none killed or near a survivor for 45 s (120 s with more left), they
+  are put down again near the sanctuary.
+- **The end**: the last of `zombie_waves` (10) cleared, the survivors win.
+  The zombies win when they outnumber the living survivors inside the
+  sanctuary for `zombie_overrun_secs` (15) on end, a countdown telling
+  everybody; one zombie in an empty sanctuary is enough. The points decide
+  nothing. When the last person leaves the game is over, and the next one
+  begins with the next to come.
+
+`zombie_waves = 0` is the classic game: `zombie_zombies` zombies kept
+alive for `zombie_minutes` (10), no sanctuary, and the higher score wins.
+Either is taken up as a map begins. What follows is true of both.
+
+Each setup asks whether it is night (`zombie_night`, off): the
 people then have their flashlights, and the zombies need no light. By
 night a survivor can hide (`zombie_night_stealth`, on): the zombies know
 only who shows himself -- a flashlight lit, or a gun firing, and for three
@@ -358,15 +397,15 @@ only**: a person who asks for it -- the join, a team change, `/switch`,
 team_balance, a team held and released -- stays a survivor and is told
 why (`lib_team_lock`, the same one rule as the range's targets' team:
 `team_lock(team, message)`). Those bots are engine bots of the tree
-`bot/trees/zombie.bt`, kept at `zombie_zombies` (20) at the level
+`bot/trees/zombie.bt`, at the level
 `zombie_level` (10); they need the engine (no bot engine, no zombies).
 
 The scoreboard lists the survivors only, on a client with
 [Teams and Scores](#teams-and-scores) (ZeroSpades): the horde is an
 unlisted team -- drawn, in the kill feed, off the scoreboard, its
 zombies coming and going with no join or leave message -- and each
-team's points are its score, with no score that wins (the clock ends
-the round). There is no setting for it: the mode asks
+team's points are its score, with no score that wins (the waves, or the
+clock, end the round). There is no setting for it: the mode asks
 (`teams_scoreboard(1)`), and `teams_and_scores` is installed with it --
 on a server set up before, by the next start after an update
 (`lsdctl init`). It stays applied, never required: a client without it
@@ -402,13 +441,15 @@ survivor sees it whichever way he looks (blocks between them, or past the
 fog). A zombie knows where every living survivor is (the engine's setting
 `knows`): it needs no sight of him to come, walls and the dark do not hide
 him.
-Zombies come back by the core's timing. A survivor, a person or a bot,
-is put back `zombie_respawn` seconds (10) after he died. A kill of a
+In the classic game zombies come back by the core's timing, and a
+survivor, a person or a bot, `zombie_respawn` seconds (10) after he died.
+A kill of a
 zombie is `zombie_zombie_points` (1) for the survivors' team, a kill of
 a survivor `zombie_survivor_points` (5) for the zombies'; a team kill
-or a suicide is nothing. The score is told every minute. After
-`zombie_minutes` (10) the higher score wins -- the survivors on a tie --
-through the core's winning capture, then the next map. Peace
+or a suicide is nothing. The classic game tells the score every minute,
+and after `zombie_minutes` the higher one wins, the survivors on a tie; a
+wave tells every minute how many zombies are left. Every win goes through
+the core's winning capture, then the next map. Peace
 (`/votepeace`) stops it as everywhere; destruction goes through the
 block filter; `/pingmark` has a pie of its own (zombies, defend, go,
 high ground). team_balance is told (`team_balance_max_diff`) that a

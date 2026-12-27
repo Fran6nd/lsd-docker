@@ -270,9 +270,12 @@ sleep 3
 wait_up "after remove"
 echo "ok: set, remove"
 
-# the zombies: the mode makes its own bots, the first of the server
+# the zombies: the mode makes its own bots, the first of the server. The
+# classic game: with waves there is no zombie till a person plays
 docker exec "$NAME" lsdctl gamemode zombie --yes --now >/dev/null || fail "gamemode zombie"
 wait_up "after gamemode zombie"
+docker exec "$NAME" lsdctl set zombie_waves 0 --now >/dev/null || fail "set zombie_waves"
+wait_up "after zombie_waves"
 i=0
 until [ "$(docker exec "$NAME" lsdctl bots list 2>/dev/null | grep -c ' Zombie ')" -eq 20 ]; do
 	i=$((i + 1))

@@ -24,3 +24,43 @@ msgstr ""
 #: catalog/gamemodes/zombie/zombie.lua
 msgid "%(team) wins, %(s) - %(z)!"
 msgstr ""
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "ZOMBIE: hold the sanctuary, the ground round your tent, against %(waves) waves of bots with spades only. Lose it to the %(zombies) and the game is lost."
+msgstr ""
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "Build phase: %(secs) s to fortify the sanctuary, no zombies until then."
+msgstr ""
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "Wave %(wave) of %(waves) in %(secs) s"
+msgstr ""
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "Wave %(wave) of %(waves): %(count) zombies"
+msgstr ""
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "Wave %(wave) of %(waves): %(count) zombies left"
+msgstr ""
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "Wave %(wave) cleared! The next one in %(secs) s."
+msgstr ""
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "The zombies outnumber you in the sanctuary! Lost in %(secs) s"
+msgstr ""
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "The sanctuary holds."
+msgstr ""
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "The sanctuary is lost: %(team) wins!"
+msgstr ""
+
+#: catalog/gamemodes/zombie/zombie.lua
+msgid "The last wave is cleared: %(team) wins!"
+msgstr ""

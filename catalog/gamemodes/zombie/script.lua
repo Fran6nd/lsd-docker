@@ -2,15 +2,21 @@
 -- play. The zombies are engine bots of their own tree (zombie.bt).
 return Gamemode {
 	title = "Zombie",
-	summary = "People against a horde of bots on a team of their own, armed with spades only: the survivors shoot them down, the horde runs at them; the best score when the time is up wins.",
+	summary = "People hold one sanctuary against waves of bots armed with spades only: time to build first, then wave after wave; the last one cleared wins, the sanctuary overrun loses. Or, with no waves, a horde until the time is up and the best score wins.",
 	base = "ctf",
 	rider = "zombie",
 	-- teams_and_scores: the scoreboard lists the survivors only, the horde
 	-- is an unlisted team (zombie.lua)
 	requires = {"bot", "botlink", "team_lock", "night", "teams_and_scores"},
 	questions = {
+		{key = "zombie_waves", type = "number", default = 10, min = 0, max = 100,
+			ask = "Waves of zombies to hold the sanctuary against (0: no waves, a horde until the time is up)"},
+		{key = "zombie_build_secs", type = "number", default = 90, min = 0, max = 900,
+			ask = "With waves: seconds to build before the first one"},
+		{key = "zombie_sanctuary_size", type = "number", default = 8, min = 6, max = 64,
+			ask = "With waves: blocks across of the sanctuary, round the survivors' tent"},
 		{key = "zombie_zombies", type = "number", default = 20, min = 1, max = 200,
-			ask = "Zombies (bots, spade only)"},
+			ask = "Zombies (bots, spade only) alive at once"},
 		{key = "zombie_night", type = "boolean", default = false,
 			ask = "At night: the people have their flashlights, the zombies need no light"},
 		{key = "zombie_night_stealth", type = "boolean", default = true,
@@ -18,7 +24,7 @@ return Gamemode {
 		{key = "zombie_survivor_bots", type = "number", default = 0, min = 0, max = 100,
 			ask = "Bots on the survivors' side, beside the people"},
 		{key = "zombie_minutes", type = "number", default = 10, min = 1, max = 120,
-			ask = "Minutes a round lasts"},
+			ask = "Without waves: minutes a round lasts"},
 		{key = "zombie_respawn", type = "number", default = 10, min = 0, max = 300,
 			ask = "Seconds before a dead survivor respawns"},
 		{key = "zombie_zombie_points", type = "number", default = 1, min = 0, max = 100,
@@ -28,7 +34,7 @@ return Gamemode {
 		{key = "zombie_dig", type = "boolean", default = true,
 			ask = "May the zombies break blocks, to get through and to bring you down (no: high up, you are safe)"},
 		{key = "zombie_level", type = "number", default = 10, min = 1, max = 10,
-			ask = "Bots' skill level (1 to 10)"},
+			ask = "Bots' skill level (1 to 10); with waves, the last wave's zombies', one less for each wave before it"},
 		{key = "zombie_team_name", type = "string", default = "Zombie",
 			ask = "Name of the zombie team (9 bytes at most)"},
 		{key = "zombie_survivors_name", type = "string", default = "Survivors",
