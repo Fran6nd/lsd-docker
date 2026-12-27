@@ -26,7 +26,7 @@ description: Plan and run larger work on the bot engine (bot/) with subagents - 
 | Navigation | `bot/core/{map,body,cull,lsd_core,nav*}.*`, `bot/tests/{map,body,nav,cull_parity}_test.c`, `nav_sim.h` |
 | Decision runtime | `bot/core/{bt,persona,rng}.*` and their tests |
 | Aim | `bot/core/aim.*` |
-| Brain | `bot/core/{engine.c,brain.h,senses.*,skill_*.c,skills.h,vocab.*}`, `bot/trees/`, `bot/tests/{brain_sim.h,senses,skills,engine}_test.c` |
+| Brain | `bot/core/{engine.c,brain.h,senses.*,skill_*.c,skills.h,vocab.*}`, `bot/trees/`, `bot/sim/`, `bot/tests/{senses,skills,engine}_test.c` |
 
 One agent per part at a time, told exactly which files are its own and
 that everything else is read-only; headers others build on (`nav.h`,

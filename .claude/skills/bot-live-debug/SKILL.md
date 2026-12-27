@@ -209,11 +209,11 @@ The measure itself is held by `bot/tests/stale_test.c`.
 Every live bug becomes a scenario that fails first: navigation in
 `bot/tests/nav_test.c` (and the soak, `BC_SOAK_MAP=...`), behaviour in
 `bot/tests/engine_test.c` / `skills_test.c` on the simulated server
-(`bot/tests/brain_sim.h`). The open items and the reproduction commands
+(`bot/sim/brain_sim.h`). The open items and the reproduction commands
 live in `bot/NAV-STATUS.md` and `bot/BRAIN-STATUS.md`: read them before
 assuming a bug is new.
 
-BABEL IN THE SIM IS HELD TO THE REAL MODE. `bot/tests/babel_world.h`
+BABEL IN THE SIM IS HELD TO THE REAL MODE. `bot/sim/babel_world.h`
 rewrites in C what `babel_plus`, `lib_stairs` and upstream's `babel` and
 `babel_protect` tell the bots and refuse. Change any of those and
 `tests/babel_world_test.lua` (dev/test.sh) says which key or refusal
@@ -447,7 +447,7 @@ kills 2448 against 2383. tdm and ctf do not move.
 WHERE A SHOTGUN MAY WAIT BY THE ENEMY'S SPAWN is `bot/tools/ambushscan.c`
 (`make -C bot tools`; run it from `bot/`, seconds): on each ground -- the
 tests' open field, walled yard and alley, modegames' town and the same town
-with a walled yard about each spawn (`bot/tests/town_world.h`), babel's
+with a walled yard about each spawn (`bot/sim/town_world.h`), babel's
 hills with platform and stairs (`-n` seeds, 8 by default) -- every floor
 within the shotgun's reach of each spawn, by how many of its 32 bearings
 meet a wall (a face 3 high over the ground followed out: skill_ambush.c's
@@ -483,7 +483,7 @@ it, within the noise.
 
 HOW LONG A MAN OUT OF REACH LASTS AGAINST ZOMBIES is `bot/tools/hordegames.c`
 (same use): 20 zombies, the man on each of the scenes of
-`bot/tests/zombie_scene.h` (pillars, towers, a house, a wall, a deck he is
+`bot/sim/zombie_scene.h` (pillars, towers, a house, a wall, a deck he is
 not seen on from below, plateaus), when he was down or hit and when dead,
 over many seeds. A new place players are safe on is a new scene there:
 `zombie_tower_test` plays it too.

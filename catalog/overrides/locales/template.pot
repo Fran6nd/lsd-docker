@@ -157,16 +157,16 @@ msgid "Show or choose the language the server speaks to you."
 msgstr ""
 
 #: catalog/overrides/lib_l10n.lua
+msgctxt "param"
+msgid "language"
+msgstr ""
+
+#: catalog/overrides/lib_l10n.lua
 msgid "Language"
 msgstr ""
 
 #: catalog/overrides/lib_l10n.lua
 msgid "Show or change the language you read"
-msgstr ""
-
-#: catalog/overrides/lib_l10n.lua
-msgctxt "param"
-msgid "code|auto"
 msgstr ""
 
 #: catalog/overrides/map_meta.lua

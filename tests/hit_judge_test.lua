@@ -16,11 +16,11 @@
 --
 --    and this test fails the moment one of them is not that text any
 --    more (an LSd update, dev/bump-lsd.sh). Then: read what changed, make
---    lib_bot's judge and bot/tests/brain_sim.h's bs_ray_hits match it,
+--    lib_bot's judge and bot/sim/brain_sim.h's bs_ray_hits match it,
 --    and write the checksums this test prints into those lines.
 -- 2. THE JUDGE. Shots level with each height of a standing and a
 --    crouched man, from the side: the part each one hits, or none.
--- 3. ITS COPY. bot/tests/brain_sim.h's bs_ray_hits, read for its numbers
+-- 3. ITS COPY. bot/sim/brain_sim.h's bs_ray_hits, read for its numbers
 --    and put to the same shots: the two judges stay one body.
 local bit = require("bit");
 
@@ -95,7 +95,7 @@ else
 	end
 	check(pins >= 4, "the four functions are pinned", pins .. " pins");
 end
-check((slurp("bot/tests/brain_sim.h") or ""):find("tests/hit_judge_test.lua", 1, true) ~= nil,
+check((slurp("bot/sim/brain_sim.h") or ""):find("tests/hit_judge_test.lua", 1, true) ~= nil,
 	"brain_sim.h's bs_ray_hits points at this test");
 
 print("2. a shot level with each height of a standing and a crouched man");
@@ -140,7 +140,7 @@ eq(part(0.5, false), "miss", "a wall between: no hit");
 print("3. brain_sim.h's bs_ray_hits, the engine tests' copy of the judge, judges the same");
 -- Its numbers read from its text, and the same shots judged with them:
 -- the two copies of one body cannot drift apart unseen.
-local sim = slurp("bot/tests/brain_sim.h");
+local sim = slurp("bot/sim/brain_sim.h");
 local fn = sim and c_function(sim, "bs_ray_hits");
 local radius = fn and tonumber(fn:match("hd > ([%d%.]+)f"));
 local top, cfeet, sfeet;

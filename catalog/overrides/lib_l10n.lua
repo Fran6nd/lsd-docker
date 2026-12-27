@@ -496,6 +496,14 @@ end
 
 local cmd = {name = "lang", usage = "[<code>|auto]",
 	desc = "Show or choose the language the server speaks to you.",
+	-- what a client offers: the languages there are here, and auto. Any
+	-- other code may still be typed (pt_br), and is taken
+	params = {{name = "language", type = "choice", optional = true,
+		choices = function()
+			local list = {"auto"};
+			for _, l in ipairs(l10n_languages()) do list[#list+1] = l; end
+			return list;
+		end}},
 	-- in the pie menu's last wedge for spectators and the dead
 	pie = {pie = "watching", slot = 6, label = {en = "Language"},
 		tooltip = {en = "Show or change the language you read"}}};

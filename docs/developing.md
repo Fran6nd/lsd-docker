@@ -72,7 +72,7 @@ register_command(cmd, mod);
 |---|---|
 | `name` | what a prompt calls it, in English; `dev/l10n.lua` puts it in the script's template, in the `param` context |
 | `type` | `text` (the default), `player`, `choice`, `block` (`x y z`, a block), `point` (`x y z`, a point in the world), `ray` (`x y z dx dy dz`) |
-| `choices` | for a `choice`: its values, never translated |
+| `choices` | for a `choice`: its values, never translated; or a function returning them, for a set known only on the running server (`/lang`: the languages installed) |
 | `optional` | the command runs without it, and without those after it |
 | `secret` | masked as it is typed; every argument of a `sensitive` command is |
 

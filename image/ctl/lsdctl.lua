@@ -126,7 +126,7 @@ end
 
 -- What a new server runs: every protocol extension -- each at its own
 -- policy, which is never "required", so no client is turned away -- and
--- votekick, time_limit, rewards, vote_map, vote_peace and map_bans.
+-- votekick, time_limit, rewards, vote_map, vote_peace, map_bans and tips.
 local function default_scripts()
 	local ids = {};
 	for _, e in ipairs(cat():of_class(catalog.Extension)) do
@@ -138,13 +138,14 @@ local function default_scripts()
 	ids[#ids+1] = "vote_map";
 	ids[#ids+1] = "vote_peace";
 	ids[#ids+1] = "map_bans";
+	ids[#ids+1] = "tips";
 	return ids;
 end
 
 -- The defaults that came after servers existed: a settings file that
 -- never heard of one is given it, once (init), then its owner's removing
 -- it is final. A new file is written knowing them all.
-local NEWER_DEFAULTS = {"vote_peace", "map_bans"};
+local NEWER_DEFAULTS = {"vote_peace", "map_bans", "command_completion", "tips"};
 
 -- Those of them this settings file was never offered.
 local function not_offered(doc)
@@ -632,18 +633,38 @@ local function install_defaults(doc)
 	mark_offered(doc);
 end
 
+-- defined with the gamemode command, below
+local choose_gamemode, say_gamemode;
+
+-- A server plays one gamemode: installing one is switching to it, the one
+-- before it gone with its settings, as `lsdctl gamemode` does.
 command("install","install <script>... [--preset P] [--policy L] [--yes] [--no-restart]",
-	"install scripts (and what they need), running each one's setup",
+	"install scripts (and what they need), running each one's setup; a gamemode replaces the one there is",
 	function(args)
 		local words, flags = parse_args(args, {preset = true, policy = true});
 		if (#words == 0) then die("install what? (lsdctl available)"); end
 
+		local scripts, mode = {}, nil;
+		for _, w in ipairs(words) do
+			local e = entry(w);
+			if (not e:is_a(catalog.Gamemode)) then
+				scripts[#scripts+1] = w;
+			elseif (mode ~= nil and mode ~= e.id) then
+				die("%s and %s are both gamemodes: a server plays one", mode, e.id);
+			else
+				mode = e.id;
+			end
+		end
+
 		local doc = open_doc(true);
-		local added = install_ids(doc, words, make_ui(flags.yes), flags);
+		local ui = make_ui(flags.yes);
+		local added = install_ids(doc, scripts, ui, flags);
+		if (mode ~= nil) then choose_gamemode(doc, mode, ui, flags); end
 		doc:save();
 
 		for _, e in ipairs(added) do say("installed %s (%s)", e.id, e:kind()); end
-		if (#added == 0) then say("already installed; settings updated"); end
+		if (#added == 0 and #scripts > 0) then say("already installed; settings updated"); end
+		if (mode ~= nil) then say_gamemode(doc); end
 		apply(flags);
 	end);
 
@@ -720,7 +741,7 @@ local force_map;
 -- and so are the games, and the maps one was made for
 local game, own_maps;
 
-local function choose_gamemode(doc, id, ui, flags)
+function choose_gamemode(doc, id, ui, flags)
 	local old = doc:get("gamemode") or "ctf";
 	local e = entry(id);
 	if (not e:is_a(catalog.Gamemode)) then die("%s is not a gamemode", e.id); end
@@ -740,6 +761,18 @@ local function choose_gamemode(doc, id, ui, flags)
 	return old ~= e.id;
 end
 
+-- The gamemode there is now, said. A game with maps made for it says where
+-- they are: it plays on the maps there are until they are asked for.
+function say_gamemode(doc)
+	say("gamemode: %s", doc:get("gamemode"));
+	local own = own_maps(game(doc:get("gamemode")));
+	if (own ~= nil) then
+		local links = {};
+		for _, m in ipairs(own) do links[#links+1] = m.source; end
+		say("its own maps (%s): lsdctl map own fetches them and makes them the rotation", table.concat(links, ", "));
+	end
+end
+
 command("gamemode", "gamemode [<id>] [--yes] [--no-restart]",
 	"show the gamemodes, or switch to one",
 	function(args)
@@ -754,17 +787,9 @@ command("gamemode", "gamemode [<id>] [--yes] [--no-restart]",
 			return;
 		end
 
-		local changed = choose_gamemode(doc, words[1], make_ui(flags.yes), flags);
+		choose_gamemode(doc, words[1], make_ui(flags.yes), flags);
 		doc:save();
-		say("gamemode: %s", doc:get("gamemode"));
-		-- a game with maps made for it says where they are: it plays on
-		-- the maps there are until they are asked for
-		local own = own_maps(game(doc:get("gamemode")));
-		if (own ~= nil) then
-			local links = {};
-			for _, m in ipairs(own) do links[#links+1] = m.source; end
-			say("its own maps (%s): lsdctl map own fetches them and makes them the rotation", table.concat(links, ", "));
-		end
+		say_gamemode(doc);
 		apply(flags);
 	end);
 
