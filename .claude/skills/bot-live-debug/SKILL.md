@@ -322,10 +322,22 @@ is read in his story (`-w`).
     build/bin/babelgames -n 32                        # from nothing, 300 s each, some 12 minutes
     BC_TREES=/tmp/trees build/bin/babelgames -n 32    # the same games with other trees
     build/bin/babelgames -n 16 -t 180 -u              # each first stair up at the start
-    build/bin/babelgames -n 32 -k corridor            # every stair a corridor (babel_stairs; -k straight: none)
+    build/bin/babelgames -n 32 -k corridor            # every stair a corridor (babel_stairs; -k straight: none; -k spiral)
+    build/bin/babelgames -n 32 -R -k spiral           # a roof over every straight run: ground where only a spiral fits (-k straight: how it stuck)
     build/bin/babelgames -n 32 -C                     # a sheer cliff on each side, five men a team spawn on it: the line `cliff`
     build/bin/babelgames -n 8 -m some.vxl -v          # a real map, a line a game
     build/bin/babelgames -n 1 -w "do fight" | grep ^back:   # each turn back with a fight in it: what he ran, from where to where
+
+BOTS STUCK UNDER THEIR STAIR ON A MAP: what the gamemode itself lays there,
+and whether a team left alone builds it. `dev/babel-stairs.lua` runs
+babel_plus on .vxl files and prints, for each kind of babel_stairs, its own
+log ("no place is clear, the least in its way", "first stair is spiral");
+`--say <kinds> <map.vxl>` writes the blueprints the bots are told, which
+babelgames plays with `-S`; `-A 1` holds the other team far off:
+
+    luajit dev/babel-stairs.lua maps/*.vxl
+    luajit dev/babel-stairs.lua --say straight maps/x.vxl > /tmp/x.stairs
+    (cd bot && build/bin/babelgames -m ../maps/x.vxl -S /tmp/x.stairs -n 1 -t 150 -A 1 -v)
 
 Compare over the SAME seeds, and give the difference with its standard
 error. Over 32 games that error is about half a capture a game, so a

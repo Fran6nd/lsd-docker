@@ -396,10 +396,13 @@ do
 	for y = 253, 257 do apart = apart and not string.find(second, " " .. y .. " ", 1, true); end
 	check(apart and string.find(second, " 251 ", 1, true) ~= nil,
 		"its second a corridor too, a row apart from the first's walls (row 251: its walls on 250 and 252, 253 between)", second and string.sub(second, 1, 24));
-	new_map("spiral corridor straight");
+	new_map("tapered corridor straight");
 	eq(string.sub(bare(last("blueprint.stair@1", nil)), 1, 23), "158 255 49; 158 254 49;", "the first kind the bots finish: a corridor");
-	check(said_log("spiral is no kind of stair the bots finish"), "a kind they do not finish: left out, and said");
+	check(said_log("tapered is no kind of stair the bots finish"), "a kind they do not finish: left out, and said");
 	new_map("spiral");
+	eq(string.sub(bare(last("blueprint.stair@1", nil)), 1, 11), "204 255 49;", "a spiral asked for: a spiral, its pillar's foot first");
+	eq(last("fact.widen@1", nil), "0", "and nothing to widen");
+	new_map("tapered");
 	eq(string.sub(bare(last("blueprint.stair@1", nil)), 1, 23), "158 255 49; 159 255 49;", "none they finish: straight");
 	new_map("straight");
 	eq(string.sub(bare(last("blueprint.stair@1", nil)), 1, 23), "158 255 49; 159 255 49;", "straight: as before");
@@ -415,6 +418,48 @@ do
 	end
 	check(drawn.corridor and drawn.straight and not other, "random: over 40 maps, now a corridor, now a straight stair, nothing else");
 	check(said_log("drawn at random"), "and said in the log");
+
+	print("\nB3. ground where the straight stair does not fit: a spiral; and stairs from where men walk to");
+	-- the ground of a map in `solid(x, y, z)`, over the flat one or in its place
+	local solid_was = is_solid;
+	local function on(solid, kinds)
+		is_solid = function(p) return BUILT[k3(p.x, p.y, p.z)] == true or solid(p.x, p.y, p.z); end;
+		new_map(kinds);
+		return bare(last("blueprint.stair@1", nil)), bare(last("blueprint.stair@2", nil));
+	end
+	local function foot_z(team) return tonumber(string.match(last("place.stair_foot@" .. team, nil), "%S+$")) + 2.25; end
+	-- a roof over every row, halfway up each run
+	local function roof(x, y, z)
+		return z >= 50 or z >= 16 and z <= 17 and (x >= 186 and x <= 194 or x >= 317 and x <= 325);
+	end
+	for _, kinds in ipairs({"straight", "corridor", "random"}) do
+		local a, b = on(roof, kinds);
+		check(string.sub(a, 1, 11) == "204 255 49;" and string.sub(b, 1, 11) == "307 255 49;",
+			kinds .. ": a roof over every run: a spiral, under the platform's edge", string.sub(a, 1, 24));
+	end
+	check(said_log("first stair is spiral") and said_log("no clear place for a kind preferred to it"), "said in the log, with why");
+	-- a rock in every run, sheer: a stair down onto its top is one no
+	-- builder gets to, clear as it is
+	local a = on(function(x, y, z) return z >= 50 or z >= 30 and x >= 165 and x <= 195 and y >= 230 and y <= 281; end, "straight");
+	eq(string.sub(a, 1, 11), "204 255 49;", "a sheer rock where every run would end: not on its top");
+	eq(foot_z(1), 50, "the stair's foot on the ground men walk");
+	-- the same with a way up it, two voxels a step: on it, as before
+	a = on(function(x, y, z)
+		return z >= 50 or x >= 165 and x <= 195 and y >= 230 and y <= 281 and z >= 30
+			or x >= 145 and x < 165 and z >= 50 - (x - 144) and y >= 250 and y <= 260;
+	end, "straight");
+	eq(foot_z(1), 30, "a slope up to it: the stair starts on it");
+	-- a floating island over the sea: men walk on it, not on the sea's bed
+	a = on(function(x, y, z) return z >= 63 or z == 31 and (x <= 215 or x >= 296); end, "straight");
+	eq(foot_z(1), 31, "a floating island: the stair starts on it, not in the sea under it");
+	eq(string.sub(a, 1, 11), "177 255 30;", "a straight one, on the middle row");
+	-- the sea under the platform's edge, land further out: no spiral's foot
+	-- in the water; nothing with a dry foot has room: as it can
+	a = on(function(x, y, z)
+		return z >= 63 or z >= 50 and (x <= 170 or x >= 341) or roof(x, y, z) and z < 50;
+	end, "straight");
+	check(string.sub(a, 1, 4) == "158 ", "the only dry feet are a blocked run's: that one, the least in its way", string.sub(a, 1, 24));
+	is_solid = solid_was;
 end
 
 print("\nC. the kinds of stair (lib_stairs): each climbable, built support first, its top where asked");

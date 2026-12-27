@@ -56,8 +56,10 @@
 -- from breaking it. Its lowest step stands on the ground; broken there by
 -- the other team (they may), it falls whole. A bot that builds is given
 -- its blocks back at once (infinite_blocks refills players past the
--- botlink's count). With no engine bots none of this runs: the mode is
--- the same mode for people, and the engine is never started for it.
+-- botlink's count). Where every such run has something in its way, the
+-- stair is a spiral under the platform's edge (WHICH KIND, below). With no
+-- engine bots none of this runs: the mode is the same mode for people, and
+-- the engine is never started for it.
 local mod = init_mod();
 
 getcfg("babel_camp_marks", true,
@@ -67,7 +69,7 @@ getcfg("babel_spawn_secs", 15, "Seconds barely moving in the enemy's spawn befor
 getcfg("babel_camp_move", 2, "Blocks a player must move to count as not camping.");
 getcfg("tentspawns_radius", 20);
 getcfg("babel_stairs", "random",
-	"The kinds of stair the engine bots build up to the platform, in the order preferred: straight, corridor (walled on both sides); or random: each stair one of them drawn at random.");
+	"The kinds of stair the engine bots build up to the platform, in the order preferred: straight, corridor (walled on both sides), spiral (round a pillar, right under the platform's edge: the smallest, the slowest to build); or random: each stair straight or corridor, drawn at random. Where none of them has room, a spiral.");
 
 local camp_msg = {en = "Camping by your tower"};
 local spawn_msg = {en = "In your spawn"};
@@ -187,30 +189,36 @@ local SECOND_STAIR_BOTS = 6;
 
 -- WHICH KIND: the setting babel_stairs, the kinds a team's stairs may be,
 -- in the order preferred -- "straight", "corridor" (the straight stair
--- walled on both sides: climbed shielded from the side), "corridor
--- straight" (a corridor where one has a clear place, else a straight
--- stair) -- or "random" (the default): for each stair laid, the kinds the
--- bots finish in an order drawn at random, so a map's stairs are now of
--- one kind, now of another. lib_stairs lays others too, but the bots build only
--- these to the top yet: in the babel harness (blueresortbabel, 10 a side,
--- 2 seeds, 10 minutes) no tapered stair was whole (a wedge of 381 voxels
--- stalls at a level whose stand the builders cannot reach), nor a spiral,
--- and one switchback of four (343 s) -- a kind named that the bots do
--- not finish is left out of the list, and said in the log. A team's first
--- stair is the first of the list where a row has room, the least in its
--- way else; its second (SECOND_STAIR_BOTS, or a cut) the same, on another
--- row apart from it -- what makes a second sturdy is that it stands
--- apart: one cut does not drop both.
-local BOTS_FINISH = {straight = true, corridor = true};
+-- walled on both sides: climbed shielded from the side), "spiral" (round
+-- a pillar, 3 by 3 under the platform's edge), "corridor straight" (a
+-- corridor where one has a clear place, else a straight stair) -- or
+-- "random" (the default): for each stair laid, straight and corridor in an
+-- order drawn at random, so a map's stairs are now of one kind, now of
+-- another. WHERE NONE OF THEM HAS A CLEAR PLACE, a spiral (COMPACT): the
+-- others run out from the platform a column a voxel, some fifty columns,
+-- and a roof, a tree or a rock over any of them stops them for good (the
+-- team may break nothing there: in_way). It is no part of "random": three
+-- voxels a step where a straight stair takes two, one man's work at a
+-- time, its foot where the two teams meet -- slower up, not for ground
+-- where a straight one fits. lib_stairs lays others too, but the bots build
+-- only these to the top (a tapered stair's wedge stalls at a level whose
+-- stand they cannot reach; a switchback is slower up than the spiral): a
+-- kind named that the bots do not finish is left out of the list, and said
+-- in the log. A team's first stair is the first of the list where a row
+-- has room, the least in its way else; its second (SECOND_STAIR_BOTS, or a
+-- cut) the same, on another row apart from it -- what makes a second
+-- sturdy is that it stands apart: one cut does not drop both.
+local BOTS_FINISH = {straight = true, corridor = true, spiral = true};
+local RANDOM = {"corridor", "straight"};
+local COMPACT = "spiral";
 
 -- the kinds of the setting, in its order: those the bots finish (one
 -- named that they do not is said in the log); none of them: straight.
--- "random": all the bots finish, and `random` true (stair_order)
+-- "random": RANDOM, and `random` true (stair_order)
 local function stair_kinds_wanted()
 	local out, seen = {}, {};
 	if (tostring(babel_stairs) == "random") then
-		for kind in pairs(BOTS_FINISH) do out[#out + 1] = kind; end
-		table.sort(out);
+		for i, kind in ipairs(RANDOM) do out[i] = kind; end
 		out.random = true;
 		return out;
 	end
@@ -237,6 +245,9 @@ local kinds = nil;
 -- floors -- what the team built on the ground since would be ground to
 -- ground_at, and the stair would shrink under the builders' hands
 local laid_ground = {};
+-- THE LAND: the floors a man walks to from his team's tent (walk_land), by
+-- voxel and, in each column, the highest; read when the stairs are laid
+local land, land_top = {}, {};
 
 local function engine_bot(pid)
 	local b = bot_get ~= nil and bot_get(pid) or nil;
@@ -269,10 +280,75 @@ local function ground_at(x, y)
 	return z;
 end
 
+local function voxel(x, y, z) return (z * 512 + y) * 512 + x; end
+
+-- the ground a stair is laid on: the top of the ground (ground_at), but
+-- where men walk on something over it and never on it -- a floating island
+-- over the sea -- what they walk on
 local function laid_ground_at(x, y)
 	local k = y * 512 + x;
-	if (laid_ground[k] == nil) then laid_ground[k] = ground_at(x, y); end
+	if (laid_ground[k] == nil) then
+		local z = ground_at(x, y);
+		if (z >= 63 or not land[voxel(x, y, z)]) then z = land_top[k] or z; end
+		laid_ground[k] = z;
+	end
 	return laid_ground[k];
+end
+
+-- The floors a team's men walk to from their tent: a flood over the ground
+-- from it to the platform and LAND_OUT round, a man stepping or jumping up
+-- 2 voxels at most and dropping down, three voxels of air over each floor.
+-- A stair whose foot is on none of them -- a rock too steep to climb, an
+-- island -- is one no builder gets to (bots' routes here dig, they do not
+-- build).
+-- Once a map, when its stairs are laid.
+local LAND_OUT = 40;
+local LAND_STEPS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+local function walk_land(team)
+	local tent = get_tentloc ~= nil and (get_tentloc() or {})[team] or nil;
+	if (tent == nil) then return; end
+	local tx, ty, p = math.floor(tent.x), math.floor(tent.y), {};
+	local function solid(x, y, z)
+		p.x, p.y, p.z = x, y, z;
+		return z >= 63 or z >= 0 and is_solid(p);
+	end
+	local x0 = math.max(1, math.min(tx, 255 - babel_width / 2) - LAND_OUT);
+	local x1 = math.min(510, math.max(tx, 256 + babel_width / 2) + LAND_OUT);
+	if (team == 1) then x1 = math.max(tx, 255); else x0 = math.min(tx, 256); end
+	local y0 = math.max(1, math.min(ty, 256 - babel_height / 2) - LAND_OUT);
+	local y1 = math.min(510, math.max(ty, 255 + babel_height / 2) + LAND_OUT);
+	local queue, n = {}, 0;
+	local function reach(x, y, z)
+		local v = voxel(x, y, z);
+		if (land[v]) then return; end
+		land[v] = true;
+		local k = y * 512 + x;
+		land_top[k] = math.min(land_top[k] or 63, z);
+		queue[n + 1], queue[n + 2], queue[n + 3] = x, y, z;
+		n = n + 3;
+	end
+	local z = math.max(0, math.floor(tent.z));
+	while (not solid(tx, ty, z)) do z = z + 1; end
+	reach(tx, ty, z);
+	local i = 1;
+	while (i <= n) do
+		local x, y, at = queue[i], queue[i + 1], queue[i + 2];
+		i = i + 3;
+		for _, d in ipairs(LAND_STEPS) do
+			local nx, ny, air = x + d[1], y + d[2], 0;
+			if (nx >= x0 and nx <= x1 and ny >= y0 and ny <= y1) then
+				for nz = at - 5, 63 do
+					if (not solid(nx, ny, nz)) then
+						air = air + 1;
+					else
+						if (air >= 3 and nz >= at - 2) then reach(nx, ny, nz); end
+						if (nz >= at) then break; end   -- down to there, no further
+						air = 0;
+					end
+				end
+			end
+		end
+	end
 end
 
 -- the rows a stair's top may take: beside the platform, but not its two
@@ -296,8 +372,9 @@ end
 -- team's tower area (babel_protect: nobody builds there but its team);
 -- nor in the platform's own layer one round it, but at its corners
 -- (babel's legal_pos: nobody builds there), which a corridor's wall
--- beside its top step would take
-local function stair_spec(team, y, y2, wide)
+-- beside its top step would take. Its foot is on the land and dry (nobody
+-- builds from the water), but where no stair has such a foot (`anyfoot`)
+local function stair_spec(team, y, y2, wide, anyfoot)
 	local _, y0, y1 = stair_rows();
 	local ps = {x = 256 - babel_width / 2, y = 256 - babel_height / 2};
 	local pe = {x = 255 + babel_width / 2, y = 255 + babel_height / 2};
@@ -311,6 +388,10 @@ local function stair_spec(team, y, y2, wide)
 		refuse = function(x, y, z)
 			local pos = {x = x, y = y};
 			if (y < y0 or y > y1 or in_box(pos, ps, pe)) then return true; end
+			if (z == nil and not anyfoot) then
+				local g = laid_ground_at(x, y);
+				if (g >= 63 or not land[voxel(x, y, g)]) then return true; end
+			end
 			if (z == babel_z and in_box(pos, {x = ps.x - 1, y = ps.y - 1}, {x = pe.x + 1, y = pe.y + 1})
 					and not ((x == ps.x - 1 or x == pe.x + 1) and (y == ps.y - 1 or y == pe.y + 1))) then
 				return true;
@@ -323,15 +404,16 @@ local function stair_spec(team, y, y2, wide)
 	};
 end
 
--- How many voxels are in a stair's way: solid, over the ground, in a
--- floor or the three voxels over it (where a body stands). A stair runs
--- through the team's own protected area, where babel_protect lets nobody
--- break his own team's blocks: what is in the way there stays in the way.
+-- How many voxels are in a stair's way: solid, over the ground, in the
+-- three voxels over a floor, where a body stands (one in a floor's own
+-- place serves as that floor). A stair runs through the team's own
+-- protected area, where babel_protect lets nobody break his own team's
+-- blocks: what is in the way there stays in the way.
 local function in_way(st)
 	local n = 0;
 	for _, p in ipairs(st.steps) do
 		local g = laid_ground_at(p.x, p.y);
-		for zz = p.z - 3, p.z do
+		for zz = p.z - 3, p.z - 1 do
 			if (zz >= 0 and zz < g and is_solid({x = p.x, y = p.y, z = zz})) then n = n + 1; end
 		end
 	end
@@ -360,14 +442,15 @@ end
 -- The first place clear for one of `kinds`, in their order, each on the
 -- rows out from the middle (a switchback's second row on either side); a
 -- row apart from `away`, another stair of the team, if given. None clear:
--- the one with the least in its way, the earlier on a tie. -> the stair
--- and how much is in its way, or nil.
-local function find(team, kinds, away)
+-- the one with the least in its way, the earlier on a tie. Where no stair
+-- at all has a foot men get to, the same again whatever the foot
+-- (`anyfoot`). -> the stair and how much is in its way, or nil.
+local function find(team, kinds, away, anyfoot)
 	local best, least = nil, math.huge;
 	for _, kind in ipairs(kinds) do
 		for _, y in ipairs(stair_rows()) do
 			for _, side in ipairs(kind == "switchback" and {1, -1} or {0}) do
-				local st = stair_lay(kind, stair_spec(team, y, side ~= 0 and y + side or nil));
+				local st = stair_lay(kind, stair_spec(team, y, side ~= 0 and y + side or nil, nil, anyfoot));
 				if (st ~= nil and (away == nil or apart(st, away))) then
 					local n = in_way(st);
 					if (n < least) then best, least = st, n; end
@@ -376,6 +459,7 @@ local function find(team, kinds, away)
 			end
 		end
 	end
+	if (best == nil and not anyfoot) then return find(team, kinds, away, true); end
 	return best, least;
 end
 
@@ -389,7 +473,7 @@ local function widened(team, st)
 		local s = row >= y0 and row <= y1 and stair_lay("straight", stair_spec(team, row)) or nil;
 		return s ~= nil and in_way(s) or math.huge;
 	end
-	return stair_lay("straight", stair_spec(team, y, nil, way(y + 1) <= way(y - 1) and y + 1 or y - 1));
+	return stair_lay("straight", stair_spec(team, y, nil, way(y + 1) <= way(y - 1) and y + 1 or y - 1)) or st;
 end
 
 -- a team's stair laid (`which`: 1 its first, 2 its second), and said in
@@ -402,15 +486,17 @@ local function lay(team, which, st, why)
 end
 
 -- the kinds in the order one stair prefers them: the setting's, or
--- (random) drawn for this stair
+-- (random) drawn for this stair; then the compact one, for where none of
+-- them has room
 local function stair_order()
-	if (not kinds.random) then return kinds; end
-	local out = {};
+	local out, compact = {}, false;
 	for i, kind in ipairs(kinds) do
-		local j = math.random(i);
+		local j = kinds.random and math.random(i) or i;
 		out[i] = out[j];
 		out[j] = kind;
+		compact = compact or kind == COMPACT;
 	end
+	if (not compact) then out[#out + 1] = COMPACT; end
 	return out;
 end
 
@@ -435,7 +521,8 @@ end
 -- they should fill this space"). Told with what widens the first
 -- (blueprint.widen), which the trees build beside the stairs themselves:
 -- the two are laid apart and grow into one -- a cut must then take the
--- whole breadth. A row where no band may go is left out.
+-- whole breadth. A row where no band may go is left out; and nothing goes
+-- between two of which one is a spiral, which does not run beside the other.
 local function between(team, a, b)
 	local ra, rb = rows_of(a), rows_of(b);
 	local lo, hi = nil, nil;        -- the nearest rows of the two, a's under b's or over
@@ -445,7 +532,7 @@ local function between(team, a, b)
 		end
 	end
 	local cells = {};
-	if (lo == nil) then return cells; end
+	if (lo == nil or a.kind == COMPACT or b.kind == COMPACT) then return cells; end
 	for y = math.min(lo, hi) + 1, math.max(lo, hi) - 1 do
 		local st = stair_lay("straight", stair_spec(team, y));
 		for _, c in ipairs(st ~= nil and st.cells or {}) do cells[#cells + 1] = c; end
@@ -480,7 +567,9 @@ end
 
 local function lay_stairs()
 	stairs, kinds = {}, stair_kinds_wanted();
+	land, land_top = {}, {};
 	for team = 1, 2 do
+		walk_land(team);
 		stairs[team] = {};
 		first_stair(team);
 	end

@@ -9,6 +9,6 @@ return Gamemode {
 	requires = {"babel_protect", "teamplay", "infinite_blocks", "stairs"},
 	questions = {
 		{key = "babel_stairs", type = "string", default = "random",
-			ask = "Kinds of stair the bots build up to the platform: random (each stair straight or corridor, drawn), or preferred first: straight, corridor (walled on both sides), or both (\"corridor straight\")"},
+			ask = "Kinds of stair the bots build up to the platform: random (each stair straight or corridor, drawn), or preferred first: straight, corridor (walled on both sides), spiral (round a pillar), or several (\"corridor straight\"); where none has room, a spiral"},
 	},
 }

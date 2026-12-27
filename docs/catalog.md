@@ -200,6 +200,14 @@ your team -- "Camping by your tower", "In your spawn" -- until they
 move, leave, die or disconnect. `babel_camp_marks = False` turns the
 marks off.
 
+Bots build stairs up to the platform. `babel_stairs` says which:
+`random` (the default: each one straight or a corridor walled on both
+sides), or the kinds preferred, first to last, of `straight`,
+`corridor` and `spiral`. A stair starts where the team can walk to from
+its tent. Where a roof, a tree or a rock is in the way of every straight
+run, the bots build a spiral: a ring of steps round a pillar, 3 by 3,
+right under the platform's edge.
+
 ## Parkour
 
 One team, nobody to shoot: a course of gaps, steps, beams and stepping
