@@ -63,7 +63,7 @@
 -- /pingmark, "Build <structure> here" -- a structure the bot engine can
 -- build (bot/structures/*.kv6: "mirador", "bunker"). The engine takes
 -- one from a LEADER (every person on a team is one) as an order to his
--- squad of bots to build that structure there (bot/core/skill_build.c).
+-- squad of bots to build that structure there (bot/core/skill_order.c).
 -- A ping's reason is in the pinger's language; callouts_canonical gives
 -- the English label back, which is what lib_botlink tells the engine.
 --
