@@ -1,0 +1,20 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: lsd-docker\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: es\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: catalog/tools/tips/tips.lua
+msgid "Want to host a server like this one? See https://github.com/Fran6nd/lsd-docker"
+msgstr "¿Quieres alojar un servidor como este? Mira https://github.com/Fran6nd/lsd-docker"
+
+#: catalog/tools/tips/tips.lua
+msgid "/help lists the commands you can use here."
+msgstr "/help muestra los comandos que puedes usar aquí."
+
+#: catalog/tools/tips/tips.lua
+msgid "/lang changes the language this server speaks to you."
+msgstr "/lang cambia el idioma en que este servidor te habla."

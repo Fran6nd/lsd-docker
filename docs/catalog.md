@@ -7,7 +7,7 @@
 | effects/player | `PlayerEffect` | change what a player's own actions do, or what happens around them when triggered; meant to be required by gamemodes, or forced on in setup | railgun, grenade_shotgun, pinning_smg, area_heal, area_hurt, medkit, nightvision, rocket, missile, grenade_launcher, airstrike, ammo_box, area_supply |
 | effects/world | `WorldEffect` | change the map or the match for everybody; same | the_fall |
 | bots | `Bot` | server-side players | guards, battle_bots |
-| tools | `Tool` | everything else | votekick, vote_map, vote_peace, map_bans, rewards, inventory, esp_demo, headless, time_limit, ... |
+| tools | `Tool` | everything else | votekick, vote_map, vote_peace, map_bans, tips, rewards, inventory, esp_demo, headless, time_limit, ... |
 | demos | `Demo` | set a server up to show something off, not to run for good | demo_reward (every reward free and unlimited) |
 | libs | `Library` | what the others need; installed with them, not listed | ext, ext_policy, bot, shot_detect, player_effect, map_layout, block_filter, stairs, callouts, blast, babel_protect, ask_player, vote, team_lock, resupply |
 
@@ -721,6 +721,23 @@ generated map -- the map is loaded all the same, and the log says so.
 
 They need the `map_queue` cap, as `/advance` does; from the host,
 `lsdctl exec bannedmaps`.
+
+## Tips (tips)
+
+On by default (an older server is given it once, at its next start).
+Every `tips_every` seconds (600), give or take a quarter, one line of
+`tips` drawn at random is told to everybody, each in their language.
+The clock does not run while nobody is on the server.
+
+`tips` comes with three lines: how to host a server like this one
+(this project's address), `/help` and `/lang`. An owner's list replaces
+them; each line is a text or a language map, as `motd`'s are:
+
+```sh
+lsdctl set tips '["Discord: example.org/discord", {"en": "Be kind", "fr": "Soyez gentils"}]'
+lsdctl set tips_every 900        # 0: no tips
+lsdctl remove tips               # or none at all
+```
 
 ## Asking a player (ask_player)
 
