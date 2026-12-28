@@ -43,6 +43,15 @@ check(get(dir, "scripts"):find('"night"', 1, true) ~= nil, "what it needs is ins
 check(settings(dir):find("\nzombie_sanctuary_waves", 1, true) ~= nil and settings(dir):find("\nzombie_night ", 1, true) ~= nil,
 	"its settings are written, and those of what it is made of");
 
+print("\n1b. from one zombie mode to the other and back: what they share stays");
+sh(ctl(dir) .. "set zombie_zombies 33 --no-restart");
+sh(ctl(dir) .. "install zombie_basic --yes --no-restart");
+check(get(dir, "gamemode") == "zombie_basic" and settings(dir):find("\nzombie_basic_waves", 1, true) ~= nil
+	and not settings(dir):find("\nzombie_sanctuary_", 1, true), "the mode's own settings are replaced", settings(dir));
+check(get(dir, "zombie_zombies") == "33", "the horde's are as they were", get(dir, "zombie_zombies"));
+sh(ctl(dir) .. "install zombie_sanctuary --yes --no-restart");
+check(get(dir, "zombie_zombies") == "33" and get(dir, "scripts"):find('"walk"', 1, true) ~= nil, "and back");
+
 print("\n2. the next one replaces it, with a script in the same line");
 sh(ctl(dir) .. "remove tips --no-restart");
 out = sh(ctl(dir) .. "install tips tdm --yes --no-restart");

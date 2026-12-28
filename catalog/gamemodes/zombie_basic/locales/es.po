@@ -1,0 +1,48 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: lsd-docker\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: es\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "ZOMBIE: the %(zombies) are bots with spades only, and they run at you. Shoot them down; the best score when the time is up wins."
+msgstr "ZOMBIE: los %(zombies) son bots que solo llevan palas, y corren hacia ti. Derríbalos; gana el mejor puntaje cuando se acabe el tiempo."
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "%(survivors) %(s) - %(z) %(zombies), %(left) left"
+msgstr "%(survivors) %(s) - %(z) %(zombies), quedan %(left)"
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "%(team) wins, %(s) - %(z)!"
+msgstr "¡%(team) gana, %(s) - %(z)!"
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "ZOMBIE: %(waves) waves of bots with spades only, each bigger than the one before. Kill them all; if you are all dead at once, the game is lost."
+msgstr "ZOMBIE: %(waves) oleadas de bots armados solo con palas, cada una mayor que la anterior. Mátalos a todos; si estáis todos muertos a la vez, la partida está perdida."
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "Wave %(wave) of %(waves): %(count) zombies"
+msgstr "Oleada %(wave) de %(waves): %(count) zombis"
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "Wave %(wave) of %(waves): %(count) zombies left"
+msgstr "Oleada %(wave) de %(waves): quedan %(count) zombis"
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "Wave cleared! Wave %(wave) of %(waves) in %(secs) s."
+msgstr "¡Oleada superada! Oleada %(wave) de %(waves) en %(secs) s."
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "You are out until the wave is over."
+msgstr "Estás fuera hasta que termine la oleada."
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "Nobody is left alive: %(team) wins!"
+msgstr "No queda nadie con vida: ¡%(team) gana!"
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "The last wave is cleared: %(team) wins!"
+msgstr "La última oleada está superada: ¡%(team) gana!"

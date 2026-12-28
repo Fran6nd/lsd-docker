@@ -289,21 +289,23 @@ docker logs "$NAME" 2>&1 | grep "zombie_sanctuary: the sanctuary is at" | tail -
 docker logs "$NAME" 2>&1 | grep "zombie_sanctuary: [1-9][0-9]* places for a crate" | tail -1 | grep . || fail "zombie_sanctuary: nowhere for a crate"
 docker exec "$NAME" lsdctl map rm High >/dev/null || fail "map rm High"
 echo "ok: zombie_sanctuary clears its sanctuary and finds where its crates may be"
-# the mode makes its own bots, the first of the server. The classic game:
-# with waves there is no zombie till a person plays
-docker exec "$NAME" lsdctl set zombie_sanctuary_waves 0 --now >/dev/null || fail "set zombie_sanctuary_waves"
-wait_up "after zombie_sanctuary_waves"
+# the other zombie mode, over the same library. It makes its own bots, the
+# first of the server. The classic game: with waves there is no zombie till a
+# person plays
+docker exec "$NAME" lsdctl gamemode zombie_basic --yes --no-restart >/dev/null || fail "gamemode zombie_basic"
+docker exec "$NAME" lsdctl set zombie_basic_waves 0 --now >/dev/null || fail "set zombie_basic_waves"
+wait_up "after zombie_basic"
 i=0
 until [ "$(docker exec "$NAME" lsdctl bots list 2>/dev/null | grep -c ' Zombie ')" -eq 20 ]; do
 	i=$((i + 1))
-	[ $i -lt 60 ] || fail "zombie_sanctuary: no horde of 20 (lsdctl bots list)"
+	[ $i -lt 60 ] || fail "zombie_basic: no horde of 20 (lsdctl bots list)"
 	sleep 1
 done
-echo "ok: the zombie mode has its horde"
+echo "ok: zombie_basic has its horde"
 docker exec "$NAME" lsdctl set zombie_night true --now >/dev/null || fail "set zombie_night"
 wait_up "after zombie_night"
 docker exec "$NAME" lsdctl exec 'exec log("SKY|" .. tostring(daytime_is_night()) .. "|")' | grep -q "SKY|true|" ||
-	fail "zombie_sanctuary: no night with zombie_night"
+	fail "zombie_basic: no night with zombie_night"
 echo "ok: and its night, with the night extension it was without"
 
 # a script of the operator's own, on the data volume: installed like any

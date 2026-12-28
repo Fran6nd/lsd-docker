@@ -2,7 +2,7 @@
 
 | category | class | what | examples |
 |---|---|---|---|
-| gamemodes | `Gamemode` | exactly one runs; every one runs the map's layout (map_layout) | tdm, parkour, range, ctf, bots, bots_rewards, onectf, arena, babel, ffa, hostage, zombie_sanctuary, kraken, editor |
+| gamemodes | `Gamemode` | exactly one runs; every one runs the map's layout (map_layout) | tdm, parkour, range, ctf, bots, bots_rewards, onectf, arena, babel, ffa, hostage, zombie_basic, zombie_sanctuary, kraken, editor |
 | extensions | `Extension` | protocol extensions; the setup also asks what a client lacking one costs | every extension in the [AoS protocol registry](https://github.com/zerospades/aosprotocol): player_properties, damage_markers, teamplay, pie_menu, command_completion, night (daytime and flashlight), edit_mode, teams_and_scores, player_limit, message_types, kick_reason (UTF-8 chat is built into LSd); plus silent_player |
 | effects/player | `PlayerEffect` | change what a player's own actions do, or what happens around them when triggered; meant to be required by gamemodes, or forced on in setup | railgun, grenade_shotgun, pinning_smg, area_heal, area_hurt, medkit, nightvision, rocket, missile, grenade_launcher, airstrike, ammo_box, area_supply |
 | effects/world | `WorldEffect` | change the map or the match for everybody; same | the_fall |
@@ -347,6 +347,36 @@ targets (`'range_version'`, `'range_spawn'`, `'range_lanes'`,
 before the holding cell (version 3) is refused, the log says so:
 `lsdctl map course` generates a new one.
 
+## Zombie basic
+
+People against waves of bots with spades, and nothing else to it: no
+sanctuary, no crate, no safe place. `lsdctl gamemode zombie_basic`,
+`zombie_basic` in the quick setup, or `lsdctl play zombie_basic random 30
+night`. What the zombies are and do, the clock of the waves, the night, the
+teams and the points are [the horde](#the-horde)'s.
+
+The survivors spawn at their tent and restock there, as in ctf. **A wave** is
+so many zombies and no more: `zombie_basic_wave_size` (15) in the first and
+`zombie_basic_wave_growth` (10) more in each, a tenth more for each survivor
+beyond the first, twice as many at most. It has no clock; how many are left is
+told every minute, and to who joins. **Won**, when they are all dead: the dead
+survivors are back, and after the break the next one comes. **The end**: the
+last of `zombie_basic_waves` (10) won, the survivors win; all of them dead at
+once in a wave, the zombies do. The points decide nothing.
+
+A zombie stuck in a hole or on an island nobody goes to does not keep a wave
+open: when none has died or come within reach of a survivor for 45 s (120 s
+with four left or more), those there are appear somewhere else.
+
+`zombie_basic_waves = 0` is the classic game: `zombie_zombies` zombies kept
+alive for `zombie_basic_minutes` (10); the score is told every minute, and the
+higher one wins at the end, the survivors on a tie. A dead survivor is back
+after `zombie_respawn` seconds, and the zombies come back by the core's timing.
+Either is taken up as a map begins.
+
+The survivors' bots fight as in tdm. With nobody to go for, the zombies go
+looking about the survivors' base.
+
 ## Zombie sanctuary
 
 People against a horde: `lsdctl gamemode zombie_sanctuary`, `zombie_sanctuary` in the
@@ -399,12 +429,8 @@ reach and nobody to them, until he comes out; by night the crate in his hands
 shows him as a flashlight does. With nobody to go for they wait round the
 crate, wherever it lies.
 
-`zombie_sanctuary_waves = 0` is the classic game: `zombie_zombies` zombies kept
-alive for `zombie_sanctuary_minutes` (10), no sanctuary; the score is told every
-minute, and the higher one wins at the end, the survivors on a tie. Their bots
-fight as in tdm, and the zombies come back by the core's timing.
-Either is taken up as a map begins; on a server the mode is loaded onto
-while it runs, the classic game is played until the next map.
+A game begins with a map; on a server the mode is loaded onto while it runs
+there is none until the next.
 
 ## The horde
 

@@ -8,18 +8,6 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
-msgid "ZOMBIE: the %(zombies) are bots with spades only, and they run at you. Shoot them down; the best score when the time is up wins."
-msgstr "ZOMBIE: los %(zombies) son bots que solo llevan palas, y corren hacia ti. Derríbalos; gana el mejor puntaje cuando se acabe el tiempo."
-
-#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
-msgid "%(survivors) %(s) - %(z) %(zombies), %(left) left"
-msgstr "%(survivors) %(s) - %(z) %(zombies), quedan %(left)"
-
-#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
-msgid "%(team) wins, %(s) - %(z)!"
-msgstr "¡%(team) gana, %(s) - %(z)!"
-
-#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "ZOMBIE: %(waves) waves of bots with spades only. Each wave, bring the supply crate (the intel) back to the sanctuary round your tent. Nothing can hurt you in there."
 msgstr "ZOMBIE: %(waves) oleadas de bots armados solo con palas. En cada oleada, trae la caja de suministros (la inteligencia) al santuario, alrededor de tu tienda. Allí nada puede herirte."
 

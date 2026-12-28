@@ -39,40 +39,24 @@
 -- go with its carrier. The zombies, with nobody they know of -- all dead,
 -- hidden, or in the sanctuary -- wait round the crate.
 --
--- zombie_sanctuary_waves = 0 is THE CLASSIC GAME: no sanctuary and no crate,
--- zombie_zombies zombies all the time, for zombie_sanctuary_minutes, and the
--- better score wins -- the survivors on a tie, having outlasted the clock.
--- Which of the two is played is
--- read as a map begins: the clearing is cut before anybody has the map. On a
--- server the mode is loaded onto while it runs, it is the classic game until
--- the next map.
+-- A game begins with a map: the clearing is cut before anybody has it. On a
+-- server the mode is loaded onto while it runs there is none until the next.
 local mod = init_mod();
 require "lib_bulk_destroy";
 
-getcfg("zombie_sanctuary_waves", 10, "Waves of zombies to fight from the sanctuary (0: the classic game, a fixed count of zombies until the time is up, and the score wins). Read as a map begins.");
+getcfg("zombie_sanctuary_waves", 10, "Waves of zombies, each with a crate to bring home. Read as a map begins.");
 getcfg("zombie_sanctuary_wave_secs", 240, "Seconds the survivors have to bring a wave's crate to the sanctuary.");
 getcfg("zombie_sanctuary_lives", 3, "Waves the survivors may lose (the time up, or all of them dead at once): the last one lost, the zombies win.");
 getcfg("zombie_sanctuary_run", 64, "Blocks from the sanctuary to the first wave's crate.");
 getcfg("zombie_sanctuary_run_growth", 24, "Blocks farther each wave's crate is than the one before's (as far as the land goes).");
 getcfg("zombie_sanctuary_size", 16, "Blocks across of the sanctuary, the safe disc at the foot of the map where the survivors' tent was (6 at least, to hold the tent). Read as a map begins.");
 getcfg("zombie_sanctuary_margin", 8, "Blocks of open ground kept clear, up to the sky, round the sanctuary: nobody builds there. Read as a map begins.");
-getcfg("zombie_sanctuary_minutes", 10, "Minutes a round of the classic game (zombie_sanctuary_waves 0) lasts.");
 
 local SURVIVORS, ZOMBIES, EYE = horde.SURVIVORS, horde.ZOMBIES, horde.EYE;
 local CRATE = ZOMBIES;       -- the intel the survivors can carry
 local MAP_SIZE = 512;
 local SEA = 63;
-local TELL_EVERY = 60;       -- seconds between the classic game's score lines
 
-local classic_welcome_msg = {
-	en = "ZOMBIE: the %(zombies) are bots with spades only, and they run at you. Shoot them down; the best score when the time is up wins.",
-};
-local score_msg = {
-	en = "%(survivors) %(s) - %(z) %(zombies), %(left) left",
-};
-local win_msg = {
-	en = "%(team) wins, %(s) - %(z)!",
-};
 local welcome_msg = {
 	en = "ZOMBIE: %(waves) waves of bots with spades only. Each wave, bring the supply crate (the intel) back to the sanctuary round your tent. Nothing can hurt you in there.",
 };
@@ -107,7 +91,7 @@ local survived_msg = {
 --============================ THE SANCTUARY ==========================--
 
 -- The sanctuary of this map: its middle x, y (a corner of four blocks),
--- its radius r, and that of the clearing. nil in the classic game.
+-- its radius r, and that of the clearing. nil before the first map.
 local home = nil;
 
 -- is the column in the disc of that radius round the middle
@@ -233,11 +217,8 @@ end
 -- modes below and the map's own data put them, and neither the clients nor
 -- the bot engine have been given the map.
 function mod.late.before.finish_map_load()
-	home = nil;
-	if ((tonumber(zombie_sanctuary_waves) or 0) >= 1) then
-		server_edit(lay_sanctuary);
-		find_crate_places();
-	end
+	server_edit(lay_sanctuary);
+	find_crate_places();
 end
 
 -- where who stands lowest in a column of the sanctuary is, on its floor or on
@@ -273,7 +254,7 @@ local function sanctuary_place()
 end
 
 -- a survivor always comes in the sanctuary, at his join, after a death and
--- at a wave's end; in the classic game, by his tent as in ctf
+-- at a wave's end
 function mod.get_spawn_position(pid)
 	if (home ~= nil and get_next_team(pid) == SURVIVORS) then
 		return sanctuary_place();
@@ -318,22 +299,19 @@ end
 -- The sanctuary, told to the engine: no zombie's route or step enters it,
 -- and whoever is in it is no target (the setting `zone`, noentry). Its disc
 -- as boxes about its middle, each the full depth of its outermost columns; the
--- engine holds 32, a disc 100 across. None in the classic game.
+-- engine holds 32, a disc 100 across.
 local function tell_sanctuary()
-	local boxes = {};
-	if (home ~= nil) then
-		local deep = 0;
-		for a = math.ceil(home.r), 1, -1 do
-			local b = 0;
-			while (in_disc(home.x + a - 1, home.y + b, home.r)) do b = b + 1; end
-			if (b > deep) then
-				deep = b;
-				boxes[#boxes + 1] = string.format("%d %d %d %d noentry team %d",
-					home.x - a, home.y - b, home.x + a - 1, home.y + b - 1, ZOMBIES);
-			end
+	local boxes, deep = {}, 0;
+	for a = math.ceil(home.r), 1, -1 do
+		local b = 0;
+		while (in_disc(home.x + a - 1, home.y + b, home.r)) do b = b + 1; end
+		if (b > deep) then
+			deep = b;
+			boxes[#boxes + 1] = string.format("%d %d %d %d noentry team %d",
+				home.x - a, home.y - b, home.x + a - 1, home.y + b - 1, ZOMBIES);
 		end
 	end
-	botlink_set("zone", #boxes > 0 and table.concat(boxes, "; ") or "clear");
+	botlink_set("zone", table.concat(boxes, "; "));
 end
 
 -- a zombie does not stay in it: it is no cover from the survivors' guns, and
@@ -352,7 +330,7 @@ local TELL_WAVE = {120, 60, 30, 10};         -- seconds left of a wave that are 
 local CRATE_SPREAD = 32;                     -- a crate is so many blocks farther than asked at most
 local CRATE_DRAWS = 64;
 
-local game = nil;       -- the waves of the game being played (lib_horde), or nil: the classic one
+local game = nil;       -- the waves of the game being played (lib_horde), or nil: none yet
 local lives = 0;        -- how many more waves may be lost, the last one the game
 
 -- A place for the wave's crate: about as far as the wave asks, or as the
@@ -416,14 +394,6 @@ local function lose_wave(msg)
 	end
 end
 
--- ctf's tick asks for every player who walks over an intel: a survivor gets
--- the crate, and nobody anything else (not chaining is the veto)
-function mod.pickup_intel(pid)
-	if (game ~= nil and game.phase == "wave" and get_team(pid) == SURVIVORS) then
-		return mod.next.pickup_intel(pid);
-	end
-end
-
 -- the square of the client's map it is in: A1 to H8
 local function grid_square(pos)
 	return string.char(65 + math.floor(pos.x / 64)) .. (1 + math.floor(pos.y / 64));
@@ -436,6 +406,7 @@ end
 local RUN = {
 	tree = "survivor",
 	out_msg = out_msg,
+	may_carry = function(pid) return game.phase == "wave" and get_team(pid) == SURVIVORS; end,
 	keep_off = function(pos) return in_disc(pos.x, pos.y, home.clear); end,
 	welcome = function(pid)
 		l10n_send_chat(pid, welcome_msg, {waves = game.waves});
@@ -475,55 +446,10 @@ local RUN = {
 	end,
 };
 
---=========================== THE CLASSIC GAME =========================--
-
-local ends_at, next_tell;
-
--- the points as the messages have them
-local function score(args)
-	args.s, args.z = horde.points[SURVIVORS], horde.points[ZOMBIES];
-	return args;
-end
-
-local CLASSIC = {
-	tree = "tdm",
-	welcome = function(pid)
-		l10n_send_chat(pid, classic_welcome_msg, {zombies = get_team_name(ZOMBIES)});
-	end,
-	start = function()
-		game = nil;
-		local now = get_time();
-		ends_at = now + 60 * zombie_sanctuary_minutes;
-		next_tell = now + TELL_EVERY;
-	end,
-	tick = function(now)
-		if (now >= ends_at) then
-			local team = horde.points[ZOMBIES] > horde.points[SURVIVORS] and ZOMBIES or SURVIVORS;
-			l10n_send_chat(PID_BROADCAST, win_msg, score{team = get_team_name(team)});
-			horde.win(team);
-		elseif (now >= next_tell) then
-			next_tell = now + TELL_EVERY;
-			local secs = math.ceil(ends_at - now);
-			l10n_send_chat(PID_BROADCAST, score_msg, score{
-				survivors = get_team_name(SURVIVORS), zombies = get_team_name(ZOMBIES),
-				left = string.format("%d:%02d", math.floor(secs / 60), secs % 60)});
-		end
-	end,
-};
-
-local function begin()
-	tell_sanctuary();
-	RUN.waves = math.floor(zombie_sanctuary_waves);
-	horde.play(home ~= nil and RUN or CLASSIC);
-end
-
 function mod.after.finish_map_load()
-	begin();
-end
-
-function mod.on_load()
-	masterlist_set_gamemode("zombie_sanctuary");
-	begin();
+	tell_sanctuary();
+	RUN.waves = math.max(1, math.floor(zombie_sanctuary_waves));
+	horde.play(RUN);
 end
 
 function mod.on_unload()

@@ -6,18 +6,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 
 #: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
-msgid "ZOMBIE: the %(zombies) are bots with spades only, and they run at you. Shoot them down; the best score when the time is up wins."
-msgstr ""
-
-#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
-msgid "%(survivors) %(s) - %(z) %(zombies), %(left) left"
-msgstr ""
-
-#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
-msgid "%(team) wins, %(s) - %(z)!"
-msgstr ""
-
-#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "ZOMBIE: %(waves) waves of bots with spades only. Each wave, bring the supply crate (the intel) back to the sanctuary round your tent. Nothing can hurt you in there."
 msgstr ""
 

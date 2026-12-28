@@ -8,18 +8,6 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 
 #: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
-msgid "ZOMBIE: the %(zombies) are bots with spades only, and they run at you. Shoot them down; the best score when the time is up wins."
-msgstr "僵尸模式：%(zombies)是只拿铲子的机器人，它们会向你冲来。击倒它们；时间到时得分最高者获胜。"
-
-#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
-msgid "%(survivors) %(s) - %(z) %(zombies), %(left) left"
-msgstr "%(survivors) %(s) - %(z) %(zombies)，剩余 %(left)"
-
-#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
-msgid "%(team) wins, %(s) - %(z)!"
-msgstr "%(team)获胜，%(s) - %(z)！"
-
-#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "ZOMBIE: %(waves) waves of bots with spades only. Each wave, bring the supply crate (the intel) back to the sanctuary round your tent. Nothing can hurt you in there."
 msgstr "僵尸：%(waves) 波只拿铲子的机器人。每一波都要把补给箱（情报）带回你帐篷周围的圣所。在那里什么都伤不到你。"
 

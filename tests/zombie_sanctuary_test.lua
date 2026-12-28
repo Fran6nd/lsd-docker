@@ -17,6 +17,14 @@ T.with_map();
 local intel, level_of, vox, FLOOR, HOME, AWAY, zombies, run, park, take, bring, crate_dist, crate_out, new_map
 	= T.intel, T.level_of, T.vox, T.FLOOR, T.HOME, T.AWAY, T.zombies, T.run, T.park, T.take, T.bring,
 	T.crate_dist, T.crate_out, T.new_map;
+-- loaded onto a map already out: nobody has a sanctuary to come to
+person(0);
+bots[41], players[41] = {team = 2}, {team = 2, gun = 0, joined = true, alive = false, score = 0};
+run(200);
+check(get_spawn_position(41).x == 1, "a bot of another script's on the horde's team spawns as ctf has it");
+check(#zombies() == 0 and #L.chat == 0 and T.edits_as_server == 0 and get_spawn_position(0).x == 1,
+	"loaded onto a map already out, it cuts nothing and plays nothing until the next");
+bots[41], players[41] = nil, nil;
 zombie_sanctuary_waves, zombie_zombies = 10, 20;
 
 print("\n1. waves: the build phase");
@@ -476,25 +484,6 @@ person(0);
 at_pid[0] = HOME;
 run(2);
 check(told(PID_BROADCAST, "Wave 1 of 10") and scores_team(1) == 0, "and begins again with the next");
-zombie_sanctuary_waves = 0;
-new_map(0);
-step(1);
-check(#zombies() == 20 and get_spawn_time(zombies()[1]) == 12345 and get_spawn_position(0).x == 1
-	and may_edit_block(zombies()[1], {x = 200, y = 256, z = 50}, 1) == true,
-	"zombie_sanctuary_waves 0, at the next map: the classic game, with no sanctuary");
-zombie_survivor_bots = 1;
-step(1);
-check(told_of("zone") == "clear" and made[#made].tree == "tdm", "nor any for the engine; and the bots beside the people fight as in tdm");
-zombie_survivor_bots = 0;
-step(1);
-
-T.leave();
-zombie_sanctuary_waves = 10;
-T.back();
-person(0);
-step(1);
-check(told(0, "best score") and T.edits_as_server == 0, "loaded onto a map already out: the classic game, and nothing cut, until the next");
-
 print("\n11. the setup asks for them");
 local entry, asked, needs = T.entry("zombie_sanctuary");
 check(entry:is_a(C.Gamemode) and entry.rider == "zombie_sanctuary", "the catalog lists the gamemode zombie_sanctuary");

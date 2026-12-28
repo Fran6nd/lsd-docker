@@ -9,7 +9,8 @@
 --
 --   local T = dofile("tests/support/horde_env.lua");
 --   T.load("zombie_sanctuary")     the gamemode, over them
---   T.with_map()                   and a map, intels and ctf under it
+--   T.with_map([home])             and a map, intels and ctf under it, people
+--                                  put at `home`
 --
 -- T has what the stubs keep (players, bots, made, settings, captured ...) and
 -- the helpers; T.now is the clock.
@@ -62,7 +63,10 @@ function set_team_name(team, name) names[team] = name; end
 function get_map_meta() return {}; end
 function objgrav(p) return p; end
 function drop_move_intel() end
-function masterlist_set_gamemode() end
+function masterlist_set_gamemode(name)      -- the core's: eight bytes, the last a 0
+	assert(#name < 8, "masterlist_set_gamemode: gamemode length should be less than 8");
+	T.listed_as = name;
+end
 function set_ammo(pid, mag, reserve) players[pid].ammo = {mag, reserve}; end
 local commands = {};
 function register_command(cmd) commands[cmd.name] = cmd; end
@@ -222,8 +226,8 @@ function T.load(id)
 	return T.mod;
 end
 -- both of them taken away, and put back
-function T.leave() T.mod.on_unload(); lib.on_unload(); end
-function T.back() lib.on_load(); T.mod.on_load(); end
+function T.leave() if (T.mod.on_unload ~= nil) then T.mod.on_unload(); end lib.on_unload(); end
+function T.back() lib.on_load(); if (T.mod.on_load ~= nil) then T.mod.on_load(); end end
 
 -- the catalog, as lsdctl reads it, and the defaults of the questions of `id`
 C = dofile("catalog/core/catalog.lua");
@@ -249,7 +253,7 @@ end
 
 -- THE MAP, for a game of waves: land with what stands in it, the tents, the
 -- intels, the real ctf and restock, a bot's level, everybody's health
-function T.with_map()
+function T.with_map(home)
 	-- lib_ctf's tent, lib_botlink's level, and the core's health, restock and intels
 	T.tent, T.put_tent = {x = 200, y = 256, z = 50}, {x = 200, y = 256};
 	function get_tentloc() return {T.tent, {x = 440, y = 256, z = 50}}; end
@@ -298,7 +302,7 @@ function T.with_map()
 		return pid;
 	end
 	local FLOOR = 62;          -- the mode's: the sanctuary's floor
-	local HOME = {x = 200.5, y = 256.5, z = FLOOR - 2.251};  -- in the sanctuary
+	local HOME = home or {x = 200.5, y = 256.5, z = FLOOR - 2.251};  -- where people are put: in the sanctuary
 	local AWAY = {x = 300.5, y = 256.5, z = 50 - 2.251};     -- and not
 	local function zombies()
 		local list = {};

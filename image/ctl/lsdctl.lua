@@ -1441,7 +1441,10 @@ local GAMES = {
 	{value = "bots", label = "bots", hint = "team deathmatch with bots, day and night", maps = "ctf"},
 	{value = "bots_rewards", label = "bots_rewards", hint = "bots, with every reward free and unlimited", maps = "ctf"},
 	{value = "babel", label = "babel", hint = "build a tower to the enemy's flag", maps = "babel", bots = true},
-	{value = "zombie_sanctuary", label = "zombie_sanctuary", hint = "you against a horde of bots with spades: each wave, fetch the crate back to the one safe place", maps = "ctf",
+	{value = "zombie_basic", label = "zombie_basic", hint = "you against waves of bots with spades: kill them all", maps = "ctf",
+		horde = "zombie_zombies", horde_default = 20, horde_ask = "Zombies", night = "zombie_night",
+		asks = {"zombie_dig"}},
+	{value = "zombie_sanctuary", label = "zombie_sanctuary", hint = "the same bots: each wave, fetch the crate back to the one safe place", maps = "ctf",
 		horde = "zombie_zombies", horde_default = 20, horde_ask = "Zombies", night = "zombie_night",
 		asks = {"zombie_dig"}},
 	{value = "kraken", label = "kraken", hint = "one crew of pirates against a kraken the server builds: tentacles, then a head and its eyes",
@@ -1799,7 +1802,7 @@ local function set_game_and_map(doc, mode, want, opts)
 	end
 end
 
-command("play", "play [tdm|parkour|range|ctf|bots|bots_rewards|babel|zombie_sanctuary|kraken] [random|own|<page|url|source:id>] [bots per team] [day|night] [on|off|infinite]",
+command("play", "play [tdm|parkour|range|ctf|bots|bots_rewards|babel|zombie_basic|zombie_sanctuary|kraken] [random|own|<page|url|source:id>] [bots per team] [day|night] [on|off|infinite]",
 	"set up a casual game on a fresh container (the entrypoint's play runs it)",
 	function(args)
 		local words = parse_args(args, {});
@@ -2870,26 +2873,34 @@ local RETIRED = {"world_editor"};
 -- keyed by protocol extension id, which did not change, so it stays.
 local MERGED = {night = {"daytime", "flashlight"}};
 
--- The gamemode zombie is zombie_sanctuary, and what every zombie game has --
--- the horde, its night, its points -- is the library horde's: its settings
--- are in that one's section, under the names they had. The mode's own took
--- the mode's name; ZOMBIE_KEPT has those whose meaning is what it was. The
--- rest went with the game they were for (a sanctuary to be held), and so did
--- the 8 blocks across every setup of it wrote: a sanctuary is of today's size,
--- unless another was chosen.
+-- The gamemode zombie is two: zombie_sanctuary, and zombie_basic for a server
+-- that had it without waves. What both have -- the horde, its night, its
+-- points -- is the library horde's: its settings are in that one's section,
+-- under the names they had. Those whose meaning is a mode's now took its name
+-- (ZOMBIE_KEPT). The rest went with the game they were for (a sanctuary to be
+-- held), and so did the 8 blocks across every setup of it wrote: a sanctuary is
+-- of today's size, unless another was chosen.
 local ZOMBIE_KEPT = {
-	zombie_waves = "zombie_sanctuary_waves",
-	zombie_minutes = "zombie_sanctuary_minutes",
-	zombie_sanctuary_size = "zombie_sanctuary_size",
+	zombie_basic = {
+		zombie_waves = "zombie_basic_waves",
+		zombie_minutes = "zombie_basic_minutes",
+		zombie_wave_size = "zombie_basic_wave_size",
+		zombie_wave_growth = "zombie_basic_wave_growth",
+	},
+	zombie_sanctuary = {
+		zombie_waves = "zombie_sanctuary_waves",
+		zombie_sanctuary_size = "zombie_sanctuary_size",
+	},
 };
 
 local function migrate_zombie(doc)
 	if (doc:get("gamemode") ~= "zombie") then return false; end
-	local horde, mode = cat():get("horde"), cat():get("zombie_sanctuary");
+	local horde = cat():get("horde");
+	local mode = cat():get(doc:get("zombie_waves") == 0 and "zombie_basic" or "zombie_sanctuary");
 	local shared, own = {}, {};
 	for _, k in ipairs(horde:setup_keys()) do shared[k] = doc:get(k); end
 	shared.zombie_wave_break = doc:get("zombie_wave_break");
-	for old, new in pairs(ZOMBIE_KEPT) do own[new] = doc:get(old); end
+	for old, new in pairs(ZOMBIE_KEPT[mode.id]) do own[new] = doc:get(old); end
 	if (own.zombie_sanctuary_size == 8) then own.zombie_sanctuary_size = nil; end
 
 	doc:remove_section("zombie");

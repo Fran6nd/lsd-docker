@@ -16,11 +16,15 @@
 --     tick(now)             every tick, until it is won
 --     second(now)           every second, until it is won
 --     keep_off(pos)         true where no zombie may appear
+--     may_carry(pid)        true for who may pick an intel up now; without it,
+--                           nobody
 --   and a game of waves:
 --     waves                 how many there are
 --     out_msg               told to who dies in one
 --     wave_begins(now)      put out and say what it needs; returns the
---                           seconds it lasts
+--                           seconds it lasts (math.huge: no clock). One that
+--                           sends so many zombies and no more says how many
+--                           in game.to_come
 --     wave_second(now)      every second of it: is it over? (wave_over)
 --     wave_state(pid, now)  tell who joins during it
 --
@@ -73,6 +77,7 @@
 --               person's coming: zombie_build_secs without a zombie; "wave";
 --               "break": zombie_wave_break seconds after each, the horde
 --               struck down
+--   to_come     zombies of the wave not sent yet, or nil: they keep coming
 --   ends, said  when it ends, and the seconds left when they were last told
 -- In a wave ten zombies are alive at once in the first, three more each
 -- wave, zombie_zombies at most, the dead sent again RISE_SECS after they
@@ -141,7 +146,7 @@ local coming_msg = {
 
 team_lock(ZOMBIES, locked_msg);
 
-local rules = {};       -- of the game being played
+local rules = nil;      -- of the game being played, or nil: none is, before the first map of a mode that needs one
 local game = nil;       -- the waves of it, or nil: it has none
 
 --================================ TEAMS ==============================--
@@ -299,6 +304,14 @@ function mod.on_grenade(pid, pos, vel, fuse)
 	return mod.next.on_grenade(pid, pos, vel, fuse);
 end
 
+-- ctf's tick asks for every player who walks over an intel (not chaining is
+-- the veto)
+function mod.pickup_intel(pid)
+	if (rules ~= nil and rules.may_carry ~= nil and rules.may_carry(pid)) then
+		return mod.next.pickup_intel(pid);
+	end
+end
+
 -- the one question every edit answers to: a zombie builds nothing, and
 -- digs only where the mode allows
 function mod.may_edit_block(who, pos, type)
@@ -356,7 +369,7 @@ end
 -- whether the engine is there (botlink_alive): the link to it is made for
 -- the first bot, so the first one is simply added.
 local ZOMBIE_KIND = {set = zombies, team = ZOMBIES, name = "Zombie", tree = "zombie"};
-local ALLY_KIND = {set = allies, team = SURVIVORS, name = "Survivor", tree = nil};
+local ALLY_KIND = {set = allies, team = SURVIVORS, name = "Survivor", tree = nil};      -- the rules' (play)
 local function add(kind, level)
 	local pid = botlink_add{team = kind.team, name = kind.name, tree = kind.tree,
 		level = level, seed = math.random(1, 2147483646)};
@@ -515,19 +528,23 @@ local function living_zombies()
 end
 
 -- the wave's zombies: the dead sent again and, up to how many may be alive
--- at once, new ones made
+-- at once, new ones made, as long as there are any to come
 local function send_zombies(now)
 	local level = math.max(1, zombie_level - (game.waves - game.wave));
 	local at_once = math.min(math.max(1, zombie_zombies), ALIVE_FIRST + ALIVE_GROWTH * (game.wave - 1));
-	local alive = #living_zombies();
+	local free = math.min(at_once - #living_zombies(), game.to_come or math.huge);
+	local sent = 0;
 	for pid in pairs(zombies) do
 		botlink_level(pid, level);
-		if (alive < at_once and not is_alive(pid) and now >= (rises_at[pid] or 0)) then
+		if (sent < free and not is_alive(pid) and now >= (rises_at[pid] or 0)) then
 			spawn_player(pid, get_spawn_position(pid));
-			alive = alive + 1;
+			sent = sent + 1;
 		end
 	end
-	while (count(zombies) < at_once and add(ZOMBIE_KIND, level) ~= nil) do end
+	while (sent < free and count(zombies) < at_once and add(ZOMBIE_KIND, level) ~= nil) do
+		sent = sent + 1;
+	end
+	if (game.to_come ~= nil) then game.to_come = game.to_come - sent; end
 end
 
 local function begin_phase(now, phase, secs)
@@ -634,7 +651,7 @@ end
 
 -- a zombie out of sight; a survivor where the mode says, or by his tent
 function mod.get_spawn_position(pid)
-	return get_next_team(pid) == ZOMBIES and hidden_place() or mod.next.get_spawn_position(pid);
+	return rules ~= nil and get_next_team(pid) == ZOMBIES and hidden_place() or mod.next.get_spawn_position(pid);
 end
 
 function mod.after.on_disconnect(pid)
@@ -659,6 +676,7 @@ end
 
 local next_second = 0;
 function mod.after.tick()
+	if (rules == nil) then return; end
 	local now = get_time();
 	if (rules.tick ~= nil and not over) then rules.tick(now); end
 	if (now >= next_second) then
@@ -679,7 +697,7 @@ end
 -- were told as it happened. (With nobody before him the build phase begins
 -- with him, and is told to all.)
 function mod.after.on_join(pid, team, gun, name)
-	if (not is_person(pid)) then return; end
+	if (rules == nil or not is_person(pid)) then return; end
 	rules.welcome(pid);
 	if (game == nil or over) then return; end
 	local now = get_time();
@@ -693,6 +711,8 @@ end
 
 local sky_before;      -- the server's own, back when the mode goes
 function mod.on_load()
+	-- one name for them all on the server list, which takes seven letters
+	masterlist_set_gamemode("zombie");
 	-- a horde against a few people is unbalanced by design: team_balance,
 	-- where it is installed, would send each zombie to the people's side
 	team_balance_max_diff = math.huge;

@@ -1,10 +1,11 @@
--- zombie_migrate_test.lua -- the gamemode zombie became zombie_sanctuary
+-- zombie_migrate_test.lua -- the gamemode zombie became zombie_sanctuary and zombie_basic
 -- Copyright (C) 2026 Fran6nd. GPL-3.0-or-later; see LICENSE.
 --
 --   luajit tests/zombie_migrate_test.lua      (from the repository root)
 --
 -- `lsdctl init` on a settings file from when there was one zombie gamemode:
--- the server plays zombie_sanctuary, what every zombie game has keeps its
+-- the server plays zombie_sanctuary, or zombie_basic if it had no waves; what
+-- every zombie game has keeps its
 -- name and its value in the horde's section, the mode's own settings have the
 -- mode's name, and those of the game that is gone are gone.
 local failures, checks = 0, 0;
@@ -93,9 +94,14 @@ check(not again():find("brought up to date", 1, true), "a second init changes no
 done();
 
 print("\n3. the classic game, waves 0");
-text, get, out, again, done = migrated({zombie_waves = 0, zombie_minutes = 25});
-check(get("gamemode") == "zombie_sanctuary" and get("zombie_sanctuary_waves") == "0" and get("zombie_sanctuary_minutes") == "25",
-	"goes on as it was, its minutes too");
+text, get, out, again, done = migrated({zombie_waves = 0, zombie_minutes = 25, zombie_wave_size = 9, zombie_wave_growth = 4,
+	zombie_zombies = 33});
+check(get("gamemode") == "zombie_basic" and get("zombie_basic_waves") == "0" and get("zombie_basic_minutes") == "25",
+	"goes on as it was, on zombie_basic, its minutes too", get("gamemode"));
+check(get("zombie_basic_wave_size") == "9" and get("zombie_basic_wave_growth") == "4" and get("zombie_zombies") == "33",
+	"with the size of its waves for the day it has some, and its horde");
+check(not text:find("zombie_sanctuary", 1, true), "and nothing of the other mode's", text);
+check(not again():find("brought up to date", 1, true), "a second init changes nothing");
 done();
 
 print(string.format("\n%d checks, %d failed", checks, failures));

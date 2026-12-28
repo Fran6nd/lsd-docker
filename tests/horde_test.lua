@@ -7,7 +7,7 @@
 -- (tests/support/horde_env.lua): the zombies' team (no person on it, by any
 -- way), what a zombie can hold and do, the points, the survivors' respawn,
 -- the settings, the scoreboard; and zombie.bt, the zombies' tree, is the tree
--- it gives them. Played with zombie_sanctuary's game without waves; the clock
+-- it gives them. Played with zombie_basic's game without waves; the clock
 -- of the waves is in zombie_sanctuary_test.
 local T = dofile("tests/support/horde_env.lua");
 local check, players, bots, core, names, made, removed, settings, spawned, tools, commands, at_pid, grenades,
@@ -15,10 +15,11 @@ local check, players, bots, core, names, made, removed, settings, spawned, tools
 	= T.check, T.players, T.bots, T.core, T.names, T.made, T.removed, T.settings, T.spawned, T.tools,
 	T.commands, T.at_pid, T.grenades, T.speaks, T.connect, T.person, T.reset, T.told, T.last_core, T.step,
 	T.on_team, T.flat, T.told_of;
-zombie_sanctuary_waves = 0;
-T.load("zombie_sanctuary");
+zombie_basic_waves = 0;
+T.load("zombie_basic");
 
 check(team_balance_max_diff == math.huge, "team_balance is told a horde is not an imbalance");
+check(T.listed_as == "zombie", "the server list is told zombie, whichever game of it: a name it takes");
 check(gamemode_bots == false, "engine_bots is told the horde is the mode's own");
 person(0); person(1); person(2);
 
@@ -185,87 +186,7 @@ step();
 pickup_intel(0);
 check(last_core() == nil or last_core()[1] ~= "pickup", "nobody picks the intel up");
 
-print("\n8. the score and the round");
-local survivor, zombie = 0, zp;
-T.captured = nil;
-reset();
-kill(zombie, 0, survivor);
-T.now = T.now + 60 * zombie_sanctuary_minutes - 70;
-local points_before = T.captured;
--- a survivor kills a zombie: 1; a zombie kills a survivor: 5
-kill(zombie, 0, survivor);   -- already dead: counted again, as the core would
-players[survivor].alive = true;
-kill(survivor, 4, zombie);
-reset();
-T.now = T.now + 80;
-tick();
-check(told(PID_BROADCAST, "wins"), "when the time is up, a team is told to have won");
-check(T.captured ~= nil and T.captured.win == true, "through the core's winning capture");
-check(told(PID_BROADCAST, "Zombie wins, 2 - 5") or told(PID_BROADCAST, "Zombie wins, 1 - 5"),
-	"the zombies' 5 points for a survivor killed beat the survivors' for zombies");
-check(T.captured ~= nil and players[T.captured.pid].team == 2, "captured for a zombie: the winners' team");
-
--- a fresh round
-finish_map_load();
-T.captured = nil;
-for pid = 0, 2 do players[pid].alive = true; end
--- survivors score by zombie kills; team kills and suicides are nothing
-local ztwo;
-for _, b in ipairs(made) do if (players[b.pid] ~= nil and b.team == 2 and b.pid ~= zp) then ztwo = b.pid; break; end end
-players[ztwo].alive, players[zp].alive = true, true;
-kill(ztwo, 0, 0);
-kill(zp, 0, 1);
-players[1].alive = true;
-kill(1, 0, 1);       -- a suicide
-kill(1, 0, 2);       -- a team kill (same team)
-T.now = T.now + 60 * zombie_sanctuary_minutes + 1;
-reset();
-tick();
-check(told(PID_BROADCAST, "Survivors wins, 2 - 0"), "two zombies killed: 2 - 0, no point for a suicide or a team kill");
-check(T.captured ~= nil and players[T.captured.pid].team == 1 and T.captured.pid >= 0, "captured for a survivor");
-
-finish_map_load();
-zombie_zombie_points, zombie_survivor_points = 3, 7;
-for pid = 0, 2 do players[pid].alive = true; end
-players[ztwo].alive = true;
-kill(ztwo, 0, 0);
-players[0].alive = true;
-kill(0, 4, ztwo);
-T.now = T.now + 60 * zombie_sanctuary_minutes + 1;
-reset();
-T.captured = nil;
-tick();
-check(told(PID_BROADCAST, "Zombie wins, 3 - 7"), "points per kill are settings");
-zombie_zombie_points, zombie_survivor_points = 1, 5;
-
-finish_map_load();
-T.captured = nil;
-T.now = T.now + 60 * zombie_sanctuary_minutes + 1;
-reset();
-tick();
-check(told(PID_BROADCAST, "Survivors wins, 0 - 0"), "a tie goes to the survivors, who outlasted the clock");
-reset();
-T.captured = nil;
-tick();
-check(T.captured == nil, "a round is won once");
-
-finish_map_load();
-T.now = T.now + 61;
-reset();
-tick();
-check(told(PID_BROADCAST, "left"), "the score is told every minute, with the time left");
-zombie_sanctuary_minutes = 1;
-finish_map_load();
-T.now = T.now + 30;
-tick();
-check(T.captured == nil, "the round's length is a setting: not over at 30 s of one minute");
-T.now = T.now + 31;
-tick();
-check(T.captured ~= nil, "and over at 61");
-zombie_sanctuary_minutes = 10;
-finish_map_load();
-
-print("\n9. the survivors' respawn");
+print("\n8. the survivors' respawn");
 for pid = 0, 2 do players[pid].alive = true; end
 for k in pairs(spawned) do spawned[k] = nil; end
 check(get_spawn_time(0) == 0, "the core's own respawn is off for a survivor");
@@ -290,7 +211,7 @@ step(1);
 check(players[2].alive, "zombie_respawn 0: back at the next tick");
 zombie_respawn = 10;
 
-print("\n10. where a zombie appears");
+print("\n9. where a zombie appears");
 -- flat land at z 50, the sea west of x 100, and a wall across the map at
 -- x 280 to 281, up to z 30; a survivor each side of it, or one
 local wall = true;
@@ -352,7 +273,7 @@ check(get_spawn_position(zp).x >= 100, "nobody alive: anywhere on the land");
 is_solid = function(p) return p.z >= 63; end
 check(get_spawn_position(zp).x == 1, "no land at all: the tent");
 
-print("\n11. a zombie knows where the people are");
+print("\n10. a zombie knows where the people are");
 check(told_of("knows", zp) == "1", "the engine is told so of a zombie");
 for k in pairs(settings) do settings[k] = nil; end
 zombie_survivor_bots = 1;
@@ -361,7 +282,7 @@ check(made[#made].team == 1 and told_of("knows", made[#made].pid) == nil, "and n
 zombie_survivor_bots = 0;
 step();
 
-print("\n12. day or night");
+print("\n11. day or night");
 check(T.sky == false and T.skies == 0, "day by default, and nothing sent");
 zombie_night = true;
 step();
@@ -386,7 +307,7 @@ T.leave();
 check(T.sky == true, "its own sky back when the mode goes");
 T.back();
 
-print("\n13. the tree");
+print("\n12. the tree");
 local f = io.open("bot/trees/zombie.bt");
 local text = f and f:read("*a") or "";
 if (f) then f:close(); end
@@ -402,7 +323,7 @@ check(string.find(code, "fell enemy", 1, true) ~= nil and string.find(code, "set
 
 check(string.find(code, "guard our_intel", 1, true) ~= nil and not string.find(code, "@sanctuary", 1, true),
 	"with nobody to go for it waits round the crate");
-check(told_of("zone") == "clear", "and the classic game keeps it out of nowhere");
+check(told_of("zone") == nil, "and of its own the horde is kept out of nowhere");
 f = io.open("bot/trees/survivor.bt");
 text = f and f:read("*a") or "";
 if (f) then f:close(); end
@@ -410,7 +331,7 @@ check(string.find(text, "tree survivor:", 1, true) ~= nil and string.find(text, 
 	and string.find(text, "do escort", 1, true) ~= nil and string.find(text, "do carry_home", 1, true) ~= nil,
 	"bot/trees/survivor.bt: the bots beside the people fetch the crate, bring it home, and go with who has it");
 
-print("\n14. the scoreboard: the survivors listed, the horde an unlisted team");
+print("\n13. the scoreboard: the survivors listed, the horde an unlisted team");
 local function hex(str)
 	return (string.gsub(str, ".", function(c) return string.format("%02x ", string.byte(c)); end));
 end
@@ -443,10 +364,10 @@ check(#T.wire == 0, "a client without the extension is sent no Teams packet, and
 T.wire = {};
 send_state(0);
 check(sent_to(0, 1) == nil, "no score yet and no target: no Scores packet");
-players[survivor].alive, players[zombie].alive = true, true;
-kill(zombie, 0, survivor);
+players[0].alive, players[zp].alive = true, true;
+kill(zp, 0, 0);
 check(scores_team(1) == zombie_zombie_points and scores_team(2) == 0, "a zombie killed: the survivors' team score is their points");
-kill(survivor, 0, zombie);
+kill(0, 0, zp);
 check(scores_team(2) == zombie_survivor_points, "a survivor killed: the zombies' are theirs");
 tick();
 local sc = sent_to(0, 1);

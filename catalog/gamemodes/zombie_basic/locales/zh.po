@@ -1,0 +1,48 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: lsd-docker\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: zh\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "ZOMBIE: the %(zombies) are bots with spades only, and they run at you. Shoot them down; the best score when the time is up wins."
+msgstr "僵尸模式：%(zombies)是只拿铲子的机器人，它们会向你冲来。击倒它们；时间到时得分最高者获胜。"
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "%(survivors) %(s) - %(z) %(zombies), %(left) left"
+msgstr "%(survivors) %(s) - %(z) %(zombies)，剩余 %(left)"
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "%(team) wins, %(s) - %(z)!"
+msgstr "%(team)获胜，%(s) - %(z)！"
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "ZOMBIE: %(waves) waves of bots with spades only, each bigger than the one before. Kill them all; if you are all dead at once, the game is lost."
+msgstr "僵尸：%(waves) 波只拿铲子的机器人，一波比一波多。把它们全部消灭；如果你们同时全部阵亡，游戏就输了。"
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "Wave %(wave) of %(waves): %(count) zombies"
+msgstr "第 %(wave) 波（共 %(waves) 波）：%(count) 只僵尸"
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "Wave %(wave) of %(waves): %(count) zombies left"
+msgstr "第 %(wave) 波（共 %(waves) 波）：还剩 %(count) 只僵尸"
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "Wave cleared! Wave %(wave) of %(waves) in %(secs) s."
+msgstr "这一波已清除！第 %(wave) 波（共 %(waves) 波）将在 %(secs) 秒后到来。"
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "You are out until the wave is over."
+msgstr "在这一波结束之前，你无法重生。"
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "Nobody is left alive: %(team) wins!"
+msgstr "无人生还：%(team) 获胜！"
+
+#: catalog/gamemodes/zombie_basic/zombie_basic.lua
+msgid "The last wave is cleared: %(team) wins!"
+msgstr "最后一波已清除：%(team) 获胜！"

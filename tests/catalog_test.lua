@@ -138,6 +138,8 @@ do
 	local default = dofile("catalog/libs/callouts/callouts/default.lua");
 	check(#default.pings > 0 and check_pings(default.pings, "default"),
 		"the default pings make a Mark pie");
+	-- a mode may have another's callouts, asked for as the library does
+	package.path = "catalog/libs/callouts/?.lua;" .. package.path;
 	for _, g in ipairs(cat:of_class(C.Gamemode)) do
 		local f = io.open("catalog/libs/callouts/callouts/" .. g.id .. ".lua");
 		if (f ~= nil) then
