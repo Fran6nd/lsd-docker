@@ -137,12 +137,20 @@ lsdctl set engine_bots_tree "'mine'"                # the tree they run, by name
 lsdctl set engine_bots_archetypes "'camper:2,pusher:1'"   # the mix of characters (empty: every kind)
 lsdctl set engine_bots_traits "'aggression:1.5'"    # every bot's weights, scaled (empty: as they are)
 lsdctl set engine_bots_edit "'dig'"                 # what a bot's route may do to the map: dig, build, all (empty: it only walks and jumps)
+lsdctl set engine_bots_shotguns 20                  # the most of a team's bots with a shotgun, in percent (-1, the default: the game's own)
 lsdctl set engine_bots_level 8                      # how good they are, 1 to 10 (10 by default)
 lsdctl set engine_bots_level_spread 0               # how far each may fall from it, either way (0 by default)
 lsdctl set engine_bots_level_auto true              # the level sets itself by how the players do against the bots (off by default)
 lsdctl set engine_bots_level_floor 3                # the lowest it may then come down to
 lsdctl set engine_bots_level_target 1               # players' kills on bots for each kill of a bot on a player it holds them near
 ```
+
+The bots draw their guns evenly, rifle, SMG or shotgun, except where a
+share of shotguns is set. Babel sets its own, 20: four of a team of 20,
+one of 5, none of 4 or fewer (it is counted on the bots asked for on each
+team, and rounded down). Lowered while bots play, those over it leave and
+others come. Players' own guns are never touched, nor are the bots a game
+makes itself (the zombies, the range's targets).
 
 A level set while bots play reaches them at once: they stay who and
 where they are. Setting itself, the level starts at `engine_bots_level`

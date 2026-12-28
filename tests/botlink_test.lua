@@ -1368,6 +1368,91 @@ step(130);
 check(ours_on(1) - base1 == 3 and ours_on(2) - base2 == 3, "and the count again after that gamemode");
 for i = 0, 31 do if (P[i] and P[i].conn and bot_get(i) and bot_get(i).data.botlink) then P[i].bot = true; end end
 
+--=================== 11a. HOW MANY OF THEM HOLD A SHOTGUN ==========--
+print("\n11a. engine_bots: the share of shotguns");
+do
+	-- the guns of the fleet's bots, by team: the earlier sections' bots
+	-- are not engine_bots', so what it asks of botlink_add and takes
+	-- back is what is counted
+	local add, remove, held, asked = botlink_add, botlink_remove, {}, 0;
+	for i = 0, 31 do
+		if (P[i] and P[i].conn and bot_get(i) and bot_get(i).data.botlink and i ~= pid) then held[i] = false; end
+	end
+	botlink_add = function(o)
+		local q = add(o);
+		if (q ~= nil) then held[q] = {team = o.team, gun = get_gun(q)}; asked = asked + 1; P[q].bot = true; end
+		return q;
+	end
+	botlink_remove = function(q) held[q] = nil; remove(q); end
+	local function guns(team)
+		local n, s = 0, 0;
+		for _, b in pairs(held) do
+			if (b and b.team == team) then n = n + 1; if (b.gun == 2) then s = s + 1; end end
+		end
+		return n, s;
+	end
+	-- a fleet drawn afresh, `rounds` times: the most
+	-- shotguns a team had, and all it had
+	local function draw(n1, n2, rounds)
+		local most, sum, bots = 0, 0, 0;
+		for _ = 1, rounds do
+			engine_bots_team1, engine_bots_team2 = 0, 0; step(70);
+			engine_bots_team1, engine_bots_team2 = n1, n2; step(70);
+			for team = 1, 2 do
+				local n, s = guns(team);
+				bots, sum, most = bots + n, sum + s, math.max(most, s);
+			end
+		end
+		return most, sum, bots;
+	end
+	local real_random = math.random;
+	math.randomseed(7);
+	check(engine_bots_shotguns == -1 and gamemode_shotguns == nil, "nothing said: no share by default");
+	local most, sum, bots = draw(10, 10, 30);
+	check(bots == 600 and sum > 150 and sum < 250 and most > 2, "and the guns drawn evenly, a third of them shotguns", sum .. "/" .. bots);
+	gamemode_shotguns = 20;
+	most, sum, bots = draw(10, 10, 30);
+	check(bots == 600 and most == 2 and sum > 90, "the gamemode's 20%: two of ten at most, and near always two", most .. " " .. sum .. "/" .. bots);
+	most, sum, bots = draw(9, 5, 30);
+	check(bots == 420 and most == 1 and sum > 40, "rounded down: one of nine, one of five", most .. " " .. sum);
+	most, sum = draw(4, 1, 30);
+	check(sum == 0, "none of four", sum);
+	engine_bots_shotguns = 50;
+	most = draw(10, 10, 30);
+	check(most > 2 and most <= 5, "the operator's own is over the gamemode's", most);
+	-- every draw a shotgun while it may be: the cap alone decides
+	math.random = function(a, b) if (a == 0) then return b; end return real_random(a, b); end
+	engine_bots_shotguns = 100;
+	draw(10, 10, 1);
+	local _, s1 = guns(1);
+	check(s1 == 10, "100: as many as are drawn", s1);
+	asked = 0;
+	engine_bots_shotguns = 30;
+	step(70);
+	local n1, n2, s2;
+	n1, s1 = guns(1); n2, s2 = guns(2);
+	check(n1 == 10 and n2 == 10 and s1 == 3 and s2 == 3 and asked == 14, "lowered live: those over it are replaced, and only those",
+		n1 .. "/" .. n2 .. " " .. s1 .. "/" .. s2 .. " " .. asked);
+	asked = 0;
+	step(200);
+	check(asked == 0, "and then nobody comes or goes", asked);
+	engine_bots_team1 = 5;
+	step(70);
+	n1, s1 = guns(1);
+	check(n1 == 5 and s1 <= 1, "the count lowered: the share is of the new count", n1 .. " " .. s1);
+	engine_bots_shotguns = 0;
+	step(70);
+	n1, s1 = guns(1); n2, s2 = guns(2);
+	check(n1 == 5 and n2 == 10 and s1 + s2 == 0, "0: none at all", s1 + s2);
+	math.random = real_random;
+	engine_bots_shotguns, gamemode_shotguns = -1, nil;
+	engine_bots_team1, engine_bots_team2 = 0, 0; step(70);
+	engine_bots_team1, engine_bots_team2 = -1, -1; step(70);
+	botlink_add, botlink_remove = add, remove;
+	check(ours_on(1) - base1 == 3 and ours_on(2) - base2 == 3, "back to the count");
+	engine_events();
+end
+
 --=================== 11b. THE OPERATOR'S TREE AND WEIGHTS ===========--
 print("\n11b. engine_bots: a tree, a mix and weights of the operator's");
 do

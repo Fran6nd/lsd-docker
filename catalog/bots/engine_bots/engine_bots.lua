@@ -38,11 +38,22 @@
 -- A gamemode that makes its own bots (the zombies, the range's targets)
 -- says so, gamemode_bots = false, and none are added beside them; the
 -- count is the next gamemode's again.
+--
+-- THE GUNS. Each bot draws one of the three, evenly; engine_bots_shotguns
+-- is the most of a team's bots that may hold a shotgun, in a hundred of
+-- the bots asked for on that team, rounded down (20 of 20 bots: 4; of 4:
+-- none). Left at -1 it is the gamemode's own (gamemode_shotguns, set
+-- while the mode is loaded, as gamemode_bots is), and in a mode that says
+-- none the draw is left alone. A cap that comes down, by the setting, the
+-- count or the gamemode, sends the bots over it away and others come. It
+-- is for these bots only: a person's gun, and the bots a gamemode makes
+-- itself, are not looked at.
 local mod = init_mod();
 
 getcfg("engine_bots_count", 6, "Engine bots kept alive per team.");
 getcfg("engine_bots_team1", -1, "Engine bots on team 1 (blue), when not engine_bots_count; -1: that count.");
 getcfg("engine_bots_team2", -1, "Engine bots on team 2 (green), when not engine_bots_count; -1: that count.");
+getcfg("engine_bots_shotguns", -1, "The most of a team's engine bots that carry a shotgun, in percent, rounded down; -1: the gamemode's own (babel: 20), or no limit.");
 getcfg("engine_bots_level", 10, "Skill level (1 to 10) the engine bots are drawn around.");
 getcfg("engine_bots_level_spread", 0, "How far a bot's level may fall from that, either way.");
 getcfg("engine_bots_level_auto", false, "Whether the level sets itself by how the people do against the bots, starting at engine_bots_level.");
@@ -54,8 +65,10 @@ getcfg("engine_bots_archetypes", "", "The mix of characters, as camper:2,pusher:
 getcfg("engine_bots_traits", "", "Every bot's trait weights scaled, as aggression:2,caution:0.5; empty: as rolled.");
 getcfg("engine_bots_edit", "", "What a bot's route may do to the map: dig, build or all; empty: nothing, it only walks and jumps.");
 
-local mine = {}; -- pid -> team
-local off = {};  -- pid -> how far its level is from the centre (the spread's draw)
+-- pid -> {team, gun, off}: off is how far its level is from the centre
+-- (the spread's draw)
+local mine = {};
+local SHOTGUN = 2;       -- of the guns: 0 rifle, 1 SMG, 2 shotgun
 
 -- the level setting itself: how often it looks, the kills it wants
 -- before it judges, and how far from the target is far enough to move
@@ -76,12 +89,28 @@ local function tell(key, value, unset)
 	botlink_set(key, value ~= "" and value or unset);
 end
 
+-- how many of ours are on a team, and how many of them hold a shotgun
 local function count(team)
-	local n = 0;
-	for pid, t in pairs(mine) do
-		if (t == team) then n = n + 1; end
+	local n, shotguns = 0, 0;
+	for _, b in pairs(mine) do
+		if (b.team == team) then
+			n = n + 1;
+			if (b.gun == SHOTGUN) then shotguns = shotguns + 1; end
+		end
 	end
-	return n;
+	return n, shotguns;
+end
+
+-- `n` of a team's bots leave: any of them, or those with that gun
+local function send_away(team, n, gun)
+	for pid, b in pairs(mine) do
+		if (n <= 0) then return; end
+		if (b.team == team and (gun == nil or b.gun == gun)) then
+			mine[pid] = nil;
+			botlink_remove(pid);
+			n = n - 1;
+		end
+	end
 end
 
 -- how many a team should have: none in a gamemode whose bots are its own
@@ -94,6 +123,13 @@ local function wanted(team)
 		return math.floor(own);
 	end
 	return math.max(0, math.floor(tonumber(engine_bots_count) or 0));
+end
+
+-- the most shotguns among `want` bots of a team
+local function shotguns_of(want)
+	local share = tonumber(engine_bots_shotguns) or -1;
+	if (share < 0) then share = tonumber(gamemode_shotguns) or 100; end
+	return math.floor(want * math.min(100, share) / 100);
 end
 
 local function within(l, low)
@@ -202,37 +238,35 @@ function mod.after.tick()
 
 	-- drop the ones the server took away (a kick, a reload of lib_bot)
 	for pid in pairs(mine) do
-		if (bot_is_bot == nil or not bot_is_bot(pid)) then mine[pid], off[pid] = nil, nil; end
+		if (bot_is_bot == nil or not bot_is_bot(pid)) then mine[pid] = nil; end
 	end
 
 	-- the level, to the bots there are when it is another
 	local level = centre(now);
 	if (level ~= said) then
-		for pid in pairs(mine) do botlink_level(pid, within(level + off[pid], 1)); end
+		for pid, b in pairs(mine) do botlink_level(pid, within(level + b.off, 1)); end
 		said = level;
 	end
 
 	local want_all, have_all = 0, 0;
 	for team = 1, 2 do
-		local n, want = count(team), wanted(team);
+		-- what is over leaves first: the shotguns over theirs, then
+		-- whoever is over the count
+		local want = wanted(team);
+		local most = shotguns_of(want);
+		local _, over = count(team);
+		send_away(team, over - most, SHOTGUN);
+		send_away(team, count(team) - want);
+		local n, shotguns = count(team);
 		while (n < want) do
 			local d = draw_off();
+			local gun = math.random(0, shotguns < most and SHOTGUN or SHOTGUN - 1);
 			local pid = botlink_add{team = team, level = within(level + d, 1),
-				seed = math.random(1, 2147483646)};
+				gun = gun, seed = math.random(1, 2147483646)};
 			if (pid == nil) then break; end
-			mine[pid], off[pid] = team, d;
+			mine[pid] = {team = team, gun = gun, off = d};
 			n = n + 1;
-		end
-		-- the count was lowered: the surplus leaves
-		if (n > want) then
-			for pid, t in pairs(mine) do
-				if (n <= want) then break; end
-				if (t == team) then
-					botlink_remove(pid);
-					mine[pid], off[pid] = nil, nil;
-					n = n - 1;
-				end
-			end
+			if (gun == SHOTGUN) then shotguns = shotguns + 1; end
 		end
 		want_all, have_all = want_all + want, have_all + n;
 	end
@@ -245,7 +279,7 @@ function mod.on_unload()
 	for _, pid in ipairs(pids) do
 		if (botlink_remove ~= nil) then botlink_remove(pid); end
 	end
-	mine, off = {}, {};
+	mine = {};
 end
 
 return mod;

@@ -78,6 +78,7 @@ dofile("catalog/libs/stairs/lib_stairs.lua");          -- its stairs (the gamemo
 babel_stairs = "straight";
 local mod = dofile("catalog/gamemodes/babel/babel_plus.lua");
 mod.on_load();
+eq(gamemode_shotguns, 20, "engine_bots is told: a shotgun for one bot in five at most");
 
 local function count(kind, v, t)
 	local n = 0;
@@ -524,6 +525,9 @@ do
 	local _, why = stair_lay("switchback", {top = top, dx = -1, rows = {255}, ground = flat});
 	check(why ~= nil, "a switchback with no second row: not laid, and why", why);
 end
+
+mod.on_unload();
+eq(gamemode_shotguns, nil, "and unloaded, the next gamemode has its say");
 
 print(string.format("\n%d checks, %d failed", checks, failures));
 os.exit(failures == 0 and 0 or 1);

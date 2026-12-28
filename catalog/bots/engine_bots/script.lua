@@ -10,6 +10,8 @@ return Bot {
 			ask = "Engine bots on team 1 only (-1: the count above)"},
 		{key = "engine_bots_team2", type = "number", default = -1, min = -1, max = 100,
 			ask = "Engine bots on team 2 only (-1: the count above)"},
+		{key = "engine_bots_shotguns", type = "number", default = -1, min = -1, max = 100,
+			ask = "Most of a team's engine bots with a shotgun, in percent (-1: the gamemode's own)"},
 		{key = "engine_bots_level", type = "number", default = 10, min = 1, max = 10,
 			ask = "Engine bots' skill level (1 to 10)"},
 		{key = "engine_bots_level_spread", type = "number", default = 0, min = 0, max = 9,

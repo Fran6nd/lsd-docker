@@ -200,6 +200,9 @@ your team -- "Camping by your tower", "In your spawn" -- until they
 move, leave, die or disconnect. `babel_camp_marks = False` turns the
 marks off.
 
+At most one engine bot in five carries a shotgun here (the mode says
+`gamemode_shotguns = 20`; the setting `engine_bots_shotguns` is over it).
+
 Bots build stairs up to the platform. `babel_stairs` says which:
 `random` (the default: each one straight or a corridor walled on both
 sides), or the kinds preferred, first to last, of `straight`,

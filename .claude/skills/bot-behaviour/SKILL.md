@@ -22,7 +22,7 @@ script by name.** What differs is data sent over the link.
 | A server script (night, weather...) to change how bots behave | it sends a fragment as `botlink_set("extra.<name>.tree", text)` (ticked beside the main tree at every decision: `tree extras`) and settings for mechanics that are off by default (`night.sight=1`, `night.cone=...`). Example: catalog/extensions/night/lib_night.lua, the BOTS section. |
 | The server to tell bots a fact | a setting through `botlink_set(key, value [, pid])` in catalog/libs/botlink/lib_botlink.lua (re-sent to an engine that attaches late). Existing: `tree`, `water`, `water.damage`, `night_vision`, `item.<name>`. New keys are a row of the table in `bot/core/settings.c`, listed in `settings.h` (an unknown key is logged once and kept for `if setting`). |
 | Something new to cross the link (not a setting) | `bot/link/botlink.h` (the one contract: layout checks in botlink.c and both link tests must follow). Prefer a setting. |
-| How many bots, on which team | catalog/bots/engine_bots (`engine_bots_count`, `_team1`, `_team2`, level and spread). |
+| How many bots, on which team | catalog/bots/engine_bots (`engine_bots_count`, `_team1`, `_team2`, level and spread; `engine_bots_shotguns`, or `gamemode_shotguns` set by a mode: the most that hold a shotgun). |
 | The setup to offer bots for a game | `GAMES` in image/ctl/lsdctl.lua: `bots = true` on the game (only once it has a tree). |
 
 Character: a tree's `pick` options name a trait (bot/core/persona.h:

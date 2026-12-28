@@ -60,6 +60,11 @@
 -- stair is a spiral under the platform's edge (WHICH KIND, below). With no
 -- engine bots none of this runs: the mode is the same mode for people, and
 -- the engine is never started for it.
+--
+-- Of the engine's bots here at most one in five carries a shotgun
+-- (gamemode_shotguns, which engine_bots reads): it reaches
+-- little here (in the simulator, a fifth of the men had one and made a
+-- twentieth of the kills).
 local mod = init_mod();
 
 getcfg("babel_camp_marks", true,
@@ -932,9 +937,14 @@ function mod.before.finish_map_load()
 end
 
 function mod.on_load()
+	gamemode_shotguns = 20;
 	if (teamplay_listen_ready ~= nil) then
 		teamplay_listen_ready("babel_plus", on_ready);
 	end
+end
+
+function mod.on_unload()
+	gamemode_shotguns = nil;
 end
 
 return mod;
