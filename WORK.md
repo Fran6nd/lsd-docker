@@ -112,6 +112,7 @@ DONE (commit), BLOCKED (on what).
 | 68 | LSd submodule to upstream master ad79c1a (owner, 27 Dec: "then update lsd submodule"): six commits, the five patches apply; dev/test.sh and dev/smoke.sh on a scratch copy first | DONE (4198b3d; dev/test.sh and dev/smoke.sh exit 0 on master with it) |
 | 69 | `lsdctl install <gamemode>` switches to it (owner, 28 Dec: "installing a gamemode to a server must replac epreexisitng one") | DONE (6f805ce) |
 | 70 | Zombie is two gamemodes (owner, 28 Dec: "restore old zombie script under zombie_basic, (waves but no sanctuary) and new one will be zombie_hold_sancuary or idk the name"; answered: basic = waves, no sanctuary; the second = the supply run only; an existing `zombie` server lands on the sanctuary one). Decided: ids `zombie_basic` (waves 0 = the old classic game) and `zombie_sanctuary` (item 63's run), what both share once in a library, `zombie` migrated by lsdctl. Also "on zombie players should spawn in sanctuary": on the branch the fallback to tentspawns is gone (measured on 2026.12.27.2, flat map: 300 draws, 0 outside; the miss is the fallback when the square has no floor) | DONE (f35f8ce; the agent's dev/test.sh, Mac, Alpine and dev/smoke.sh exit 0 on the final tree; a live scripted run of each mode; not played by a person, zombie_basic's difficulty not judged) |
+| 71 | Babel on HaLongBabel (owner, 28 Dec: "bots are having a bad time solving map HaLongBabel"; "some bots are not moving on tops, there are multiple cliffs between spawn and babebl platform, some bot spawn at bottom, some spawn on top, they never get a quick route to paltform"). Measured (babelgames -n 8 -g mix -m, the mode's own stairs): 0 of 16 teams a whole stair, team 1 lays 0 blocks, "no route" 4.4 men at once; the tent is at the foot of a mesa 55 high, a pillar, a sea channel | DOING (agent, .claude/worktrees/struct; map and run in the scratchpad's halong/) |
 
 ## Log
 
@@ -1732,3 +1733,8 @@ DONE (commit), BLOCKED (on what).
   completion audit, tips, install of a gamemode, LSd ad79c1a, the fire
   rule and the shotgun share. Open from it: stairs come slower with the
   fire rule; zombie_basic's sizes not judged; seccomp on arm64.
+- 2026-12-28 (night): release 2026.12.28.2, a hotfix: zombie_sanctuary
+  called os.clock as a map loads, which seccomp kills on x86 (the owner's
+  server looped on "Bad system call"); no arm64 image has the filter, so
+  nothing here saw it. tests/sandbox_calls_test.lua refuses such calls.
+  Open: the release workflow runs no full smoke on amd64. Item 71 opened.
