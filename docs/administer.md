@@ -36,7 +36,7 @@ lsdctl remove night
 lsdctl list                          # what is installed
 
 lsdctl gamemode                      # list gamemodes (* is the current one)
-lsdctl gamemode hostage              # switch (tdm, ctf, babel, range, zombie, kraken ...)
+lsdctl gamemode hostage              # switch (tdm, ctf, babel, range, zombie_sanctuary, kraken ...)
 lsdctl install hostage               # the same: a server plays one gamemode, a new one replaces it
 
 lsdctl set masterlist_name "'My server'"   # any setting

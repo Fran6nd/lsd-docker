@@ -1800,7 +1800,7 @@ local function next_map()
 	end
 	local who = killer;
 	if (who ~= nil and is_pirate(who)) then
-		-- the client's own victory, then the next map, as tdm and zombie
+		-- the client's own victory, then the next map, as tdm and the horde
 		capture_intel(who, true);
 	elseif (advance_map ~= nil) then
 		advance_map();

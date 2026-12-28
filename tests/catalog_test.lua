@@ -335,9 +335,9 @@ check(loads(cat:plan({"babel_protect", "babel", "votekick"}, "babel"), "babel_pr
 	"babel loads babel_protect");
 
 -- the inventory brings the pie it is used from: a server with rewards and
--- no Pie Menu installed (zombie's, set up with the extensions left out)
+-- no Pie Menu installed (zombie_sanctuary's, set up with the extensions left out)
 -- had items only /inv could use
-check(loads(cat:plan({"rewards"}, "zombie"), "lib_pie_menu"),
+check(loads(cat:plan({"rewards"}, "zombie_sanctuary"), "lib_pie_menu"),
 	"rewards on a server with no Pie Menu installed: the pie loads, for the Inventory ring");
 check(loads(cat:plan({}, "babel"), "infinite_blocks"), "babel brings infinite blocks: a tower is built, not rationed");
 local left = cat:plan({"babel_protect", "babel", "votekick"}, "bots");

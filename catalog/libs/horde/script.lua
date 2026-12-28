@@ -1,24 +1,17 @@
--- Rides on ctf: its tents (spawns, restock), an intel for the crate of the
--- waves. The zombies are engine bots of their own tree (zombie.bt).
-return Gamemode {
-	title = "Zombie",
-	summary = "People against bots armed with spades only: each wave, a crate to fetch and bring back to the one sanctuary where nothing hurts them, in time and before they are all dead; the last one home wins, three waves lost lose. Or, with no waves, a horde until the time is up and the best score wins.",
-	base = "ctf",
-	rider = "zombie",
+-- A horde of bots with spades against people: what the zombie gamemodes
+-- share, and the settings they share with it.
+return Library {
+	title = "Horde",
+	summary = "What every zombie gamemode is made of: the horde of bots with spades, its waves, night and points (lib_horde).",
+	module = "lib_horde",
+	-- with the bots it is made of, over a gamemode's spawns
+	phase = "bots",
 	-- teams_and_scores: the scoreboard lists the survivors only, the horde
-	-- is an unlisted team (zombie.lua)
-	requires = {"bot", "botlink", "block_filter", "team_lock", "night", "teams_and_scores", "walk"},
+	-- is an unlisted team (lib_horde)
+	requires = {"bot", "botlink", "block_filter", "team_lock", "night", "teams_and_scores"},
 	questions = {
-		{key = "zombie_waves", type = "number", default = 10, min = 0, max = 100,
-			ask = "Waves of zombies, each with a crate to bring back to the sanctuary (0: no waves, a horde until the time is up)"},
 		{key = "zombie_build_secs", type = "number", default = 90, min = 0, max = 900,
 			ask = "With waves: seconds to build before the first one"},
-		{key = "zombie_wave_secs", type = "number", default = 240, min = 30, max = 3600,
-			ask = "With waves: seconds to bring each one's crate home"},
-		{key = "zombie_lives", type = "number", default = 3, min = 1, max = 100,
-			ask = "With waves: how many lost waves lose the game"},
-		{key = "zombie_sanctuary_size", type = "number", default = 16, min = 6, max = 64,
-			ask = "With waves: blocks across of the sanctuary, the safe ground cleared round the survivors' tent"},
 		{key = "zombie_zombies", type = "number", default = 20, min = 1, max = 200,
 			ask = "Zombies (bots, spade only) alive at once"},
 		{key = "zombie_night", type = "boolean", default = false,
@@ -27,8 +20,6 @@ return Gamemode {
 			ask = "By night, zombies know only the survivors who show themselves (a flashlight lit, a gun firing)"},
 		{key = "zombie_survivor_bots", type = "number", default = 0, min = 0, max = 100,
 			ask = "Bots on the survivors' side, beside the people"},
-		{key = "zombie_minutes", type = "number", default = 10, min = 1, max = 120,
-			ask = "Without waves: minutes a round lasts"},
 		{key = "zombie_respawn", type = "number", default = 10, min = 0, max = 300,
 			ask = "Seconds before a dead survivor respawns (dead in a wave, he waits for its end)"},
 		{key = "zombie_zombie_points", type = "number", default = 1, min = 0, max = 100,

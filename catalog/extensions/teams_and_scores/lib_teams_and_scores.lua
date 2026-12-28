@@ -45,7 +45,7 @@
 -- no bot (lib_bot and lib_botlink join theirs through the same on_join)
 -- can be put on it. It is there for the day the core seats one. What
 -- works in full today is everything about the base two: listing one of
--- them only (the zombie mode's horde is an unlisted team), SOLO, their
+-- them only (the zombies' horde is an unlisted team), SOLO, their
 -- colours and names past State Data's nine bytes, and the scores.
 --
 -- CLIENTS WITHOUT THE EXTENSION. A client that did not negotiate it
@@ -122,7 +122,7 @@
 -- THE SCORES ARE THE SERVER'S, found by comparing and not by hooks. A
 -- player's score moves in the C core (kill, capture_intel) with no
 -- setter and no event, a team's too, and a gamemode keeps its own
--- (zombie's points, tdm's kills). So once a tick the scores are read --
+-- (the horde's points, tdm's kills). So once a tick the scores are read --
 -- get_score, get_team_score, get_max_score, or what a script has put in
 -- their place with scores_set_player, scores_set_team and
 -- scores_set_target -- and compared with what the clients were last

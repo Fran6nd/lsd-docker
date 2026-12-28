@@ -52,7 +52,7 @@ local dir = sh("mktemp -d"):gsub("%s+$", "");
 sh(ctl(dir) .. "setup --defaults");
 check(sh(ctl(dir) .. "get scripts"):find('"teams_and_scores"', 1, true), "teams_and_scores is in the default scripts");
 check(policy_of(dir) == "applied", "at the silent level: applied, never required", policy_of(dir));
-sh(ctl(dir) .. "gamemode zombie --yes --no-restart");
+sh(ctl(dir) .. "gamemode zombie_sanctuary --yes --no-restart");
 check(sh(ctl(dir) .. "get gamemode"):find("zombie", 1, true), "(the server plays zombie)");
 check(policy_of(dir) == "applied", "choosing zombie leaves it applied: a client without it plays", policy_of(dir));
 local out = sh(ctl(dir) .. "init");
@@ -80,14 +80,14 @@ local reader = {
 local cat = C.open({"catalog"}, reader);
 local installed = {};
 for id in scripts:gmatch('"([%w_]+)"') do installed[#installed+1] = id; end
-local plan = cat:plan(installed, "zombie");
+local plan = cat:plan(installed, "zombie_sanctuary");
 local flat = {};
 for _, p in ipairs(C.PHASES) do
 	for _, m in ipairs(plan.phases[p]) do flat[#flat+1] = m; end
 end
 local function index_of(x) for i, v in ipairs(flat) do if (v == x) then return i; end end end
-check(index_of("lib_teams_and_scores") ~= nil and index_of("zombie") ~= nil
-		and index_of("lib_teams_and_scores") < index_of("zombie")
+check(index_of("lib_teams_and_scores") ~= nil and index_of("zombie_sanctuary") ~= nil
+		and index_of("lib_teams_and_scores") < index_of("zombie_sanctuary")
 		and index_of("lib_ext") < index_of("lib_teams_and_scores")
 		and index_of("lib_player_limit") ~= nil,
 	"the plan loads lib_teams_and_scores, after lib_ext and before the mode", table.concat(flat, " "));
@@ -129,7 +129,7 @@ write(dir, old);
 sh(ctl(dir) .. "init");
 check(not sh(ctl(dir) .. "get scripts"):find("teams_and_scores", 1, true),
 	"tdm does not need it: init does not install it");
-sh(ctl(dir) .. "gamemode zombie --yes --no-restart");
+sh(ctl(dir) .. "gamemode zombie_sanctuary --yes --no-restart");
 check(sh(ctl(dir) .. "get scripts"):find('"teams_and_scores"', 1, true) and policy_of(dir) == "applied",
 	"choosing zombie on it does, applied", policy_of(dir));
 

@@ -668,6 +668,43 @@ command("install","install <script>... [--preset P] [--policy L] [--yes] [--no-r
 		apply(flags);
 	end);
 
+-- Takes the scripts in `gone` (id -> true) out of the settings, and with
+-- them every library nothing else needs. Returns the ids taken out, or nil
+-- and the one of `gone` another script needs.
+local function take_out(doc, gone)
+	-- what is still needed once those are gone: every remaining
+	-- script's dependencies, so an orphaned library goes too but a
+	-- shared one stays
+	local keep = {};
+	for _, id in ipairs(doc:installed()) do
+		local e = cat():find(id);
+		if (not gone[id] and (e == nil or not e:is_a(catalog.Library))) then
+			keep[#keep+1] = id;
+		end
+	end
+	keep[#keep+1] = doc:get("gamemode") or "ctf";
+	local needed = {};
+	for _, e in ipairs((cat():closure(keep))) do needed[e.id] = true; end
+
+	for id in pairs(gone) do
+		if (needed[id]) then return nil, id; end
+	end
+
+	local list, out = {}, {};
+	for _, id in ipairs(doc:installed()) do
+		local e = cat():find(id);
+		if (needed[id] or (e == nil and not gone[id])) then
+			list[#list+1] = id;
+		else
+			if (e ~= nil) then e:on_remove(doc); end
+			doc:remove_section(id);
+			out[#out+1] = id;
+		end
+	end
+	doc:set_installed(list);
+	return out;
+end
+
 command("remove", "remove <script>... [--no-restart]",
 	"uninstall scripts; libraries nothing else needs go with them",
 	function(args)
@@ -682,37 +719,9 @@ command("remove", "remove <script>... [--no-restart]",
 			gone[e.id] = true;
 		end
 
-		-- what is still needed once those are gone: every remaining
-		-- script's dependencies, so an orphaned library goes too but a
-		-- shared one stays
-		local keep = {};
-		for _, id in ipairs(doc:installed()) do
-			local e = cat():find(id);
-			if (not gone[id] and (e == nil or not e:is_a(catalog.Library))) then
-				keep[#keep+1] = id;
-			end
-		end
-		keep[#keep+1] = doc:get("gamemode") or "ctf";
-		local needed = {};
-		for _, e in ipairs((cat():closure(keep))) do needed[e.id] = true; end
-
-		for id in pairs(gone) do
-			if (needed[id]) then die("%s is needed by another installed script", id); end
-		end
-
-		local list = {};
-		for _, id in ipairs(doc:installed()) do
-			local e = cat():find(id);
-			if (needed[id] or (e == nil and not gone[id])) then
-				list[#list+1] = id;
-			else
-				if (e ~= nil) then e:on_remove(doc); end
-				doc:remove_section(id);
-				say("removed %s", id);
-			end
-		end
-
-		doc:set_installed(list);
+		local out, needed = take_out(doc, gone);
+		if (out == nil) then die("%s is needed by another installed script", needed); end
+		for _, id in ipairs(out) do say("removed %s", id); end
 		doc:save();
 		apply(flags);
 	end);
@@ -757,6 +766,8 @@ function choose_gamemode(doc, id, ui, flags)
 	local deps = e:dependencies();
 	if (#deps > 0) then install_ids(doc, deps, ui, {}); end
 	setup_entry(doc, e, ui, flags);
+	-- and what only the one before it needed goes with it
+	if (old ~= e.id) then take_out(doc, {}); end
 	force_map(doc, e.id, old ~= e.id);
 	return old ~= e.id;
 end
@@ -1430,7 +1441,7 @@ local GAMES = {
 	{value = "bots", label = "bots", hint = "team deathmatch with bots, day and night", maps = "ctf"},
 	{value = "bots_rewards", label = "bots_rewards", hint = "bots, with every reward free and unlimited", maps = "ctf"},
 	{value = "babel", label = "babel", hint = "build a tower to the enemy's flag", maps = "babel", bots = true},
-	{value = "zombie", label = "zombie", hint = "you against a horde of bots with spades", maps = "ctf",
+	{value = "zombie_sanctuary", label = "zombie_sanctuary", hint = "you against a horde of bots with spades: each wave, fetch the crate back to the one safe place", maps = "ctf",
 		horde = "zombie_zombies", horde_default = 20, horde_ask = "Zombies", night = "zombie_night",
 		asks = {"zombie_dig"}},
 	{value = "kraken", label = "kraken", hint = "one crew of pirates against a kraken the server builds: tentacles, then a head and its eyes",
@@ -1561,7 +1572,7 @@ local function ask_bots(ui, mode, given)
 end
 
 -- Day or night, for a game that is played at either: asked, or given as
--- a word (`play zombie random 30 night`). nil for a game without.
+-- a word (`play zombie_sanctuary random 30 night`). nil for a game without.
 local SKIES = {
 	{value = "day", label = "day", hint = "ordinary daylight"},
 	{value = "night", label = "night", hint = "full darkness: flashlights are the only light"},
@@ -1580,13 +1591,16 @@ local function set_sky(doc, sky, mode)
 	end
 end
 
--- The game's own questions that the short setup asks too (`asks`), each
--- with what is set now as its default: key -> answer.
+-- The game's own questions, or those of what it is made of, that the short
+-- setup asks too (`asks`), each with what is set now as its default:
+-- key -> answer.
 local function ask_own(ui, doc, mode)
 	local wanted, answers = {}, {};
 	for _, key in ipairs(game(mode).asks or {}) do wanted[key] = true; end
-	for _, q in ipairs(cat():get(mode).questions) do
-		if (wanted[q.key]) then answers[q.key] = ui:ask(q, doc:get(q.key)); end
+	for _, e in ipairs((cat():closure({mode}))) do
+		for _, q in ipairs(e.questions) do
+			if (wanted[q.key]) then answers[q.key] = ui:ask(q, doc:get(q.key)); end
+		end
 	end
 	return answers;
 end
@@ -1785,7 +1799,7 @@ local function set_game_and_map(doc, mode, want, opts)
 	end
 end
 
-command("play", "play [tdm|parkour|range|ctf|bots|bots_rewards|babel|zombie|kraken] [random|own|<page|url|source:id>] [bots per team] [day|night] [on|off|infinite]",
+command("play", "play [tdm|parkour|range|ctf|bots|bots_rewards|babel|zombie_sanctuary|kraken] [random|own|<page|url|source:id>] [bots per team] [day|night] [on|off|infinite]",
 	"set up a casual game on a fresh container (the entrypoint's play runs it)",
 	function(args)
 		local words = parse_args(args, {});
@@ -2856,9 +2870,46 @@ local RETIRED = {"world_editor"};
 -- keyed by protocol extension id, which did not change, so it stays.
 local MERGED = {night = {"daytime", "flashlight"}};
 
+-- The gamemode zombie is zombie_sanctuary, and what every zombie game has --
+-- the horde, its night, its points -- is the library horde's: its settings
+-- are in that one's section, under the names they had. The mode's own took
+-- the mode's name; ZOMBIE_KEPT has those whose meaning is what it was. The
+-- rest went with the game they were for (a sanctuary to be held), and so did
+-- the 8 blocks across every setup of it wrote: a sanctuary is of today's size,
+-- unless another was chosen.
+local ZOMBIE_KEPT = {
+	zombie_waves = "zombie_sanctuary_waves",
+	zombie_minutes = "zombie_sanctuary_minutes",
+	zombie_sanctuary_size = "zombie_sanctuary_size",
+};
+
+local function migrate_zombie(doc)
+	if (doc:get("gamemode") ~= "zombie") then return false; end
+	local horde, mode = cat():get("horde"), cat():get("zombie_sanctuary");
+	local shared, own = {}, {};
+	for _, k in ipairs(horde:setup_keys()) do shared[k] = doc:get(k); end
+	shared.zombie_wave_break = doc:get("zombie_wave_break");
+	for old, new in pairs(ZOMBIE_KEPT) do own[new] = doc:get(old); end
+	if (own.zombie_sanctuary_size == 8) then own.zombie_sanctuary_size = nil; end
+
+	doc:remove_section("zombie");
+	for k in pairs(doc.values) do
+		if (string.find(k, "^zombie_")) then doc:unset(k); end
+	end
+	doc:write_section(horde, shared);
+	doc:write_section(mode, own);
+	doc:set("gamemode", mode.id);
+	-- and each one's setup, for the settings the file did not have
+	setup_entry(doc, horde, make_ui(true), {});
+	setup_entry(doc, mode, make_ui(true), {});
+	-- what the old mode needed and this one does not
+	take_out(doc, {});
+	return true;
+end
+
 -- Bring an older settings file up to date; true if it changed.
 local function migrate(doc)
-	local changed = false;
+	local changed = migrate_zombie(doc);
 
 	-- a default that came after this file was written: given once
 	local new = not_offered(doc);
@@ -2874,7 +2925,7 @@ local function migrate(doc)
 
 	-- What the gamemode needs is installed with it, as `gamemode` does:
 	-- a mode that has gained a requirement since this file was written
-	-- (zombie: teams_and_scores, for its scoreboard) would load it all the
+	-- (the horde: teams_and_scores, for its scoreboard) would load it all the
 	-- same -- the plan pulls in what a mode requires -- but as a script
 	-- the settings do not name, with no ext_policy entry of its own. Each
 	-- at its defaults, as a new server choosing the mode has it.

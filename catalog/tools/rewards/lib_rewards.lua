@@ -268,7 +268,7 @@ local function draw(pid)
 end
 
 -- WHO MAY HOLD REWARDS: everybody, unless a mode says otherwise for a
--- player (zombie: its horde). Asked before any is given, earned or free.
+-- player (lib_horde: the zombies). Asked before any is given, earned or free.
 function mod.impl.rewards_for(pid)
 	return true;
 end

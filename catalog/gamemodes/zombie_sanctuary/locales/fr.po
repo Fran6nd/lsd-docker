@@ -7,70 +7,54 @@ msgstr ""
 "Language: fr\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "ZOMBIE: the %(zombies) are bots with spades only, and they run at you. Shoot them down; the best score when the time is up wins."
 msgstr "ZOMBIE : les %(zombies) sont des bots armés de pelles uniquement, et ils te foncent dessus. Abats-les ; le meilleur score à la fin du temps gagne."
 
-#: catalog/gamemodes/zombie/zombie.lua
-msgid "%(team) is the horde's team: only bots play it. You are on %(own)."
-msgstr "%(team) est l'équipe de la horde : seuls les bots la jouent. Tu es chez les %(own)."
-
-#: catalog/gamemodes/zombie/zombie.lua
-msgid "You respawn in %(secs) s."
-msgstr "Tu réapparais dans %(secs) s."
-
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "%(survivors) %(s) - %(z) %(zombies), %(left) left"
 msgstr "%(survivors) %(s) - %(z) %(zombies), il reste %(left)"
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "%(team) wins, %(s) - %(z)!"
 msgstr "%(team) gagne, %(s) - %(z) !"
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "ZOMBIE: %(waves) waves of bots with spades only. Each wave, bring the supply crate (the intel) back to the sanctuary round your tent. Nothing can hurt you in there."
 msgstr "ZOMBIE : %(waves) vagues de bots armés de pelles uniquement. À chaque vague, rapporte la caisse de ravitaillement (les renseignements) au sanctuaire autour de ta tente. Rien ne peut t'y blesser."
 
-#: catalog/gamemodes/zombie/zombie.lua
-msgid "Build phase: %(secs) s to build and get ready, no zombies until then."
-msgstr "Phase de construction : %(secs) s pour construire et te préparer, sans zombies d'ici là."
-
-#: catalog/gamemodes/zombie/zombie.lua
-msgid "Wave %(wave) of %(waves) in %(secs) s"
-msgstr "Vague %(wave) sur %(waves) dans %(secs) s"
-
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "Wave %(wave) of %(waves): the crate is at %(grid). Bring it home in %(secs) s!"
 msgstr "Vague %(wave) sur %(waves) : la caisse est en %(grid). Rapportez-la en %(secs) s !"
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "%(secs) s left to bring the crate home"
 msgstr "Plus que %(secs) s pour rapporter la caisse"
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "The crate is home: everybody resupplied! Wave %(wave) of %(waves) in %(secs) s."
 msgstr "La caisse est rentrée : tout le monde est ravitaillé ! Vague %(wave) sur %(waves) dans %(secs) s."
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "Too late for the crate! Lives left: %(lives). Wave %(wave) again in %(secs) s."
 msgstr "Trop tard pour la caisse ! Vies restantes : %(lives). La vague %(wave) reprend dans %(secs) s."
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "Nobody is left alive! Lives left: %(lives). Wave %(wave) again in %(secs) s."
 msgstr "Plus personne en vie ! Vies restantes : %(lives). La vague %(wave) reprend dans %(secs) s."
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "You are out until the crate is home, or the wave is lost."
 msgstr "Tu es hors jeu jusqu'à ce que la caisse soit rentrée, ou la vague perdue."
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "Lives left: %(lives)"
 msgstr "Vies restantes : %(lives)"
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "No life left: %(team) wins!"
 msgstr "Plus aucune vie : %(team) gagne !"
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "The last crate is home: %(team) wins!"
 msgstr "La dernière caisse est rentrée : %(team) gagne !"

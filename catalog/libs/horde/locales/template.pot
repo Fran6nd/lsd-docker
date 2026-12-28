@@ -1,0 +1,22 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: lsd-docker\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: catalog/libs/horde/lib_horde.lua
+msgid "%(team) is the horde's team: only bots play it. You are on %(own)."
+msgstr ""
+
+#: catalog/libs/horde/lib_horde.lua
+msgid "You respawn in %(secs) s."
+msgstr ""
+
+#: catalog/libs/horde/lib_horde.lua
+msgid "Build phase: %(secs) s to build and get ready, no zombies until then."
+msgstr ""
+
+#: catalog/libs/horde/lib_horde.lua
+msgid "Wave %(wave) of %(waves) in %(secs) s"
+msgstr ""

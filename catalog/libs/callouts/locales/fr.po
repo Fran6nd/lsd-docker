@@ -15,7 +15,7 @@ msgstr ""
 #: catalog/libs/callouts/callouts/kraken.lua
 #: catalog/libs/callouts/callouts/onectf.lua
 #: catalog/libs/callouts/callouts/tdm.lua
-#: catalog/libs/callouts/callouts/zombie.lua
+#: catalog/libs/callouts/callouts/zombie_sanctuary.lua
 msgid "Orders"
 msgstr "Ordres"
 
@@ -82,13 +82,13 @@ msgstr "Sniper là-bas !"
 
 #: catalog/libs/callouts/callouts/arena.lua
 #: catalog/libs/callouts/callouts/hostage.lua
-#: catalog/libs/callouts/callouts/zombie.lua
+#: catalog/libs/callouts/callouts/zombie_sanctuary.lua
 msgid "Cover me"
 msgstr "Couvre-moi"
 
 #: catalog/libs/callouts/callouts/arena.lua
 #: catalog/libs/callouts/callouts/hostage.lua
-#: catalog/libs/callouts/callouts/zombie.lua
+#: catalog/libs/callouts/callouts/zombie_sanctuary.lua
 msgid "Cover me!"
 msgstr "Couvrez-moi !"
 
@@ -112,7 +112,7 @@ msgstr "Contourner ici"
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/tdm.lua
-#: catalog/libs/callouts/callouts/zombie.lua
+#: catalog/libs/callouts/callouts/zombie_sanctuary.lua
 msgid "Hold here"
 msgstr "Tenez ici"
 
@@ -235,7 +235,7 @@ msgstr "Poussez, tous ensemble !"
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/tdm.lua
-#: catalog/libs/callouts/callouts/zombie.lua
+#: catalog/libs/callouts/callouts/zombie_sanctuary.lua
 msgid "Hold this spot!"
 msgstr "Tenez cette position !"
 
@@ -266,14 +266,14 @@ msgstr "J'ai besoin de renfort !"
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/tdm.lua
-#: catalog/libs/callouts/callouts/zombie.lua
+#: catalog/libs/callouts/callouts/zombie_sanctuary.lua
 msgid "Fall back"
 msgstr "Repli"
 
 #: catalog/libs/callouts/callouts/bots.lua
 #: catalog/libs/callouts/callouts/bots_rewards.lua
 #: catalog/libs/callouts/callouts/tdm.lua
-#: catalog/libs/callouts/callouts/zombie.lua
+#: catalog/libs/callouts/callouts/zombie_sanctuary.lua
 msgid "Fall back!"
 msgstr "Repliez-vous !"
 
@@ -284,7 +284,7 @@ msgstr "Repliez-vous !"
 #: catalog/libs/callouts/callouts/hostage.lua
 #: catalog/libs/callouts/callouts/onectf.lua
 #: catalog/libs/callouts/callouts/tdm.lua
-#: catalog/libs/callouts/callouts/zombie.lua
+#: catalog/libs/callouts/callouts/zombie_sanctuary.lua
 msgid "Defend"
 msgstr "Défendre"
 
@@ -294,7 +294,7 @@ msgstr "Défendre"
 #: catalog/libs/callouts/callouts/kraken.lua
 #: catalog/libs/callouts/callouts/parkour.lua
 #: catalog/libs/callouts/callouts/tdm.lua
-#: catalog/libs/callouts/callouts/zombie.lua
+#: catalog/libs/callouts/callouts/zombie_sanctuary.lua
 msgid "Go here"
 msgstr "Aller ici"
 
@@ -501,12 +501,12 @@ msgid "Get out of the water!"
 msgstr "Sortez de l'eau !"
 
 #: catalog/libs/callouts/callouts/kraken.lua
-#: catalog/libs/callouts/callouts/zombie.lua
+#: catalog/libs/callouts/callouts/zombie_sanctuary.lua
 msgid "Reloading"
 msgstr "Rechargement"
 
 #: catalog/libs/callouts/callouts/kraken.lua
-#: catalog/libs/callouts/callouts/zombie.lua
+#: catalog/libs/callouts/callouts/zombie_sanctuary.lua
 msgid "Reloading, cover me!"
 msgstr "Je recharge, couvrez-moi !"
 
@@ -594,27 +594,27 @@ msgstr "Fais mieux !"
 msgid "Target"
 msgstr "Cible"
 
-#: catalog/libs/callouts/callouts/zombie.lua
+#: catalog/libs/callouts/callouts/zombie_sanctuary.lua
 msgid "Horde here"
 msgstr "Horde ici"
 
-#: catalog/libs/callouts/callouts/zombie.lua
+#: catalog/libs/callouts/callouts/zombie_sanctuary.lua
 msgid "The horde is coming this way!"
 msgstr "La horde arrive par ici !"
 
-#: catalog/libs/callouts/callouts/zombie.lua
+#: catalog/libs/callouts/callouts/zombie_sanctuary.lua
 msgid "Clear"
 msgstr "Rien à signaler"
 
-#: catalog/libs/callouts/callouts/zombie.lua
+#: catalog/libs/callouts/callouts/zombie_sanctuary.lua
 msgid "All clear!"
 msgstr "Zone dégagée !"
 
-#: catalog/libs/callouts/callouts/zombie.lua
+#: catalog/libs/callouts/callouts/zombie_sanctuary.lua
 msgid "Zombies"
 msgstr "Zombies"
 
-#: catalog/libs/callouts/callouts/zombie.lua
+#: catalog/libs/callouts/callouts/zombie_sanctuary.lua
 msgid "High ground"
 msgstr "Hauteur"
 

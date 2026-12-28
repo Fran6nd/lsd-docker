@@ -35,18 +35,21 @@ sh(ctl(dir) .. "setup --defaults");
 local first = get(dir, "gamemode");
 
 print("\n1. installing a gamemode switches to it");
-local out = sh(ctl(dir) .. "install zombie --yes --no-restart");
-check(get(dir, "gamemode") == "zombie", "the gamemode is zombie (it was " .. first .. ")", out);
-check(out:find("gamemode: zombie", 1, true) ~= nil, "and it is said", out);
-check(not get(dir, "scripts"):find('"zombie"', 1, true), "a gamemode is not listed among the scripts", get(dir, "scripts"));
+local out = sh(ctl(dir) .. "install zombie_sanctuary --yes --no-restart");
+check(get(dir, "gamemode") == "zombie_sanctuary", "the gamemode is zombie_sanctuary (it was " .. first .. ")", out);
+check(out:find("gamemode: zombie_sanctuary", 1, true) ~= nil, "and it is said", out);
+check(not get(dir, "scripts"):find('"zombie_sanctuary"', 1, true), "a gamemode is not listed among the scripts", get(dir, "scripts"));
 check(get(dir, "scripts"):find('"night"', 1, true) ~= nil, "what it needs is installed with it", get(dir, "scripts"));
-check(settings(dir):find("\nzombie_waves", 1, true) ~= nil, "its settings are written");
+check(settings(dir):find("\nzombie_sanctuary_waves", 1, true) ~= nil and settings(dir):find("\nzombie_night ", 1, true) ~= nil,
+	"its settings are written, and those of what it is made of");
 
 print("\n2. the next one replaces it, with a script in the same line");
 sh(ctl(dir) .. "remove tips --no-restart");
 out = sh(ctl(dir) .. "install tips tdm --yes --no-restart");
 check(get(dir, "gamemode") == "tdm", "the gamemode is tdm", out);
-check(not settings(dir):find("\nzombie_", 1, true), "zombie's settings went with it");
+check(not settings(dir):find("\nzombie_", 1, true) and not get(dir, "scripts"):find('"horde"', 1, true),
+	"its settings went with it, and what only it needed", get(dir, "scripts"));
+check(get(dir, "scripts"):find('"night"', 1, true) ~= nil, "a script that is no library stays", get(dir, "scripts"));
 check(get(dir, "scripts"):find('"tips"', 1, true) ~= nil, "and the script was installed", get(dir, "scripts"));
 
 print("\n3. one at a time");

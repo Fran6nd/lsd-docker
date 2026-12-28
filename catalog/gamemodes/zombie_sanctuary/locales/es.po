@@ -7,70 +7,54 @@ msgstr ""
 "Language: es\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "ZOMBIE: the %(zombies) are bots with spades only, and they run at you. Shoot them down; the best score when the time is up wins."
 msgstr "ZOMBIE: los %(zombies) son bots que solo llevan palas, y corren hacia ti. Derríbalos; gana el mejor puntaje cuando se acabe el tiempo."
 
-#: catalog/gamemodes/zombie/zombie.lua
-msgid "%(team) is the horde's team: only bots play it. You are on %(own)."
-msgstr "%(team) es el equipo de la horda: solo lo juegan bots. Estás en %(own)."
-
-#: catalog/gamemodes/zombie/zombie.lua
-msgid "You respawn in %(secs) s."
-msgstr "Reapareces en %(secs) s."
-
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "%(survivors) %(s) - %(z) %(zombies), %(left) left"
 msgstr "%(survivors) %(s) - %(z) %(zombies), quedan %(left)"
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "%(team) wins, %(s) - %(z)!"
 msgstr "¡%(team) gana, %(s) - %(z)!"
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "ZOMBIE: %(waves) waves of bots with spades only. Each wave, bring the supply crate (the intel) back to the sanctuary round your tent. Nothing can hurt you in there."
 msgstr "ZOMBIE: %(waves) oleadas de bots armados solo con palas. En cada oleada, trae la caja de suministros (la inteligencia) al santuario, alrededor de tu tienda. Allí nada puede herirte."
 
-#: catalog/gamemodes/zombie/zombie.lua
-msgid "Build phase: %(secs) s to build and get ready, no zombies until then."
-msgstr "Fase de construcción: %(secs) s para construir y prepararte, sin zombis hasta entonces."
-
-#: catalog/gamemodes/zombie/zombie.lua
-msgid "Wave %(wave) of %(waves) in %(secs) s"
-msgstr "Oleada %(wave) de %(waves) en %(secs) s"
-
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "Wave %(wave) of %(waves): the crate is at %(grid). Bring it home in %(secs) s!"
 msgstr "Oleada %(wave) de %(waves): la caja está en %(grid). ¡Tráiganla en %(secs) s!"
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "%(secs) s left to bring the crate home"
 msgstr "Quedan %(secs) s para traer la caja"
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "The crate is home: everybody resupplied! Wave %(wave) of %(waves) in %(secs) s."
 msgstr "¡La caja está en casa: todos reabastecidos! Oleada %(wave) de %(waves) en %(secs) s."
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "Too late for the crate! Lives left: %(lives). Wave %(wave) again in %(secs) s."
 msgstr "¡Demasiado tarde para la caja! Vidas restantes: %(lives). La oleada %(wave) se repite en %(secs) s."
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "Nobody is left alive! Lives left: %(lives). Wave %(wave) again in %(secs) s."
 msgstr "¡No queda nadie con vida! Vidas restantes: %(lives). La oleada %(wave) se repite en %(secs) s."
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "You are out until the crate is home, or the wave is lost."
 msgstr "Estás fuera hasta que la caja llegue a casa o se pierda la oleada."
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "Lives left: %(lives)"
 msgstr "Vidas restantes: %(lives)"
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "No life left: %(team) wins!"
 msgstr "No quedan vidas: ¡gana %(team)!"
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "The last crate is home: %(team) wins!"
 msgstr "La última caja está en casa: ¡gana %(team)!"

@@ -1,4 +1,4 @@
--- zombie: the people against the horde
+-- zombie_sanctuary: the people against the horde
 return {
 	theme = {en = "Orders"},
 	callouts = {

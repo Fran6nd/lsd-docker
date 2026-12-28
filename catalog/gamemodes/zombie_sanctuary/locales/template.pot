@@ -5,70 +5,54 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "ZOMBIE: the %(zombies) are bots with spades only, and they run at you. Shoot them down; the best score when the time is up wins."
 msgstr ""
 
-#: catalog/gamemodes/zombie/zombie.lua
-msgid "%(team) is the horde's team: only bots play it. You are on %(own)."
-msgstr ""
-
-#: catalog/gamemodes/zombie/zombie.lua
-msgid "You respawn in %(secs) s."
-msgstr ""
-
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "%(survivors) %(s) - %(z) %(zombies), %(left) left"
 msgstr ""
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "%(team) wins, %(s) - %(z)!"
 msgstr ""
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "ZOMBIE: %(waves) waves of bots with spades only. Each wave, bring the supply crate (the intel) back to the sanctuary round your tent. Nothing can hurt you in there."
 msgstr ""
 
-#: catalog/gamemodes/zombie/zombie.lua
-msgid "Build phase: %(secs) s to build and get ready, no zombies until then."
-msgstr ""
-
-#: catalog/gamemodes/zombie/zombie.lua
-msgid "Wave %(wave) of %(waves) in %(secs) s"
-msgstr ""
-
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "Wave %(wave) of %(waves): the crate is at %(grid). Bring it home in %(secs) s!"
 msgstr ""
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "%(secs) s left to bring the crate home"
 msgstr ""
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "The crate is home: everybody resupplied! Wave %(wave) of %(waves) in %(secs) s."
 msgstr ""
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "Too late for the crate! Lives left: %(lives). Wave %(wave) again in %(secs) s."
 msgstr ""
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "Nobody is left alive! Lives left: %(lives). Wave %(wave) again in %(secs) s."
 msgstr ""
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "You are out until the crate is home, or the wave is lost."
 msgstr ""
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "Lives left: %(lives)"
 msgstr ""
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "No life left: %(team) wins!"
 msgstr ""
 
-#: catalog/gamemodes/zombie/zombie.lua
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "The last crate is home: %(team) wins!"
 msgstr ""

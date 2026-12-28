@@ -359,7 +359,7 @@ rewards_enabled = true;
 NOW = NOW + 2; mod.after.tick();
 check(inventory_kinds().rocket ~= nil, "on again: the items are back");
 
-print("\n8b2. a player a mode says may hold none (rewards_for: zombie's horde)");
+print("\n8b2. a player a mode says may hold none (rewards_for: the zombies' horde)");
 local own_for = rewards_for;
 rewards_for = function(pid) return pid ~= 0; end
 empty(0);

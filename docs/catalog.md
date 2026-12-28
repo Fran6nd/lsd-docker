@@ -2,14 +2,14 @@
 
 | category | class | what | examples |
 |---|---|---|---|
-| gamemodes | `Gamemode` | exactly one runs; every one runs the map's layout (map_layout) | tdm, parkour, range, ctf, bots, bots_rewards, onectf, arena, babel, ffa, hostage, zombie, kraken, editor |
+| gamemodes | `Gamemode` | exactly one runs; every one runs the map's layout (map_layout) | tdm, parkour, range, ctf, bots, bots_rewards, onectf, arena, babel, ffa, hostage, zombie_sanctuary, kraken, editor |
 | extensions | `Extension` | protocol extensions; the setup also asks what a client lacking one costs | every extension in the [AoS protocol registry](https://github.com/zerospades/aosprotocol): player_properties, damage_markers, teamplay, pie_menu, command_completion, night (daytime and flashlight), edit_mode, teams_and_scores, player_limit, message_types, kick_reason (UTF-8 chat is built into LSd); plus silent_player |
 | effects/player | `PlayerEffect` | change what a player's own actions do, or what happens around them when triggered; meant to be required by gamemodes, or forced on in setup | railgun, grenade_shotgun, pinning_smg, area_heal, area_hurt, medkit, nightvision, rocket, missile, grenade_launcher, airstrike, ammo_box, area_supply |
 | effects/world | `WorldEffect` | change the map or the match for everybody; same | the_fall |
 | bots | `Bot` | server-side players | guards, battle_bots |
 | tools | `Tool` | everything else | votekick, vote_map, vote_peace, map_bans, tips, rewards, inventory, esp_demo, headless, time_limit, ... |
 | demos | `Demo` | set a server up to show something off, not to run for good | demo_reward (every reward free and unlimited) |
-| libs | `Library` | what the others need; installed with them, not listed | ext, ext_policy, bot, shot_detect, player_effect, map_layout, block_filter, stairs, walk, callouts, blast, babel_protect, ask_player, vote, team_lock, resupply |
+| libs | `Library` | what the others need; installed with them, not listed | ext, ext_policy, bot, shot_detect, player_effect, map_layout, block_filter, stairs, walk, callouts, blast, babel_protect, ask_player, vote, team_lock, horde, resupply |
 
 A player effect forced on in setup is everybody's (`<id>_everyone = true`).
 A gamemode can hand one out instead, per player, for a time, until death
@@ -158,7 +158,7 @@ teams a client that lacks this extension costs nothing.
 1), or the spectators: one who asks for another -- at the join or by a
 team change, with the extension or without -- is put on team 1 instead,
 with the gun asked for, and nothing is said (a mode that has a reason
-says it: `team_lock(2, message)`, as zombie and the range do). The
+says it: `team_lock(2, message)`, as the horde and the range do). The
 unlisted team is the server's to fill: a bot joins the team it was made
 on, and a script that puts a person there says so with
 `teams_place(pid, team [, gun])`. With the extension withheld
@@ -184,8 +184,8 @@ its teams (they are fixed for it), and a client that agreed before is
 sent the Teams packet and every score there is, the zeros too: it may
 hold scores from before that this copy never sent.
 
-The zombie gamemode, the kraken and the shooting range use it: see
-[Zombie](#zombie), [Kraken](#kraken) and [Range](#range).
+The horde, the kraken and the shooting range use it: see
+[The horde](#the-horde), [Kraken](#kraken) and [Range](#range).
 
 ## Babel
 
@@ -347,11 +347,12 @@ targets (`'range_version'`, `'range_spawn'`, `'range_lanes'`,
 before the holding cell (version 3) is refused, the log says so:
 `lsdctl map course` generates a new one.
 
-## Zombie
+## Zombie sanctuary
 
-People against a horde: `lsdctl gamemode zombie`, `zombie` in the quick
-setup, or `lsdctl play zombie random 30 night` for a casual game against up to 30
-at once in the dark.
+People against a horde: `lsdctl gamemode zombie_sanctuary`, `zombie_sanctuary` in the
+quick setup, or `lsdctl play zombie_sanctuary random 30 night` for a casual game
+against up to 30 at once in the dark. What the zombies are and do, the
+night, the teams and the points are [the horde](#the-horde)'s.
 
 The survivors spawn in one **sanctuary**. Each **wave** puts a crate out on
 the map, and they fetch it through the zombies and bring it home.
@@ -378,44 +379,63 @@ the map, and they fetch it through the zombies and bring it home.
 - **The crate** is an intel: shown on the map, picked up by walking over it,
   dropped where its carrier dies (or by `/drop`), and there it stays. Each
   wave puts it on dry land that can be walked to from the sanctuary and
-  back, out of every survivor's sight, `zombie_run` blocks (64) from the
-  sanctuary and up to 32 more, and `zombie_run_growth` (24) farther each
+  back, out of every survivor's sight, `zombie_sanctuary_run` blocks (64) from the
+  sanctuary and up to 32 more, and `zombie_sanctuary_run_growth` (24) farther each
   wave, as far as the land goes. Its square of the map is told to all.
-- **A wave** lasts until the crate is home, or lost. Ten zombies are alive
-  at once in the first wave and three more in each, up to `zombie_zombies`
-  (20); a dead one is sent again after 3 s. The last wave's are of level
-  `zombie_level` (10), and each wave before it one less, 1 at least. A
-  survivor who dies is out until the wave's end.
+- **A wave** lasts until the crate is home, or lost.
 - **Won**: the crate is carried into the sanctuary. Everybody is restocked
   and healed, the dead are back.
-- **Lost**: `zombie_wave_secs` (240) are up, or no survivor is alive. One of
-  `zombie_lives` (3) goes, everybody spawns anew in the sanctuary, and the
-  same wave is fought again, its crate somewhere else.
-- **The break**: after either the zombies drop dead, and the next wave comes
-  in `zombie_wave_break` seconds (25). Who dies in the build phase or a
-  break is back after `zombie_respawn` seconds (10).
-- **Who joins** is told where the game is: before a wave, when it comes; in
-  one, its number, where the crate is, the seconds and the lives left.
-- **The end**: the last of `zombie_waves` (10) won, the survivors win; no
-  life left, the zombies do. The points decide nothing. When the last person
-  leaves the game is over, and the next one begins with the next to come.
+- **Lost**: `zombie_sanctuary_wave_secs` (240) are up, or no survivor is alive.
+  One of `zombie_sanctuary_lives` (3) goes, everybody spawns anew in the
+  sanctuary, and the same wave is fought again, its crate somewhere else.
+- **Who joins** in a wave is told its number, where the crate is, the seconds
+  and the lives left.
+- **The end**: the last of `zombie_sanctuary_waves` (10) won, the survivors win;
+  no life left, the zombies do. The points decide nothing.
 
-`zombie_waves = 0` is the classic game: `zombie_zombies` zombies kept
-alive for `zombie_minutes` (10), no sanctuary, and the higher score wins.
+The survivors' bots fetch the crate and go with whoever carries it
+(`bot/trees/survivor.bt`). A survivor in the sanctuary is out of the zombies'
+reach and nobody to them, until he comes out; by night the crate in his hands
+shows him as a flashlight does. With nobody to go for they wait round the
+crate, wherever it lies.
+
+`zombie_sanctuary_waves = 0` is the classic game: `zombie_zombies` zombies kept
+alive for `zombie_sanctuary_minutes` (10), no sanctuary; the score is told every
+minute, and the higher one wins at the end, the survivors on a tie. Their bots
+fight as in tdm, and the zombies come back by the core's timing.
 Either is taken up as a map begins; on a server the mode is loaded onto
-while it runs, the classic game is played until the next map. What follows is true of both.
+while it runs, the classic game is played until the next map.
+
+## The horde
+
+What every zombie gamemode is made of, once: the library `horde`
+(`lib_horde`), which comes with the mode. Its settings are the ones the
+modes share, in a section of their own (`lsdctl configure horde` asks them
+again); they stay when a server goes from one zombie mode to another. A mode
+over it is a table of its own rules (`horde.play(rules)`, described at the
+top of `lib_horde.lua`).
+
+**The waves.** `zombie_build_secs` (90) without a zombie from the first
+person's coming, then a wave. Ten zombies are alive
+at once in the first and three more in each, up to `zombie_zombies`
+(20); a dead one is sent again after 3 s. The last wave's are of level
+`zombie_level` (10), and each wave before it one less, 1 at least. A
+survivor who dies in one is out until its end. After it the zombies drop
+dead, and the next wave comes in `zombie_wave_break` seconds (25). Who dies
+outside a wave is back after `zombie_respawn` seconds (10). Who joins is
+told where the game is: before a wave, when it comes. When the last person
+leaves the game is over, and the next one begins with the next to come.
 
 Each setup asks whether it is night (`zombie_night`, off): the
 people then have their flashlights, and the zombies need no light. By
 night a survivor can hide (`zombie_night_stealth`, on): the zombies know
-only who shows himself -- a flashlight lit, a gun firing, or the crate in his hands, and for three
+only who shows himself -- a flashlight lit, a gun firing, or an intel in his hands, and for three
 seconds after -- and go and look where he was last known. Night vision is
 a light nobody else sees, so it shows nobody, until they shoot. It
 asks as well whether the zombies may break blocks (`zombie_dig`, below).
 Two teams on ctf's
 tents. The people's team (`zombie_survivors_name`, "Survivors") is
-people, and `zombie_survivor_bots` bots beside them (0): they fetch the crate
-and go with whoever carries it, or fight as in tdm in the classic game.
+people, and `zombie_survivor_bots` bots beside them (0).
 The other team is named `zombie_team_name`, "Zombie", and is **bots
 only**: a person who asks for it -- the join, a team change, `/switch`,
 team_balance, a team held and released -- stays a survivor and is told
@@ -428,14 +448,13 @@ The scoreboard lists the survivors only, on a client with
 [Teams and Scores](#teams-and-scores) (ZeroSpades): the horde is an
 unlisted team -- drawn, in the kill feed, off the scoreboard, its
 zombies coming and going with no join or leave message -- and each
-team's points are its score, with no score that wins (the waves, or the
-clock, end the round). There is no setting for it: the mode asks
+team's points are its score, with no score that wins. There is no setting for it: the library asks
 (`teams_scoreboard(1)`), and `teams_and_scores` is installed with it --
 on a server set up before, by the next start after an update
 (`lsdctl init`). It stays applied, never required: a client without it
 plays as ever, both teams on its scoreboard.
 
-A zombie never holds a reward, earned or free (the mode answers lib_rewards' `rewards_for`). A zombie holds the spade and nothing else: the server gives it no round
+A zombie never holds a reward, earned or free (the library answers lib_rewards' `rewards_for`). A zombie holds the spade and nothing else: the server gives it no round
 at every spawn, forces the spade whatever tool is asked for, stops its
 grenades, and refuses every block it would put. Its tree runs at the
 nearest man, seen or not, and hits him: `fight`
@@ -464,16 +483,12 @@ round a living survivor, 32 to 160 blocks from him, on land, where no
 survivor sees it whichever way he looks (blocks between them, or past the
 fog). A zombie knows where every living survivor is (the engine's setting
 `knows`): it needs no sight of him to come, walls and the dark do not hide
-him. A survivor in the sanctuary is out of its reach and nobody to it, until
-he comes out. With nobody to go for the zombies wait round the crate,
-wherever it lies.
-In the classic game zombies come back by the core's timing, and a
-survivor, a person or a bot, `zombie_respawn` seconds (10) after he died.
+him.
+
 A kill of a
 zombie is `zombie_zombie_points` (1) for the survivors' team, a kill of
 a survivor `zombie_survivor_points` (5) for the zombies'; a team kill
-or a suicide is nothing. The classic game tells the score every minute,
-and after `zombie_minutes` the higher one wins, the survivors on a tie. Every win goes through
+or a suicide is nothing. Every win goes through
 the core's winning capture, then the next map. Peace
 (`/votepeace`) stops it as everywhere; destruction goes through the
 block filter; `/pingmark` has a pie of its own (zombies, defend, go,

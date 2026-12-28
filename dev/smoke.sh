@@ -273,37 +273,37 @@ echo "ok: set, remove"
 # the zombies' sanctuary, on a map with land to cut: the tent at the foot of
 # the map, nothing over it up to the sky, and the land still there past the
 # clearing
-docker exec "$NAME" lsdctl gamemode zombie --yes --now >/dev/null || fail "gamemode zombie"
-wait_up "after gamemode zombie"
+docker exec "$NAME" lsdctl gamemode zombie_sanctuary --yes --now >/dev/null || fail "gamemode zombie_sanctuary"
+wait_up "after gamemode zombie_sanctuary"
 docker exec "$NAME" lsdctl map generate High 20 >/dev/null || fail "map generate"
 docker exec "$NAME" lsdctl map load High >/dev/null || fail "map load High"
 i=0
-until docker logs "$NAME" 2>&1 | grep -q "zombie: the sanctuary is at .*: [1-9][0-9]* blocks cleared"; do
+until docker logs "$NAME" 2>&1 | grep -q "zombie_sanctuary: the sanctuary is at .*: [1-9][0-9]* blocks cleared"; do
 	i=$((i + 1))
-	[ $i -lt 30 ] || fail "zombie: nothing cleared on High"
+	[ $i -lt 30 ] || fail "zombie_sanctuary: nothing cleared on High"
 	sleep 1
 done
 sanct=$(docker exec "$NAME" lsdctl exec 'exec local t = get_tentloc()[1]; log("SANCT|" .. t.z .. "|" .. get_floor({x = t.x, y = t.y, z = 0}) .. "|" .. get_floor({x = t.x + 15, y = t.y, z = 0}) .. "|" .. tostring(get_floor({x = t.x + 17, y = t.y + 17, z = 0}) < 62) .. "|")')
-echo "$sanct" | grep -q "SANCT|62|62|62|true|" || fail "zombie: no sanctuary cleared: $sanct"
-docker logs "$NAME" 2>&1 | grep "zombie: the sanctuary is at" | tail -1
-docker logs "$NAME" 2>&1 | grep "zombie: [1-9][0-9]* places for a crate" | tail -1 | grep . || fail "zombie: nowhere for a crate"
+echo "$sanct" | grep -q "SANCT|62|62|62|true|" || fail "zombie_sanctuary: no sanctuary cleared: $sanct"
+docker logs "$NAME" 2>&1 | grep "zombie_sanctuary: the sanctuary is at" | tail -1
+docker logs "$NAME" 2>&1 | grep "zombie_sanctuary: [1-9][0-9]* places for a crate" | tail -1 | grep . || fail "zombie_sanctuary: nowhere for a crate"
 docker exec "$NAME" lsdctl map rm High >/dev/null || fail "map rm High"
-echo "ok: the zombie mode clears its sanctuary and finds where its crates may be"
+echo "ok: zombie_sanctuary clears its sanctuary and finds where its crates may be"
 # the mode makes its own bots, the first of the server. The classic game:
 # with waves there is no zombie till a person plays
-docker exec "$NAME" lsdctl set zombie_waves 0 --now >/dev/null || fail "set zombie_waves"
-wait_up "after zombie_waves"
+docker exec "$NAME" lsdctl set zombie_sanctuary_waves 0 --now >/dev/null || fail "set zombie_sanctuary_waves"
+wait_up "after zombie_sanctuary_waves"
 i=0
 until [ "$(docker exec "$NAME" lsdctl bots list 2>/dev/null | grep -c ' Zombie ')" -eq 20 ]; do
 	i=$((i + 1))
-	[ $i -lt 60 ] || fail "zombie: no horde of 20 (lsdctl bots list)"
+	[ $i -lt 60 ] || fail "zombie_sanctuary: no horde of 20 (lsdctl bots list)"
 	sleep 1
 done
 echo "ok: the zombie mode has its horde"
 docker exec "$NAME" lsdctl set zombie_night true --now >/dev/null || fail "set zombie_night"
 wait_up "after zombie_night"
 docker exec "$NAME" lsdctl exec 'exec log("SKY|" .. tostring(daytime_is_night()) .. "|")' | grep -q "SKY|true|" ||
-	fail "zombie: no night with zombie_night"
+	fail "zombie_sanctuary: no night with zombie_night"
 echo "ok: and its night, with the night extension it was without"
 
 # a script of the operator's own, on the data volume: installed like any
