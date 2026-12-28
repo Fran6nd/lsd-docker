@@ -370,6 +370,19 @@ camp 2.3% of their time, SMGs and shotguns 0.1% -- those two only when
 stranded (`*_stranded` in the trees), where a shotgun now never camps --,
 and the camps of all three killed one man in 32 games.
 
+WHO HOLDS HIS FIRE, AND WHY: babelgames' `held fire:` lines
+(`bot/tools/holdfire.h`, any tool with living bots can use it). Ten times a
+second, each living bot with a living enemy in its sight (the truth's, by
+the engine's own rule: a clear line to his head, chest or legs) and within
+its gun's reach; from the third second without a round on, the time is held:
+by why the trigger was up (past the range it opens fire at, the aim not on
+him, reloading, a team-mate in the line, an errand that holds its fire, the
+route has the head...), by what of him showed, by gun, distance and what the
+bot ran; and the same for two men facing each other. Under it the other
+half: rounds fired with the aim on a point of a man that a block hides, by
+what of him showed. "They see each other and do not shoot" is read there
+first.
+
 STRANDED, BY GUN: babelgames' `stranded:` line gives the man-seconds each
 gun spent stranded (shut in, stranded, or on `get_out`'s way down) and the
 blocks each gun put off every team's blueprint (no stair of either team),
