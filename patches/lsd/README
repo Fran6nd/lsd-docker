@@ -57,3 +57,17 @@ applies to the new upstream.
                           listed to those not logged in, then refused.
                           Command Completion lists what a player may run by
                           that question. Worth offering upstream.
+
+  0006-command-params.patch  what the stock commands take, said where each
+                          is registered (`params`, docs/developing.md):
+                          the maps, modules, accounts, capabilities, teams
+                          and images there are to choose from, and that
+                          /kill <player>, /fog <colour>, /time <duration>
+                          are for who has the capability. Usage texts that
+                          were wrong (/who took a message, /reloadall a
+                          module) or said too little (msg, range, path) are
+                          put right, for /help too. A script that owns a
+                          set asks Command Completion to look again when it
+                          changes. The shared sets are command_sets.lua's
+                          (catalog/core): ours, so only the usage texts are
+                          worth offering upstream.

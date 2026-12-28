@@ -415,7 +415,9 @@ function cmd.func(pid, argv, msg)
 end
 register_command(cmd, mod);
 
-local cmd = {name={"selnoise", "selns"}, caps="sel", usage="noise", desc="Change selection noise."};
+local cmd = {name={"selnoise", "selns"}, caps="sel", usage="noise",
+             params={{name="amount"}},
+             desc="Vary the color of each block a selection places by up to this amount."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv == 1);
 	sel_noise[pid] = math.floor(get_arg_num_range("noise", pid, cmd, argv[1], 0, math.huge));
@@ -1043,7 +1045,9 @@ local function do_selswiz(pid, cmd, swiz, swizflip)
 	end
 end
 
-local cmd = {name="selmv", caps="sel", usage="x y z", desc="Move the selection, then select the moved area."};
+local cmd = {name="selmv", caps="sel", usage="x y z",
+             params={{name="x offset"}, {name="y offset"}, {name="z offset"}},
+             desc="Move the selection, then select the moved area."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv == 3);
 
@@ -1058,7 +1062,9 @@ function cmd.func(pid, argv)
 end
 register_command(cmd, mod);
 
-local cmd = {name="selmvd", caps="sel", usage="dist", desc="Move the selection dist blocks in the direction you're facing, then select the moved area."};
+local cmd = {name="selmvd", caps="sel", usage="dist",
+             params={{name="distance"}},
+             desc="Move the selection dist blocks in the direction you're facing, then select the moved area."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv == 1);
 	local dist = get_arg_num_finite("dist", pid, cmd, argv[1]);
@@ -1087,9 +1093,9 @@ local flipmap = {
 };
 
 local cmd = {name="selswiz", caps="sel", usage="x y z",
-             params={{name="x", type="choice", choices=DIRECTIONS},
-                     {name="y", type="choice", choices=DIRECTIONS},
-                     {name="z", type="choice", choices=DIRECTIONS}},
+             params={{name="new x axis", type="choice", choices=DIRECTIONS},
+                     {name="new y axis", type="choice", choices=DIRECTIONS},
+                     {name="new z axis", type="choice", choices=DIRECTIONS}},
              desc="Swizzle the dimensions of the selection around to flip and rotate."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv == 3);

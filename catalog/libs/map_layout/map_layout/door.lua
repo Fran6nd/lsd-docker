@@ -75,7 +75,10 @@ getcfg("map_layout_door_range", 4);     -- how close a player must be, in blocks
 -- placer's palette read fails too
 local GREY = {r=170, g=170, b=185};
 
-local DIRS = {up=true, down=true, left=true, right=true};
+-- the directions /place offers for it
+D.directions = {"up", "down", "left", "right"};
+local DIRS = {};
+for _, dir in ipairs(D.directions) do DIRS[dir] = true; end
 
 D.desc  = "a built surface that retracts into its frame when someone is near.";
 D.usage = "<up|down|left|right>";

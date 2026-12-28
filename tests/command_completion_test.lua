@@ -53,8 +53,20 @@ sh("mkdir -p '" .. TMP .. "/locales/fr'"
 	.. " && cp catalog/overrides/locales/fr.po '" .. TMP .. "/locales/fr/lsd.po'"
 	.. " && cp catalog/tools/votekick/locales/fr.po '" .. TMP .. "/locales/fr/votekick.po'");
 
+-- The server's own folder, for the sets read from it: two maps, a few
+-- scripts (a library and a group among them), images
+local HOME = TMP .. "/home";
+assert(sh("mkdir -p '" .. HOME .. "/maps' '" .. HOME .. "/scripts' '" .. HOME .. "/emote' '" .. HOME .. "/heaven'"
+	.. " && cd '" .. HOME .. "' && touch maps/war.vxl maps/war.txt 'maps/Rocket Island.vxl' 'maps/a\"b.vxl'"
+	.. " emote/smile.png emote/no.dots.png emote/README heaven/default.png heaven/sun.png"
+	.. " && cp '" .. TMP .. "/scripts/auth.lua' '" .. TMP .. "/scripts/lib_db.lua' '" .. TMP
+	.. "/scripts/core.lua' '" .. TMP .. "/scripts/group_deps.lua' scripts/")
+	and sh("cp catalog/core/command_sets.lua catalog/effects/player/railgun/rifle_is_a_rail_gun.lua '" .. HOME .. "/scripts/'"), "the server's folder");
+
 local PATH = "catalog/overrides/?.lua;catalog/core/?.lua;catalog/libs/ext/?.lua;"
-	.. "catalog/extensions/command_completion/?.lua;" .. TMP .. "/scripts/?.lua;" .. package.path;
+	.. "catalog/extensions/command_completion/?.lua;catalog/libs/ask_player/?.lua;"
+	.. "catalog/libs/callouts/?.lua;catalog/libs/player_effect/?.lua;catalog/tools/inventory/?.lua;"
+	.. "catalog/libs/map_layout/?.lua;catalog/tools/rewards/?.lua;catalog/tools/map_bans/?.lua;" .. TMP .. "/scripts/?.lua;" .. package.path;
 
 --======================== A CLIENT, BY THE SPEC =====================--
 
@@ -154,7 +166,7 @@ end
 
 --============================= THE SERVER ===========================--
 
-MAX_PLAYERS = 32; PID_BROADCAST = 0x20000000;
+MAX_PLAYERS = 32; PID_BROADCAST = 0x20000000; SPECTATOR = 255;
 local CLIENTS = {};     -- pid -> a client above
 local LANG = {};        -- pid -> the locale it sent
 local OTHER = 0;        -- packets of other extensions
@@ -167,6 +179,11 @@ function get_time() return now; end
 function get_client_msg() return "Darwin | ZeroSpades 0.0.9 b3432453 (arm64)"; end
 function get_client_ext_language(pid) return LANG[pid] or ""; end
 function get_client_char() return nil; end
+local TEAMS = {"Blue", "Green"};
+function get_team_name(t) return TEAMS[t]; end
+function get_team(pid) return pid == 2 and 2 or 1; end
+function get_gun() return 0; end      -- the rifle
+function is_alive() return true; end
 function get_client_ext_supported() return false; end
 function is_connected(pid) return CLIENTS[pid] ~= nil; end
 is_joined = is_connected;
@@ -180,10 +197,11 @@ end
 
 server = {};
 for _, f in ipairs({"on_version", "on_version_ext", "on_successful_connect", "on_disconnect",
-	"tick", "on_chat", "load_initial_map", "send_chat", "player_msg"}) do
+	"tick", "on_chat", "load_initial_map", "load_map", "send_chat", "player_msg", "kill", "capture_intel"}) do
 	server[f] = function() end;
 end
 function server.on_any_packet() return 1; end
+function server.set_team_name(t, name) TEAMS[t] = name; end
 function server.server_msg(pid, s) said[#said+1] = tostring(s); end
 function server.send_packet(pid, data)
 	if (data:byte(1) == PACKET) then CLIENTS[pid].receive(data); else OTHER = OTHER + 1; end
@@ -196,24 +214,39 @@ function log(fmt, ...) logged[#logged+1] = string.format(fmt, ...); end
 local real_stderr = io.stderr;
 io.stderr = setmetatable({write = function() end}, {__index = real_stderr});
 
--- lfs as the image has it, for lib_l10n's catalogs
+-- lfs as the image has it, for lib_l10n's catalogs and the sets of values:
+-- a relative path is the server's
+local function at(p) return p:sub(1, 1) == "/" and p or HOME .. "/" .. p; end
 package.loaded.lfs = {
 	attributes = function(p) return sh("test -d '" .. p .. "'") and "directory" or nil; end,
 	dir = function(p)
-		local t, i = lines("ls '" .. p .. "'"), 0;
+		if (not sh("test -d '" .. at(p) .. "'")) then error("cannot open " .. p); end
+		local t, i = lines("ls -a '" .. at(p) .. "'"), 0;
 		return function() i = i + 1; return t[i]; end;
 	end,
 };
 l10n_dir = TMP .. "/locales";
+local real_open = io.open;
+function io.open(p, ...) return real_open(p:find("^scripts/") and at(p) or p, ...); end
 
 -- the accounts, without SQLite and libsodium: "secret" is every password
 local ACCOUNTS = {bob = "kick", ann = "all", eve = ""};
-package.loaded.luasodium = {crypto_pwhash_str_verify = function(_, p) return p == "secret"; end};
+package.loaded.luasodium = {crypto_pwhash_str_verify = function(_, p) return p == "secret"; end,
+	crypto_pwhash_str = function() return "hash"; end};
 package.loaded.lib_totp = {};
 package.loaded.lib_db = {
 	open = function() return {}; end, close = function() end, init_schema = function() end,
-	prepare_0ret = function() return function() return 1; end; end,
-	prepare_xret = function() return function() return function() end; end; end,
+	prepare_0ret = function(_, what) return function(name)
+		if (what == "useradd") then ACCOUNTS[name] = ""; end
+		if (what == "userdel") then ACCOUNTS[name] = nil; end
+		return 1;
+	end; end,
+	prepare_xret = function(_, what) return function()
+		local t, i = {}, 0;
+		for name in pairs(what == "userlist" and ACCOUNTS or what == "namelist" and {bob = ""} or {}) do t[#t+1] = name; end
+		table.sort(t);
+		return function() i = i + 1; return t[i], ACCOUNTS[t[i]]; end;
+	end; end,
 	prepare_1ret = function() return function(name)
 		if (ACCOUNTS[name]) then return {name, ACCOUNTS[name], "hash"}; end
 	end; end,
@@ -286,8 +319,8 @@ local function sig(cmd)
 end
 eq(CLIENTS[0].has.ping.help, "Print a player's (or your) round-trip time.", "the help is its desc");
 eq(sig(CLIENTS[0].has.ping), "player:PLAYER?", "/ping [player]");
-eq(sig(CLIENTS[0].has.login), "name:TEXT*, password:TEXT*, otp:TEXT?*", "/login name password [otp], secret");
-eq(sig(CLIENTS[0].has.pm), "player:PLAYER, msg:TEXT", "/pm player msg...");
+eq(sig(CLIENTS[0].has.login), "name:TEXT*, password:TEXT*, code:TEXT?*", "/login name password [code], secret");
+eq(sig(CLIENTS[0].has.pm), "player:PLAYER, message:TEXT", "/pm player message...");
 
 print("\n3. rights: a login, a logout, a grant");
 say(0, "/login bob wrong");
@@ -297,11 +330,11 @@ say(0, "/login bob secret");
 eq(CLIENTS[0].news(), "", "nothing goes out before the tick");
 tick();
 eq(#CLIENTS[0].packets, 1, "a login is one packet, however many rights it grants");
-eq(CLIENTS[0].news(), "+chpasswd +id +kick +logout +totpgen +totprm", "only what it added");
+eq(CLIENTS[0].news(), "+chpasswd +help +id +kick +logout +totpgen +totprm", "only what it added, and /help, which takes them now");
 eq(names(0), runnable(0), "and the list is what the player can run");
 say(0, "/logout");
 tick();
-eq(CLIENTS[0].news(), "-chpasswd -id -kick -logout -totpgen -totprm", "a logout takes the same away");
+eq(CLIENTS[0].news(), "-chpasswd -id -kick -logout -totpgen -totprm +help", "a logout takes the same away");
 eq(names(0), runnable(0), "and the list is what the player can run");
 grant_cap(0, "kick"); drop_cap(0, "kick");
 tick();
@@ -336,7 +369,7 @@ end
 local a = module_of({{name = {"warp", "w"}, desc = "Go", usage = "player"}}, "a");
 register(a);
 tick();
-eq(CLIENTS[0].news(), "+warp", "a module loaded: its command alone");
+eq(CLIENTS[0].news(), "+help +warp", "a module loaded: its command, and /help, which takes it");
 -- takes /w from the first
 local b = module_of({{name = {"walk", "w"}, desc = "Walk"}}, "b");
 register(b);
@@ -347,19 +380,19 @@ eq(names(0), runnable(0), "and the list is what the player can run");
 CLIENTS[0].news();
 unregister(a);
 tick();
-eq(CLIENTS[0].news(), "-warp", "a module unloaded: its command alone");
+eq(CLIENTS[0].news(), "-warp +help", "a module unloaded: the same");
 unregister(b);
 tick();
-eq(CLIENTS[0].news(), "-walk", "and the other");
+eq(CLIENTS[0].news(), "-walk +help", "and the other");
 local taken = module_of({{name = {"pong", "ping"}, desc = "Pong"}}, "c");
 register(taken);
 tick();
-eq(CLIENTS[0].news(), "-ping +pong", "a command all of whose names were taken goes");
+eq(CLIENTS[0].news(), "-ping +help +pong", "a command all of whose names were taken goes");
 check(has(0, "ping") and CLIENTS[0].has.ping == CLIENTS[0].has.pong, "its name is the new one's");
 unregister(taken);
 load("command_ping");
 tick();
-eq(CLIENTS[0].news(), "-pong +ping", "reloaded, it is back");
+eq(CLIENTS[0].news(), "-pong +help +ping", "reloaded, it is back");
 load("command_ping");
 tick();
 eq(CLIENTS[0].news(), "", "a reload that changes nothing sends nothing");
@@ -371,7 +404,7 @@ tick();
 eq(CLIENTS[0].news(), "", "a command registered after its module's load waits");
 command_completion_refresh();
 tick();
-eq(CLIENTS[0].news(), "+late", "for command_completion_refresh");
+eq(CLIENTS[0].news(), "+help +late", "for command_completion_refresh");
 unregister(late);
 
 print("\n5. languages");
@@ -421,11 +454,14 @@ end
 check(#CLIENTS[0].packets >= 5, "300 commands take several packets", #CLIENTS[0].packets);
 check(largest <= 8192 and largest > 8000, "each of at most 8192 bytes, and full", largest);
 check(alone, "a command larger than that goes alone, whole");
+eq(sig(CLIENTS[0].has.help), "command:TEXT?", "past 200 values a choice is text: /help with 300 commands more");
 eq(names(0), runnable(0), "all of them arrived, none cut");
 CLIENTS[0].news();
 unregister(bulk);
 tick();
 eq(names(0), runnable(0), "and all are taken away");
+eq(sig(CLIENTS[0].has.help), "command:CHOICE(apropos cmds help lang login ping pm register)?",
+	"/help takes the commands its player is shown, each by its first name");
 
 print("\n8. what cannot be sent");
 local odd = module_of({
@@ -440,7 +476,7 @@ CLIENTS[0].news();
 logged = {};
 register(odd);
 tick();
-eq(CLIENTS[0].news(), "+accent", "only the well-formed one is told of");
+eq(CLIENTS[0].news(), "+accent +help", "only the well-formed one is told of");
 eq(CLIENTS[0].has.accent.help, "É", "text past ASCII goes as UTF-8 behind 0xff");
 eq(sig(CLIENTS[0].has.accent), "r:RAY*", "a declared ray, secret");
 eq(#logged, 4, "each declaration that cannot be sent is logged", table.concat(logged, "; "));
@@ -496,75 +532,76 @@ local function commands_of(file)
 	for l in src:gmatch("[^\n]+") do
 		if (l:find("^%s*register_command%(")) then want = want + 1; end
 	end
-	if (#got < want) then mod.on_load(); end   -- lib_l10n's /lang
+	-- lib_l10n's /lang is registered there, irc_console's database opened
+	if (#got < want or file:find("irc_console")) then mod.on_load(); end
 	return got, want;
 end
 
 print("\n10. every usage text of the tree");
--- what each is read as; a new one is added here, checked against the code
--- of its command
+-- what each is read as, to a player who has every right; a new one is
+-- added here, checked against the code of its command
 local USAGE = {
-	["<key>"] = "key:TEXT",
-	["<number|key>"] = "number|key:TEXT",
-	["[algorithm] [period] [digits]"] = "algorithm:TEXT?, period:TEXT?, digits:TEXT?",
-	["[component] [args...]"] = "component:TEXT?, args:TEXT?",
-	["[map]"] = "map:TEXT?",
-	["[moveplayer] toplayer"] = "moveplayer:PLAYER, toplayer:PLAYER?",
 	["[name]"] = "name:TEXT?",
-	["[new_time]"] = "new_time:TEXT?",
 	["[page]"] = "page:TEXT?",
 	["[player]"] = "player:PLAYER?",
-	["[player] [on|off]"] = "player:PLAYER?, on|off:CHOICE(on off)?",
-	["[player] [team]"] = "player:PLAYER?, team:TEXT?",
-	["command"] = "command:TEXT",
-	["comment"] = "comment:TEXT",
-	["dist"] = "dist:TEXT",
-	["id"] = "id:TEXT",
-	["image"] = "image:TEXT",
+	["address"] = "address:TEXT",
+	["address comment..."] = "address:TEXT, comment:TEXT",
+	["address duration comment..."] = "address:TEXT, duration:TEXT, comment:TEXT",
+	["code"] = "code:TEXT*",
 	["lua"] = "lua:TEXT",
-	["map"] = "map:TEXT",
-	["module"] = "module:TEXT",
-	["msg"] = "msg:TEXT",
+	["comment"] = "comment:TEXT",
+	["id"] = "id:TEXT",
+	["message"] = "message:TEXT",
 	["name"] = "name:TEXT",
 	["name password"] = "name:TEXT*, password:TEXT*",
-	["name password [caps...]"] = "name:TEXT*, password:TEXT*, caps:TEXT?*",
-	["name password [otp]"] = "name:TEXT*, password:TEXT*, otp:TEXT?*",
-	["noise"] = "noise:TEXT",
-	["on|off"] = "on|off:CHOICE(on off)",
-	["otp"] = "otp:TEXT*",
+	["name password [code]"] = "name:TEXT*, password:TEXT*, code:TEXT?*",
 	["password"] = "password:TEXT*",
-	["path"] = "path:TEXT",
-	["path..."] = "path:TEXT",
-	["pattern"] = "pattern:TEXT",
 	["player"] = "player:PLAYER",
-	["player caps..."] = "player:PLAYER, caps:TEXT",
 	["player comment..."] = "player:PLAYER, comment:TEXT",
-	["player duration comment badcaps..."] = "player:PLAYER, duration:TEXT, comment:TEXT, badcaps:TEXT",
-	["player duration comment caps..."] = "player:PLAYER, duration:TEXT, comment:TEXT, caps:TEXT",
 	["player duration comment..."] = "player:PLAYER, duration:TEXT, comment:TEXT",
-	["player msg..."] = "player:PLAYER, msg:TEXT",
-	["r g b"] = "r:TEXT, g:TEXT, b:TEXT",
-	["range"] = "range:TEXT",
-	["range comment..."] = "range:TEXT, comment:TEXT",
-	["range duration comment badcaps..."] = "range:TEXT, duration:TEXT, comment:TEXT, badcaps:TEXT",
-	["range duration comment caps..."] = "range:TEXT, duration:TEXT, comment:TEXT, caps:TEXT",
-	["range duration comment..."] = "range:TEXT, duration:TEXT, comment:TEXT",
-	["user"] = "user:TEXT",
-	["user caps..."] = "user:TEXT, caps:TEXT",
-	["user nick"] = "user:TEXT, nick:TEXT",
-	["x y z"] = "x:TEXT, y:TEXT, z:TEXT",       -- /selmv, an offset
+	["player message..."] = "player:PLAYER, message:TEXT",
+	["text"] = "text:TEXT",
 };
--- the commands that declare what their usage cannot say
+-- the commands that declare what their usage cannot say. The sets asked of
+-- the server are this one's: its folder, accounts, teams and commands above
+local ACCOUNT = "account:CHOICE(ann bob eve)";
+local IMAGE = "image:CHOICE(default sun)";
+local MAP = "map:CHOICE(Rocket Island war)";     -- a"b cannot be sent
+local CAPS = "capability:CHOICE(admin all authcaps badcap:dd badcap:mute badcap:neuter badcap:nobuild badcap:nodamage badcap:nopm cmd:advance default default_commands exec forcelogin guard jp kick login mod modutils nerd noclip register some_limited_ban_cap totpverify tp useradd userdel userpasswd)";
+local BADCAPS = "restriction:CHOICE(dd mute neuter nobuild nodamage nopm)";
 local AXES = "CHOICE(+x -x +y -y +z -z)";
 local PERM = "permission:CHOICE(ro rw rw:1 rw:2)";
 local DECLARED = {
 	marks = "position:BLOCK, next position:BLOCK?",
 	pingmark = "position:POINT, reason:TEXT?",
-	ups = "freq:CHOICE(60 30 20 15 12 10)?",
+	ups = "updates per second:CHOICE(60 30 20 15 12 10)?",
 	-- a set asked of the running server: here English alone is installed
 	lang = "language:CHOICE(auto en)?",
-	reward = "name:TEXT?, target:POINT?",
-	inv = "number or name:TEXT?, target:POINT?",
+	-- the player's own (12): here nothing is held, asked, banned or said
+	reward = "", inv = "", answer = "", unbanmap = "", callout = "",
+	banmap = MAP .. "?", loadmap = MAP, queuemap = MAP, setmapqueue = MAP,
+	help = "command:CHOICE(apropos authcaps chpasswd cmds forcelogin help id kick lang login logout ping pm"
+		.. " register totpgen totprm totpverify tp useradd userdel userpasswd)?",
+	load = "module:CHOICE(auth rifle_is_a_rail_gun)",
+	unload = "module:CHOICE(auth caps command_cmds command_kick command_ping command_tp commands"
+		.. " lib_command_completion lib_ext lib_l10n pid_tables)",
+	emote = "image:CHOICE(smile)", heaven = IMAGE, forceheaven = IMAGE,
+	switch = "player:PLAYER?, team:CHOICE(blue green spectator)?",
+	tp = "player to reach, or to move:PLAYER, player to reach:PLAYER?",
+	kill = "player:PLAYER?", time = "duration:TEXT?", fog = "red:TEXT?, green:TEXT?, blue:TEXT?",
+	grantcap = "player:PLAYER, " .. CAPS, dropcap = "player:PLAYER, " .. CAPS,
+	bcban = "player:PLAYER, duration:TEXT, comment:TEXT, " .. BADCAPS,
+	bcbanip = "address:TEXT, duration:TEXT, comment:TEXT, " .. BADCAPS,
+	capban = "player:PLAYER, duration:TEXT, comment:TEXT, " .. CAPS,
+	capbanip = "address:TEXT, duration:TEXT, comment:TEXT, " .. CAPS,
+	authcaps = ACCOUNT .. ", " .. CAPS .. "?", forcelogin = ACCOUNT, userdel = ACCOUNT,
+	userpasswd = ACCOUNT .. "*, password:TEXT*",
+	useradd = "name:TEXT*, password:TEXT*, " .. CAPS .. "?*",
+	totpgen = "algorithm:CHOICE(SHA1 SHA256 SHA512)?, seconds per code:TEXT?, digits:TEXT?",
+	ircnickset = ACCOUNT .. ", nick:TEXT", ircnickrm = "account:CHOICE(bob)",
+	editmode = "player:PLAYER?, state:CHOICE(on off)?", mapreadonly = "state:CHOICE(on off)",
+	place = "component:CHOICE(door elevator)?, direction:CHOICE(up down left right)?",
+	selnoise = "amount:TEXT", selmvd = "distance:TEXT", selmv = "x offset:TEXT, y offset:TEXT, z offset:TEXT",
 	hostage = "action:CHOICE(reset)?",
 	selcpy = "times:TEXT?, direction:" .. AXES .. "?",
 	reselcpy = "times:TEXT?, direction:" .. AXES .. "?",
@@ -575,7 +612,7 @@ local DECLARED = {
 	chunk = "shape:CHOICE(box cylinder sphere circle rect), " .. PERM .. ", name:TEXT?",
 	componentperm = PERM, chunkperm = PERM, defaultperm = PERM,
 	selshape = "shape:CHOICE(box cube cylinderx cylindery cylinderz fn sphere)",
-	selswiz = "x:" .. AXES .. ", y:" .. AXES .. ", z:" .. AXES,
+	selswiz = "new x axis:" .. AXES .. ", new y axis:" .. AXES .. ", new z axis:" .. AXES,
 };
 
 local D = require "command_description";
@@ -584,6 +621,11 @@ local unused = {};
 for u in pairs(USAGE) do unused[u] = true; end
 for n in pairs(DECLARED) do unused["/" .. n] = true; end
 
+grant_cap(0, "all");
+-- what lib_map_layout gives the editor
+map_layout = {kinds = function()
+	return {door = require "map_layout.door", elevator = require "map_layout.elevator"};
+end};
 for _, f in ipairs(lines("grep -rl 'register_command(' '" .. TMP .. "/scripts' catalog --include='*.lua' | sort")) do
 	local base = f:match("[^/]+$");
 	local replaced = f:sub(1, #TMP) == TMP and io.open("catalog/overrides/" .. base);
@@ -597,7 +639,7 @@ for _, f in ipairs(lines("grep -rl 'register_command(' '" .. TMP .. "/scripts' c
 		end
 		for _, cmd in ipairs(got) do
 			local name = type(cmd.name) == "table" and cmd.name[1] or cmd.name;
-			local s = sig({params = D.params(cmd)});
+			local s = sig({params = D.params(cmd, 0)});
 			ALL[#ALL+1] = cmd;
 			if (cmd.params ~= nil) then
 				unused["/" .. name] = nil;
@@ -612,6 +654,8 @@ for _, f in ipairs(lines("grep -rl 'register_command(' '" .. TMP .. "/scripts' c
 		end
 	end
 end
+drop_cap(0, "all");
+map_layout = nil;
 check(#ALL > 120 and bare > 30, "the whole tree was read", #ALL .. " commands, " .. bare .. " without arguments");
 eq(next(unused), nil, "no expectation here is for a usage that is gone");
 
@@ -658,6 +702,131 @@ do
 	for _, p in ipairs(CLIENTS[0].packets) do size = size + #p.bytes; end
 	print(string.format("       (%d names, %d bytes in %d packets)",
 		select(2, names(0):gsub("%S+", "")), size, #CLIENTS[0].packets));
+end
+
+print("\n12. what depends on the player, and on the moment");
+do
+	local m = nil;
+	for _, x in ipairs(modules) do if (x.name == "all") then m = x; end end
+	unregister(m);
+	clear_caps(0); grant_cap(0, "default");
+	-- the scripts themselves, on a server playing ctf (auth again: the
+	-- module above had taken the names of its commands)
+	gamemode, map_bans_file = "ctf", TMP .. "/banned_maps";
+	load_all("lib_player_effect", "lib_inventory", "lib_rewards", "lib_ask_player", "lib_callouts",
+		"map_bans", "command_kill", "command_switch", "auth", "map_queue");
+	for _, e in ipairs({{"railgun", 0}, {"rocket"}, {"medkit"}}) do
+		local fx = PlayerEffect {name = e[1], warning = {en = e[1]}, gun = e[2],
+			trigger = not e[2] and function() return true; end or nil};
+		fx.mod.on_load();
+	end
+	negotiate(2);
+	tick(); now = now + 1; tick(); tick();
+	local function told(pid, name) return sig(CLIENTS[pid].has[name]); end
+	local function news(pid) tick(); return CLIENTS[pid].news(); end
+	news(0); news(2);
+
+	eq(told(0, "inv"), "", "nothing held: /inv takes nothing");
+	eq(told(0, "reward"), "", "nor does /reward");
+	inventory_define("key", {label = {en = "Key"}, command = "key"});
+	eq(news(0) .. news(2), "", "a kind nobody holds: nothing is sent");
+	inventory_give(0, "rocket");
+	eq(news(0), "+inv +reward", "one gained: the two commands that take it, and no other");
+	eq(told(0, "inv"), "item:CHOICE(rocket)?, target:POINT?", "/inv takes it");
+	eq(told(0, "reward"), "reward:CHOICE(rocket), target:POINT?", "/reward too: it cannot run without one");
+	eq(told(2, "inv") .. told(2, "reward"), "", "another player's do not");
+	eq(news(2), "", "who is sent nothing");
+	inventory_give(0, "rocket", 2);
+	eq(news(0), "", "more of the same: nothing");
+	inventory_give(0, "key");
+	eq(news(0), "+inv", "an item that is no reward: /inv alone");
+	eq(told(0, "inv"), "item:CHOICE(rocket key)?, target:POINT?", "in the inventory's order");
+	inventory_take(0, "rocket");
+	eq(news(0), "", "one of three used: nothing");
+	inventory_set(0, "rocket", 0);
+	eq(news(0), "+inv +reward", "the last gone");
+	eq(told(0, "reward"), "", "and /reward takes nothing again");
+	rewards_kills = 1;
+	math.randomseed(1);
+	kill(1, 0, 2);
+	tick();
+	check(told(2, "reward"):find("^reward:CHOICE%((%a+)%), target:POINT%?$") ~= nil,
+		"a reward earned by a kill is what the killer's /reward takes", told(2, "reward"));
+	eq(told(0, "reward"), "", "and only the killer's");
+	inventory_undefine("key");
+	tick();
+	eq(told(0, "inv"), "", "a kind undefined is held no more");
+	CLIENTS[0].news(); CLIENTS[2].news();
+
+	local yes_no = {{key = "yes", label = {en = "Yes"}}, {key = "no", label = {en = "No"}}};
+	ask_player(0, {en = "Really?"}, yes_no, function() end);
+	eq(news(0), "+answer", "a question put");
+	eq(told(0, "answer"), "answer:CHOICE(yes no)", "/answer takes its answers");
+	eq(told(2, "answer"), "", "from who was asked");
+	say(0, "/answer yes");
+	eq(news(0), "+answer", "answered");
+	eq(told(0, "answer"), "", "there is nothing to answer");
+
+	eq(told(0, "callout"), "callout:CHOICE(enemy cover stolen defend sniper push)", "/callout: the gamemode's");
+
+	eq(told(0, "kill"), "", "/kill without the right to kill others: no player");
+	grant_cap(0, "kill");
+	tick();
+	eq(told(0, "kill"), "player:PLAYER?", "with it, one");
+	CLIENTS[0].news();
+
+	grant_cap(0, "login"); grant_cap(0, "map_queue"); grant_cap(0, "switch"); grant_cap(0, "userdel");
+	grant_cap(0, "useradd");
+	tick();
+	CLIENTS[0].news();
+	eq(told(0, "unbanmap"), "", "no map banned: none to take back");
+	say(0, "/banmap war");
+	eq(news(0), "+unbanmap", "one banned");
+	eq(told(0, "unbanmap"), "map:CHOICE(war)", "/unbanmap takes it");
+	set_team_name(2, "Zombies");
+	eq(news(0), "+switch", "a team renamed");
+	eq(told(0, "switch"), "player:PLAYER?, team:CHOICE(blue zombies spectator)?", "/switch takes its name");
+	set_team_name(2, "Blue");
+	tick();
+	eq(told(0, "switch"), "player:PLAYER?, team:CHOICE(blue 2 spectator)?", "two of one name: the second by its number");
+	CLIENTS[0].news();
+	eq(told(0, "loadmap"), "map:CHOICE(Rocket Island war)", "/loadmap takes the maps of the folder");
+	sh("touch '" .. HOME .. "/maps/fresh.vxl'");
+	load_map("fresh");
+	tick();
+	eq(told(0, "loadmap"), "map:CHOICE(Rocket Island fresh war)", "one more, once a map is loaded");
+	CLIENTS[0].news();
+	auth_rate_passwords = false;
+	say(0, "/useradd carl secret");
+	eq(news(0), "+userdel", "an account made");
+	eq(told(0, "userdel"), "account:CHOICE(ann bob carl eve)", "/userdel takes it");
+	eq(has(2, "userdel"), false, "and nobody else is told the accounts");
+end
+
+print("\n13. a set from a function");
+do
+	local answer = {};
+	local m = module_of({
+		{name = "pick", params = {{name = "first"}, {name = "value", type = "choice",
+			choices = function(pid) return answer[pid]; end}, {name = "after"}}},
+	}, "pick");
+	register(m);
+	local function told(list)
+		answer[0] = list;
+		command_completion_refresh(0);
+		tick();
+		return sig(CLIENTS[0].has.pick);
+	end
+	eq(told({"b", "a"}), "first:TEXT, value:CHOICE(b a), after:TEXT", "in the order it gives");
+	eq(told(nil), "first:TEXT, value:TEXT, after:TEXT", "none to tell of: text");
+	eq(told({}), "first:TEXT", "nothing in it: the param, and those after it, are not told");
+	eq(told({'a"b', "\200", "", "é"}), "first:TEXT, value:CHOICE(é), after:TEXT", "a value that cannot be sent is left out");
+	local list = {};
+	for i = 1, 200 do list[i] = "v" .. i; end
+	check(told(list):find("CHOICE(v1 ", 1, true) ~= nil, "200 values are told");
+	list[201] = "v201";
+	eq(told(list), "first:TEXT, value:TEXT, after:TEXT", "201 are not: text");
+	unregister(m);
 end
 
 os.execute("rm -rf '" .. TMP .. "'");

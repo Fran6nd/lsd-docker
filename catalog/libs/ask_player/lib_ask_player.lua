@@ -85,8 +85,16 @@ local function pie_of(q)
 	return {id = "ask_player", theme = q.question, when = "any", slices = slices};
 end
 
+-- the answers /answer takes are not the same any more
+local function answers_changed(pid)
+	if (command_completion_refresh ~= nil) then
+		command_completion_refresh(pid);
+	end
+end
+
 local function put(pid, q)
 	open[pid] = q;
+	answers_changed(pid);
 	q.deadline = get_time() + q.secs;
 	server_msg(pid, l10n_str(pid, q.question));
 	server_msg(pid, choices_line(pid, q));
@@ -108,6 +116,7 @@ local function finish(pid, key)
 		return;
 	end
 	open[pid] = nil;
+	answers_changed(pid);
 	local nxt = waiting[pid] and table.remove(waiting[pid], 1);
 	if (nxt ~= nil) then
 		put(pid, nxt);
@@ -202,6 +211,12 @@ local function pick(q, arg)
 end
 
 local cmd = {name = "answer", usage = "<number|key>",
+	-- the keys of the question put to the player; its number is taken too
+	params = {{name = "answer", type = "choice", choices = function(pid)
+		local keys = {};
+		for i, c in ipairs(open[pid] and open[pid].choices or {}) do keys[i] = c.key; end
+		return keys;
+	end}},
 	desc = "Answer the question the server has asked you."};
 function cmd.func(pid, argv)
 	local q = open[pid];

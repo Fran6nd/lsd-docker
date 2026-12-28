@@ -81,8 +81,8 @@ msgstr "Tu n'as pas de %(what) : une récompense toutes les %(kills) éliminatio
 
 #: catalog/tools/rewards/lib_rewards.lua
 msgctxt "param"
-msgid "name"
-msgstr "nom"
+msgid "reward"
+msgstr "récompense"
 
 #: catalog/tools/rewards/lib_rewards.lua
 msgctxt "param"

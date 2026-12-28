@@ -81,8 +81,8 @@ msgstr "你没有 %(what)：每 %(kills) 次击杀和每次夺旗都会获得奖
 
 #: catalog/tools/rewards/lib_rewards.lua
 msgctxt "param"
-msgid "name"
-msgstr "名称"
+msgid "reward"
+msgstr "奖励"
 
 #: catalog/tools/rewards/lib_rewards.lua
 msgctxt "param"

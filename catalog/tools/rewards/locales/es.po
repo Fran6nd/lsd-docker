@@ -81,8 +81,8 @@ msgstr "No tienes %(what): hay una recompensa cada %(kills) bajas, y con cada ca
 
 #: catalog/tools/rewards/lib_rewards.lua
 msgctxt "param"
-msgid "name"
-msgstr "nombre"
+msgid "reward"
+msgstr "recompensa"
 
 #: catalog/tools/rewards/lib_rewards.lua
 msgctxt "param"

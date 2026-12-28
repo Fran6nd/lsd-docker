@@ -23,7 +23,7 @@ msgstr ""
 
 #: catalog/tools/inventory/lib_inventory.lua
 msgctxt "param"
-msgid "number or name"
+msgid "item"
 msgstr ""
 
 #: catalog/tools/inventory/lib_inventory.lua

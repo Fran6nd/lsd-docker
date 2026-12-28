@@ -293,6 +293,11 @@ end
 
 
 local cmd = {name = "callout", usage = "<key>",
+	params = {{name = "callout", type = "choice", choices = function()
+		local keys = {};
+		for i, c in ipairs(set and set.callouts or {}) do keys[i] = c.key; end
+		return keys;
+	end}},
 	desc = "Say a gamemode callout to your team (the pie menu sends these)."};
 function cmd.func(pid, argv)
 	local c = argv[1] and by_key[string.lower(argv[1])];

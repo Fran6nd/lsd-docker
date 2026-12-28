@@ -24,7 +24,7 @@ local valid_freqs = {[60]=true, [30]=true, [20]=true, [15]=true, [12]=true, [10]
 -- TODO: how to l10n format a list of ints?
 -- (lsd-docker, PATCHED) params: the rates it takes, for Command Completion
 local cmd = {name="ups", usage="[freq]",
-             params={{name="freq", type="choice", choices={"60", "30", "20", "15", "12", "10"}, optional=true}},
+             params={{name="updates per second", type="choice", choices={"60", "30", "20", "15", "12", "10"}, optional=true}},
              desc="Get/set the rate your client receives player position/orientation."};
 function cmd.func(pid, argv)
 	-- The _opt arg-get function is used to allow for a more useful usage message

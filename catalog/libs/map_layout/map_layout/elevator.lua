@@ -80,6 +80,7 @@ local RIDER_REACH = 6;
 
 E.desc  = "a built platform that lifts riders between two altitudes.";
 E.usage = "<up|down>";
+E.directions = {"up", "down"};   -- those /place offers for it
 E.help  = {
 	{en="editor: elevator -- a built platform that carries riders up or down."},
 	{en="  usage: /place elevator <up|down>"},

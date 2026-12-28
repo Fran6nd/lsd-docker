@@ -8,14 +8,19 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 
 #: catalog/extensions/edit_mode/lib_edit_mode.lua
-msgctxt "command"
-msgid "Switch a player's Edit Mode: no block limits, Block Batch."
-msgstr "切换玩家的编辑模式：无方块限制，批量方块。"
-
-#: catalog/extensions/edit_mode/lib_edit_mode.lua
 msgctxt "param"
 msgid "player"
 msgstr "玩家"
+
+#: catalog/extensions/edit_mode/lib_edit_mode.lua
+msgctxt "param"
+msgid "state"
+msgstr "状态"
+
+#: catalog/extensions/edit_mode/lib_edit_mode.lua
+msgctxt "command"
+msgid "Switch a player's Edit Mode: no block limits, Block Batch."
+msgstr "切换玩家的编辑模式：无方块限制，批量方块。"
 
 #: catalog/extensions/edit_mode/lib_edit_mode.lua
 msgid "Edit mode on for %(name)."

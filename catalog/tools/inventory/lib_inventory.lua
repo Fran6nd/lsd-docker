@@ -25,6 +25,8 @@
 --   inventory_take(pid, key [, n])      -> how many were taken
 --   inventory_set(pid, key, n)          exactly n (0: none, math.huge: unlimited)
 --   inventory_count(pid, key)           -> how many (math.huge: unlimited)
+--   inventory_held(pid [, among])       -> the keys of the kinds held, in
+--        order; with `among`, a function(key), those it answers yes to
 --   inventory_use(pid, key [, pos])     -> true if one was used
 --   inventory_using(pid)                -> the key being used, while its
 --        command runs: a command that is also typed by hand tells the two
@@ -96,11 +98,22 @@ local function tell(what, ...)
 	end
 end
 
--- a player's count of a kind changed
-local function changed(pid, key)
+-- what /inv takes, and /reward, changed for a player (nil: for all)
+local function offered_changed(pid)
+	if (command_completion_refresh ~= nil) then
+		command_completion_refresh(pid);
+	end
+end
+
+-- a player's count of a kind changed; it was `had`
+local function changed(pid, key, had)
 	refresh(pid);
 	local b = held[pid];
-	tell("count", pid, key, type(b) == "table" and b[key] or 0);
+	local n = type(b) == "table" and b[key] or 0;
+	if ((n > 0) ~= (had > 0)) then
+		offered_changed(pid);
+	end
+	tell("count", pid, key, n);
 end
 
 function inventory_count(pid, key)
@@ -127,6 +140,16 @@ local function holding(pid)
 		if (inventory_count(pid, e.key) > 0) then out[#out+1] = e; end
 	end
 	return out;
+end
+
+-- the keys of the kinds a player holds, in order: those /inv takes.
+-- `among`: a function saying which to keep
+function inventory_held(pid, among)
+	local keys = {};
+	for _, e in ipairs(holding(pid)) do
+		if (among == nil or among(e.key)) then keys[#keys+1] = e.key; end
+	end
+	return keys;
 end
 
 -- "Rocket x3", in the player's language
@@ -182,6 +205,7 @@ function inventory_define(key, def)
 		aim = def.aim == true, order = tonumber(def.order),
 		bot = type(def.bot) == "table" and def.bot or nil};
 	republish();
+	offered_changed();
 	tell("kind", key, kinds[key]);
 end
 
@@ -191,6 +215,7 @@ function inventory_undefine(key)
 	end
 	kinds[key] = nil;
 	republish();
+	offered_changed();
 	tell("kind", key, nil);
 end
 
@@ -212,8 +237,9 @@ end
 function inventory_give(pid, key, n)
 	n = n or 1;
 	local b = bag(pid);
-	b[key] = (b[key] or 0) + n;
-	changed(pid, key);
+	local had = b[key] or 0;
+	b[key] = had + n;
+	changed(pid, key, had);
 	return b[key];
 end
 
@@ -228,15 +254,16 @@ function inventory_take(pid, key, n)
 		local b = bag(pid);
 		b[key] = have - took;
 		if (b[key] <= 0) then b[key] = nil; end
-		changed(pid, key);
+		changed(pid, key, have);
 	end
 	return took;
 end
 
 function inventory_set(pid, key, n)
 	local b = bag(pid);
+	local had = b[key] or 0;
 	b[key] = (n ~= nil and n > 0) and n or nil;
-	changed(pid, key);
+	changed(pid, key, had);
 end
 
 function inventory_using(pid)
@@ -282,7 +309,9 @@ local function position(argv, from)
 end
 
 local cmd = {name = {"inv", "inventory"}, usage = "[number|name] [x y z]",
-	params = {{name = "number or name", optional = true}, {name = "target", type = "point", optional = true}},
+	-- a number (its place in the list) is taken too
+	params = {{name = "item", type = "choice", choices = function(pid) return inventory_held(pid); end, optional = true},
+		{name = "target", type = "point", optional = true}},
 	desc = "Your inventory: /inv lists it, /inv <number|name> uses one."};
 function cmd.func(pid, argv)
 	local have = holding(pid);
@@ -322,7 +351,7 @@ function mod.on_unload()
 		pie_menu_remove("inventory");
 	end
 	for _, name in ipairs({"inventory_define", "inventory_undefine", "inventory_give",
-		"inventory_take", "inventory_set", "inventory_count", "inventory_kinds",
+		"inventory_take", "inventory_set", "inventory_count", "inventory_held", "inventory_kinds",
 		"inventory_listen", "inventory_unlisten", "inventory_use", "inventory_using", "inventory_keep"}) do
 		_G[name] = nil;
 	end

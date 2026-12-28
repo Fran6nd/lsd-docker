@@ -148,19 +148,19 @@ msgid "editor: save failed -- see the server log (is maps/ writable?)."
 msgstr "editor: 保存失败——请查看服务器日志（maps/ 是否可写？）。"
 
 #: catalog/gamemodes/editor/editor.lua
-msgctxt "command"
-msgid "Place a component; /place alone lists them, /place <c> shows help."
-msgstr "放置组件；单独输入 /place 列出组件，/place <c> 显示帮助。"
-
-#: catalog/gamemodes/editor/editor.lua
 msgctxt "param"
 msgid "component"
 msgstr "组件"
 
 #: catalog/gamemodes/editor/editor.lua
 msgctxt "param"
-msgid "args"
-msgstr "参数"
+msgid "direction"
+msgstr "方向"
+
+#: catalog/gamemodes/editor/editor.lua
+msgctxt "command"
+msgid "Place a component; /place alone lists them, /place <c> shows help."
+msgstr "放置组件；单独输入 /place 列出组件，/place <c> 显示帮助。"
 
 #: catalog/gamemodes/editor/editor.lua
 msgctxt "param"
@@ -246,6 +246,11 @@ msgstr "列出授权区块。"
 msgctxt "command"
 msgid "Who may edit blocks outside every chunk."
 msgstr "谁可以修改所有区块之外的方块。"
+
+#: catalog/gamemodes/editor/editor.lua
+msgctxt "param"
+msgid "state"
+msgstr "状态"
 
 #: catalog/gamemodes/editor/editor.lua
 msgctxt "command"

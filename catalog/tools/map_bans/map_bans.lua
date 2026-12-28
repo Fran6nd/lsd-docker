@@ -29,6 +29,7 @@
 -- /banmap [name] bans one (the map playing, with no name: and moves on),
 -- /unbanmap <name> takes one back.
 local mod = init_mod();
+local sets = require "command_sets";
 
 getcfg("map_bans_deaths", 6, "Spawns of one team killed by the map itself, with none surviving, before the map is banned.");
 getcfg("map_bans_secs", 10, "Seconds past a spawn within which dying of the map counts, and past which the spawn survived.");
@@ -67,10 +68,18 @@ local function read_list()
 	f:close();
 end
 
-local function write_list()
+-- the banned maps, in order
+local function banned_keys()
 	local keys = {};
 	for key in pairs(banned) do keys[#keys+1] = key; end
 	table.sort(keys);
+	return keys;
+end
+
+-- the list changed: the file, and what /unbanmap takes
+local function write_list()
+	if (command_completion_refresh ~= nil) then command_completion_refresh(); end
+	local keys = banned_keys();
 	local f = io.open(map_bans_file, "w");
 	if (f == nil) then
 		log("map_bans: cannot write %s: the bans last until the server stops", map_bans_file);
@@ -204,9 +213,7 @@ local cmd = {name = "bannedmaps", caps = "map_queue", fakepid = true,
 	desc = "List the maps banned from this server, and why."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv == 0);
-	local keys = {};
-	for key in pairs(banned) do keys[#keys+1] = key; end
-	table.sort(keys);
+	local keys = banned_keys();
 	if (#keys == 0) then
 		l10n_send_chat(pid, none_msg);
 		return;
@@ -216,6 +223,7 @@ end
 register_command(cmd, mod);
 
 local cmd = {name = "banmap", caps = "map_queue", fakepid = true, usage = "[map]",
+	params = {{name = "map", type = "choice", choices = sets.maps, optional = true}},
 	desc = "Ban a map from this server: the one playing, with no name (and move on)."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv <= 1);
@@ -228,6 +236,7 @@ end
 register_command(cmd, mod);
 
 local cmd = {name = "unbanmap", caps = "map_queue", fakepid = true, usage = "map",
+	params = {{name = "map", type = "choice", choices = banned_keys}},
 	desc = "Take a map off the banned ones."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv == 1);

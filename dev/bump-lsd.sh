@@ -17,9 +17,15 @@ if [ "$old" = "$new" ]; then
 fi
 
 echo "lsd: $old -> $new"
-# our patches must still apply to the new upstream
+# our patches must still apply to the new upstream, one on top of the other
+# as the image applies them
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/src"
+cp -R lsd/scripts lsd/gen_lua_binding.awk "$tmp"
+cp lsd/src/*.[ch] "$tmp/src"
 for p in patches/lsd/*.patch; do
-	git -C lsd apply --check "../$p" || { echo "$p no longer applies to lsd $new: rebase it" >&2; exit 1; }
+	patch -s -p1 --forward -d "$tmp" < "$p" || { echo "$p no longer applies to lsd $new: rebase it" >&2; exit 1; }
 done
 git -C lsd log --oneline "$old..$new"
 # upstream's messages may have changed: bring the templates and .po

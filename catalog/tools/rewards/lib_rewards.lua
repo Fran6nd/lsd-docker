@@ -409,8 +409,10 @@ local function apply(pid, e, pos)
 	end
 end
 
-local cmd = {name = "reward", usage = "[name] [x y z]",
-	params = {{name = "name", optional = true}, {name = "target", type = "point", optional = true}},
+local cmd = {name = "reward", usage = "<reward> [x y z]",
+	-- those the player holds; lib_inventory says when they change
+	params = {{name = "reward", type = "choice", choices = function(pid) return inventory_held(pid, by_key); end},
+		{name = "target", type = "point", optional = true}},
 	desc = "Use one of your rewards (they are in your inventory: /inv)."};
 function cmd.func(pid, argv)
 	local e = argv[1] and by_key(argv[1]);
