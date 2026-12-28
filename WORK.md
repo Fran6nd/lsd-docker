@@ -113,6 +113,7 @@ DONE (commit), BLOCKED (on what).
 | 69 | `lsdctl install <gamemode>` switches to it (owner, 28 Dec: "installing a gamemode to a server must replac epreexisitng one") | DONE (6f805ce) |
 | 70 | Zombie is two gamemodes (owner, 28 Dec: "restore old zombie script under zombie_basic, (waves but no sanctuary) and new one will be zombie_hold_sancuary or idk the name"; answered: basic = waves, no sanctuary; the second = the supply run only; an existing `zombie` server lands on the sanctuary one). Decided: ids `zombie_basic` (waves 0 = the old classic game) and `zombie_sanctuary` (item 63's run), what both share once in a library, `zombie` migrated by lsdctl. Also "on zombie players should spawn in sanctuary": on the branch the fallback to tentspawns is gone (measured on 2026.12.27.2, flat map: 300 draws, 0 outside; the miss is the fallback when the square has no floor) | DONE (f35f8ce; the agent's dev/test.sh, Mac, Alpine and dev/smoke.sh exit 0 on the final tree; a live scripted run of each mode; not played by a person, zombie_basic's difficulty not judged) |
 | 71 | Babel on HaLongBabel (owner, 28 Dec: "bots are having a bad time solving map HaLongBabel"; "some bots are not moving on tops, there are multiple cliffs between spawn and babebl platform, some bot spawn at bottom, some spawn on top, they never get a quick route to paltform"). Measured (babelgames -n 8 -g mix -m, the mode's own stairs): 0 of 16 teams a whole stair, team 1 lays 0 blocks, "no route" 4.4 men at once; the tent is at the foot of a mesa 55 high, a pillar, a sea channel | DOING (agent, .claude/worktrees/struct; map and run in the scratchpad's halong/) |
+| 72 | zombie_sanctuary (owner, 29 Dec: "water should be around sanctuary, and flag must spawn with zombies around it far from spawn"): (1) a ring of water round the dry disc, the clearing its place; (2) the crate far out, the wave's zombies put out round it. Two fixes, numbers proposed by the agent with hordegames before/after | DOING (agent, .claude/worktrees/zs) |
 
 ## Log
 
@@ -1738,3 +1739,9 @@ DONE (commit), BLOCKED (on what).
   server looped on "Bad system call"); no arm64 image has the filter, so
   nothing here saw it. tests/sandbox_calls_test.lua refuses such calls.
   Open: the release workflow runs no full smoke on amd64. Item 71 opened.
+- 2026-12-29: the owner on item 71: the stair's shape follows the room there
+  is ("maybe circle if needed to be more compact"); where a team may break
+  blocks a stair is dug through, where not it goes round; "sometime sstairs
+  are completed but bots are still stuck on top" (its own cause); and every
+  behaviour change is judged on all it can move (memory
+  global-view-of-behaviour-changes). Item 72 opened.
