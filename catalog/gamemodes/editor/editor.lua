@@ -34,6 +34,7 @@ end
 local bit = require("bit");
 local P = require "editor.placement";
 local PIES = require "editor.pies";
+local sets = require "command_sets";
 
 -- Builders: every player while the editor runs. Map-wide policy (the
 -- default permission, the master lock) is an admin's.
@@ -305,9 +306,26 @@ local function show_help(pid, k)
 	end
 end
 
+-- the ways any of them can be told to move, each once. Which of them one
+-- takes is its own to check: a param cannot depend on the one before it
+local function component_directions()
+	local list, seen = {}, {};
+	for _, n in ipairs(component_names()) do
+		for _, dir in ipairs(map_layout.kinds()[n].directions or {}) do
+			if (not seen[dir]) then
+				seen[dir] = true;
+				list[#list+1] = dir;
+			end
+		end
+	end
+	return list;
+end
+
 -- Open to the console too: with /marks, a placement can be driven by
 -- coordinates alone.
-local cmd = {name="place", caps=CAP_BUILD, fakepid=true, usage="[component] [args...]",
+local cmd = {name="place", caps=CAP_BUILD, fakepid=true, usage="[component] [direction]",
+             params={{name="component", type="choice", choices=component_names, optional=true},
+                     {name="direction", type="choice", choices=component_directions, optional=true}},
              desc="Place a component; /place alone lists them, /place <c> shows help."};
 function cmd.func(pid, argv)
 	if (#argv == 0) then
@@ -626,6 +644,7 @@ end
 register_command(cmd, mod);
 
 local cmd = {name="mapreadonly", caps=CAP_ADMIN, fakepid=true, usage="on|off",
+             params={{name="state", type="choice", choices=sets.on_off}},
              desc="Master lock: refuse every player block edit."};
 function cmd.func(pid, argv)
 	cmd_assert(pid, cmd, #argv == 1);

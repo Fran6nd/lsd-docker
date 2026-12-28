@@ -8,14 +8,19 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
 #: catalog/extensions/edit_mode/lib_edit_mode.lua
-msgctxt "command"
-msgid "Switch a player's Edit Mode: no block limits, Block Batch."
-msgstr "Переключить режим редактирования игрока: без лимита блоков, Block Batch."
-
-#: catalog/extensions/edit_mode/lib_edit_mode.lua
 msgctxt "param"
 msgid "player"
 msgstr "игрок"
+
+#: catalog/extensions/edit_mode/lib_edit_mode.lua
+msgctxt "param"
+msgid "state"
+msgstr "состояние"
+
+#: catalog/extensions/edit_mode/lib_edit_mode.lua
+msgctxt "command"
+msgid "Switch a player's Edit Mode: no block limits, Block Batch."
+msgstr "Переключить режим редактирования игрока: без лимита блоков, Block Batch."
 
 #: catalog/extensions/edit_mode/lib_edit_mode.lua
 msgid "Edit mode on for %(name)."

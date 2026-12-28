@@ -25,8 +25,8 @@ msgstr "Инвентарь"
 
 #: catalog/tools/inventory/lib_inventory.lua
 msgctxt "param"
-msgid "number or name"
-msgstr "номер или имя"
+msgid "item"
+msgstr "предмет"
 
 #: catalog/tools/inventory/lib_inventory.lua
 msgctxt "param"

@@ -111,6 +111,7 @@
 -- reverts). Protection for batches goes through edit_mode_listen_batch.
 local mod = init_mod();
 local bit = require("bit");
+local sets = require "command_sets";
 
 local EXT_ID = 0x36;
 local EXT_VERSION = 1;
@@ -1048,6 +1049,8 @@ end
 if (register_command ~= nil) then
 	local cmd = {name = "editmode", caps = edit_mode_cap, fakepid = true,
 		usage = "[player] [on|off]",
+		params = {{name = "player", type = "player", optional = true},
+			{name = "state", type = "choice", choices = sets.on_off, optional = true}},
 		desc = "Switch a player's Edit Mode: no block limits, Block Batch."};
 
 	function cmd.func(pid, argv)

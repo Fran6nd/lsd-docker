@@ -645,11 +645,11 @@ msgid "Has the intel"
 msgstr ""
 
 #: catalog/libs/callouts/lib_callouts.lua
-msgctxt "command"
-msgid "Say a gamemode callout to your team (the pie menu sends these)."
+msgctxt "param"
+msgid "callout"
 msgstr ""
 
 #: catalog/libs/callouts/lib_callouts.lua
-msgctxt "param"
-msgid "key"
+msgctxt "command"
+msgid "Say a gamemode callout to your team (the pie menu sends these)."
 msgstr ""

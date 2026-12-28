@@ -20,11 +20,11 @@ msgid "Nobody has asked you anything."
 msgstr "Тебе пока ничего не задавали."
 
 #: catalog/libs/ask_player/lib_ask_player.lua
+msgctxt "param"
+msgid "answer"
+msgstr "ответ"
+
+#: catalog/libs/ask_player/lib_ask_player.lua
 msgctxt "command"
 msgid "Answer the question the server has asked you."
 msgstr "Ответить на вопрос, который задал сервер."
-
-#: catalog/libs/ask_player/lib_ask_player.lua
-msgctxt "param"
-msgid "number|key"
-msgstr "номер|ключ"

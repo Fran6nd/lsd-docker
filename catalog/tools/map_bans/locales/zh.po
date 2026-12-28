@@ -33,14 +33,14 @@ msgid "List the maps banned from this server, and why."
 msgstr "列出本服务器禁用的地图及原因。"
 
 #: catalog/tools/map_bans/map_bans.lua
-msgctxt "command"
-msgid "Ban a map from this server: the one playing, with no name (and move on)."
-msgstr "在本服务器禁用一张地图：不给名称则为当前地图（并切换到下一张）。"
-
-#: catalog/tools/map_bans/map_bans.lua
 msgctxt "param"
 msgid "map"
 msgstr "地图"
+
+#: catalog/tools/map_bans/map_bans.lua
+msgctxt "command"
+msgid "Ban a map from this server: the one playing, with no name (and move on)."
+msgstr "在本服务器禁用一张地图：不给名称则为当前地图（并切换到下一张）。"
 
 #: catalog/tools/map_bans/map_bans.lua
 msgctxt "command"

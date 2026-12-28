@@ -146,18 +146,18 @@ msgid "editor: save failed -- see the server log (is maps/ writable?)."
 msgstr ""
 
 #: catalog/gamemodes/editor/editor.lua
-msgctxt "command"
-msgid "Place a component; /place alone lists them, /place <c> shows help."
-msgstr ""
-
-#: catalog/gamemodes/editor/editor.lua
 msgctxt "param"
 msgid "component"
 msgstr ""
 
 #: catalog/gamemodes/editor/editor.lua
 msgctxt "param"
-msgid "args"
+msgid "direction"
+msgstr ""
+
+#: catalog/gamemodes/editor/editor.lua
+msgctxt "command"
+msgid "Place a component; /place alone lists them, /place <c> shows help."
 msgstr ""
 
 #: catalog/gamemodes/editor/editor.lua
@@ -243,6 +243,11 @@ msgstr ""
 #: catalog/gamemodes/editor/editor.lua
 msgctxt "command"
 msgid "Who may edit blocks outside every chunk."
+msgstr ""
+
+#: catalog/gamemodes/editor/editor.lua
+msgctxt "param"
+msgid "state"
 msgstr ""
 
 #: catalog/gamemodes/editor/editor.lua

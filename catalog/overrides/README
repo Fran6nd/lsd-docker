@@ -15,8 +15,9 @@ Upstream LSd modules, patched. Copied over upstream's at every start.
                /cmds, /help and /apropos show each command's
                description in the reader's language ("command"
                context). Each line is built by the local print_cmd,
-               which does not know the reader. Re-apply onto upstream's
-               after a bump.
+               which does not know the reader. /help declares what it
+               takes: the commands the player is shown. Re-apply onto
+               upstream's after a bump.
   motd.lua     Each motd line in the player's language: a line may be
                a language map, and %(server) is the server's name. Not
                told to a bot when it joins (people_in). The lines are

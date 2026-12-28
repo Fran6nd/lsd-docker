@@ -20,15 +20,17 @@
 --
 -- ONE WAY TO BE TOLD. For each player that negotiated, `sent` holds the
 -- commands their client has, as the bytes they were sent in. Whatever may
--- change the list -- the negotiation, a cap, a module, a language -- only
+-- change the list -- the negotiation, a cap, a module, a language, a set
+-- of choices its script says has changed -- only
 -- marks the player; the next tick works the list out once, however many
 -- marks there were (a login grants its caps one by one), and sends the
 -- difference. A tick with nobody marked costs one next().
 --
 -- API (globals):
 --   command_completion_refresh([pid])   look again at the next tick, for a
---        script whose can_see_command answer changed by itself, or that
---        registered a command later than its own load
+--        script whose can_see_command answer changed by itself, that
+--        registered a command later than its own load, or that owns a set
+--        of choices (a param's `choices` function) which has changed
 local mod = init_mod();
 local chat_string = require "chat_string";
 local D = require "command_description";
@@ -141,7 +143,7 @@ local function list_for(pid)
 		if (not seen[cmd]) then
 			seen[cmd] = true;
 			local ok, err = pcall(function()
-				local d = can_see_command(pid, cmd) and D.describe(cmd, commands);
+				local d = can_see_command(pid, cmd) and D.describe(cmd, commands, pid);
 				if (d and #d.names > 0) then
 					list[d.names[1]] = encode_command(d, lang);
 				end

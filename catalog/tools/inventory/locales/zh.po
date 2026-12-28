@@ -25,8 +25,8 @@ msgstr "物品栏"
 
 #: catalog/tools/inventory/lib_inventory.lua
 msgctxt "param"
-msgid "number or name"
-msgstr "编号或名称"
+msgid "item"
+msgstr "物品"
 
 #: catalog/tools/inventory/lib_inventory.lua
 msgctxt "param"

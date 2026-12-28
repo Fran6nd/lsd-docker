@@ -9,6 +9,7 @@
 -- a client which did not negotiate is never sent an edit it would apply
 -- differently.
 
+package.path = "catalog/core/?.lua;" .. package.path;   -- command_sets
 local bit = require("bit");
 
 local failures, checks = 0, 0;

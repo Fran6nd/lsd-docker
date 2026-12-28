@@ -79,7 +79,7 @@ msgstr ""
 
 #: catalog/tools/rewards/lib_rewards.lua
 msgctxt "param"
-msgid "name"
+msgid "reward"
 msgstr ""
 
 #: catalog/tools/rewards/lib_rewards.lua

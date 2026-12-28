@@ -20,7 +20,7 @@
 --                                  gone ones kept commented out (#~)
 --
 -- An entry is a catalog/<category>/<id>/ directory; upstream LSd's own
--- scripts and image/config.lua (the stock tips and motd) are one more,
+-- scripts, as patches/lsd leaves them, and image/config.lua (the stock tips and motd) are one more,
 -- catalog/overrides, whose translations the
 -- entrypoint installs as scripts/locales/<lang>/lsd.po.
 --
@@ -228,15 +228,33 @@ end
 
 local function q(p) return "'" .. string.gsub(p, "'", "'\\''") .. "'"; end
 
+-- Upstream's scripts as the image has them: patches/lsd changes and adds
+-- messages, and lsd/ itself stays upstream's. A copy of it, patched, in a
+-- temporary folder: its path, for the caller to remove.
+local function patched_upstream()
+	local tmp = os.tmpname();
+	os.remove(tmp);
+	local ok = os.execute("mkdir -p " .. q(tmp .. "/src")
+		.. " && cp -R lsd/scripts lsd/gen_lua_binding.awk " .. q(tmp)
+		.. " && cp lsd/src/*.[ch] " .. q(tmp .. "/src")
+		.. " && for p in patches/lsd/*.patch; do patch -s -p1 --forward -d " .. q(tmp)
+		.. " < \"$p\" >/dev/null || exit 1; done");
+	if (ok ~= 0 and ok ~= true) then
+		os.execute("rm -rf " .. q(tmp));
+		error("patches/lsd does not apply to lsd/", 0);
+	end
+	return tmp;
+end
+
 -- Every entry, with the Lua files that are its own.
-local function entries()
+local function entries(upstream)
 	local out = {};
 	for _, s in ipairs(sh_lines("find catalog -name script.lua | sort")) do
 		local dir = string.match(s, "^(.*)/script%.lua$");
 		out[#out+1] = {dir = dir,
 			files = sh_lines("find " .. q(dir) .. " -name '*.lua' ! -name script.lua | sort")};
 	end
-	out[#out+1] = {dir = "catalog/overrides", upstream = true,
+	out[#out+1] = {dir = "catalog/overrides", upstream = upstream,
 		files = sh_lines("ls lsd/scripts/*.lua catalog/overrides/*.lua catalog/core/*.lua "
 			.. "image/config.lua | sort")};
 	return out;
@@ -274,7 +292,8 @@ end
 local function template(entry)
 	local list, by_key, skipped = {}, {}, {};
 	for _, f in ipairs(entry.files) do
-		local src = read(f);
+		-- named as in the tree, read where it is patched
+		local src = read(entry.upstream and string.gsub(f, "^lsd/", entry.upstream .. "/") or f);
 		local ok, found, skip = pcall(messages, src);
 		if (not ok) then
 			error(f .. ": " .. tostring(found), 0);
@@ -422,8 +441,17 @@ local function put(path, text)
 	written = written + 1;
 end
 
-for _, e in ipairs(entries()) do
-	local list, _, skipped = template(e);
+local upstream = patched_upstream();
+local list_of = {};
+local all = entries(upstream);
+local ok, err = pcall(function()
+	for _, e in ipairs(all) do list_of[e] = {template(e)}; end
+end);
+os.execute("rm -rf " .. q(upstream));
+if (not ok) then error(err, 0); end
+
+for _, e in ipairs(all) do
+	local list, _, skipped = unpack(list_of[e], 1, 3);
 	for _, s in ipairs(check and {} or skipped) do
 		io.stderr:write("note: " .. s .. ": en= is not a literal, so it cannot be translated\n");
 	end

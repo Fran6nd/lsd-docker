@@ -1,0 +1,713 @@
+--- a/scripts/apoc.lua
++++ b/scripts/apoc.lua
+@@ -126,7 +126,7 @@
+ register_command(cmd, mod);
+ 
+ -- TODO: allow console to start apocs
+-local cmd = {name="forceapoc", caps="forceapoc", desc="Bombs away!"};
++local cmd = {name="forceapoc", caps="forceapoc", desc="Summon an apoc, killstreak or not."};
+ function cmd.func(pid)
+ 	start_apoc(pid);
+ end
+--- a/scripts/auth.lua
++++ b/scripts/auth.lua
+@@ -1,5 +1,6 @@
+ -- auth.lua -- Leak your passwords to the world with /login
+ local mod = init_mod();
++local sets = require("command_sets");
+ local ldb = require "lib_db";
+ local totp = require "lib_totp";
+ local sodium = require "luasodium";
+@@ -217,6 +218,13 @@
+ 	return false;
+ end
+ 
++-- The accounts there are to name have changed
++local function accounts_changed()
++	if (command_completion_refresh ~= nil) then
++		command_completion_refresh();
++	end
++end
++
+ local cmd = {name="register", caps="register", fakepid=true, sensitive=true, usage="name password", desc="Create an account."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv == 2);
+@@ -227,11 +235,19 @@
+ 	-- TODO: add cooldown time to /register to prevent dos from password hashing (unless you want to spin up a new thread)
+ 	if (useradd(name, hash_pass(pid, name, pwd)) ~= 1) then
+ 		l10n_send_chat(pid, name_taken_msg);
++		return;
+ 	end
++	accounts_changed();
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="totpgen", caps="login", fakepid=true, usage="[algorithm] [period] [digits]", desc="Setup TOTP for your account."};
++local cmd = {name="totpgen", caps="login", fakepid=true, usage="[algorithm] [period] [digits]",
++	params={
++		{name="algorithm", type="choice", choices={"SHA1", "SHA256", "SHA512"}, optional=true},
++		{name="seconds per code", optional=true},
++		{name="digits", optional=true}
++	},
++	desc="Setup TOTP for your account."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv <= 3);
+ 
+@@ -272,7 +288,7 @@
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="totpverify", caps="totpverify", fakepid=true, sensitive=true, usage="otp", desc="Finish setting up TOTP for your account."};
++local cmd = {name="totpverify", caps="totpverify", fakepid=true, sensitive=true, usage="code", desc="Finish setting up TOTP for your account."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv == 1);
+ 
+@@ -292,7 +308,9 @@
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="authcaps", caps="authcaps", fakepid=true, usage="user caps...", desc="Set an account's capabilities."};
++local cmd = {name="authcaps", caps="authcaps", fakepid=true, usage="account capability...",
++	params={{name="account", type="choice", choices=sets.accounts}, {name="capability", type="choice", choices=sets.caps, optional=true}},
++	desc="Set an account's capabilities."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv >= 1);
+ 
+@@ -307,7 +325,9 @@
+ -- console, creates, resets and deletes them without the player present.
+ -- TODO: a deleted or reset account stays logged in where it is until logout
+ 
+-local cmd = {name="useradd", caps="useradd", fakepid=true, sensitive=true, usage="name password [caps...]", desc="Create an account, with its capabilities."};
++local cmd = {name="useradd", caps="useradd", fakepid=true, sensitive=true, usage="name password [capability...]",
++	params={{name="name"}, {name="password"}, {name="capability", type="choice", choices=sets.caps, optional=true}},
++	desc="Create an account, with its capabilities."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv >= 2);
+ 
+@@ -321,11 +341,14 @@
+ 	if (#argv > 2) then
+ 		setcaps(table.concat(argv, " ", 3), name);
+ 	end
++	accounts_changed();
+ 	l10n_send_chat(pid, account_created_msg, {name=name});
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="userpasswd", caps="userpasswd", fakepid=true, sensitive=true, usage="name password", desc="Set an account's password."};
++local cmd = {name="userpasswd", caps="userpasswd", fakepid=true, sensitive=true, usage="account password",
++	params={{name="account", type="choice", choices=sets.accounts}, {name="password"}},
++	desc="Set an account's password."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv == 2);
+ 
+@@ -340,7 +363,9 @@
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="userdel", caps="userdel", fakepid=true, usage="name", desc="Delete an account."};
++local cmd = {name="userdel", caps="userdel", fakepid=true, usage="account",
++	params={{name="account", type="choice", choices=sets.accounts}},
++	desc="Delete an account."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv == 1);
+ 
+@@ -348,6 +373,7 @@
+ 		l10n_send_chat(pid, no_user_msg);
+ 		return;
+ 	end
++	accounts_changed();
+ 	l10n_send_chat(pid, account_deleted_msg, {name=argv[1]});
+ end
+ register_command(cmd, mod);
+@@ -413,7 +439,7 @@
+ 	return string.format("uid=%s groups=[%s] computed=[%s]", auth_users[pid], get_cap_groups(pid), get_caps(pid));
+ end
+ 
+-local cmd = {name="login", fakepid=true, sensitive=true, usage="name password [otp]", desc="Login to an account."};
++local cmd = {name="login", fakepid=true, sensitive=true, usage="name password [code]", desc="Login to an account."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv == 2 or #argv == 3);
+ 
+@@ -466,7 +492,9 @@
+ 	return true;
+ end
+ 
+-local cmd = {name="forcelogin", caps="forcelogin", fakepid=true, usage="name", desc="Barge into an account."};
++local cmd = {name="forcelogin", caps="forcelogin", fakepid=true, usage="account",
++	params={{name="account", type="choice", choices=sets.accounts}},
++	desc="Log in to an account without its password."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv == 1);
+ 
+--- a/scripts/babel_heaven.lua
++++ b/scripts/babel_heaven.lua
+@@ -1,5 +1,6 @@
+ -- babel_heaven.lua -- Paint over that big thing in the sky
+ local mod = init_mod();
++local sets = require("command_sets");
+ local ffi = require("ffi");
+ local lfs = require("lfs");
+ local stbi = require("lib_stbimage");
+@@ -138,13 +139,21 @@
+ 	end
+ end
+ 
+-local cmd = {name="heaven", caps="heaven", fakepid=true, usage="image", desc="Paint an image on the babel platform."};
++local function images()
++	return sets.files(babel_heaven_basedir, babel_heaven_suffix, "[./\\]");
++end
++
++local cmd = {name="heaven", caps="heaven", fakepid=true, usage="image",
++	params={{name="image", type="choice", choices=images}},
++	desc="Paint an image on the babel platform."};
+ function cmd.func(pid, argv)
+ 	do_heaven(pid, cmd, argv);
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="forceheaven", caps="forceheaven", fakepid=true, usage="image", desc="Paint an image on the babel platform regardless of the timer's opinion."};
++local cmd = {name="forceheaven", caps="forceheaven", fakepid=true, usage="image",
++	params={{name="image", type="choice", choices=images}},
++	desc="Paint an image on the babel platform regardless of the timer's opinion."};
+ function cmd.func(pid, argv)
+ 	do_heaven(pid, cmd, argv, true);
+ end
+--- a/scripts/bans.lua
++++ b/scripts/bans.lua
+@@ -1,5 +1,6 @@
+ -- bans.lua -- Add (bad)caps to IP address ranges retrieved from an sqlite3 database
+ local mod = init_mod();
++local sets = require("command_sets");
+ local ldb = require("lib_db");
+ local bit = require("bit");
+ local db;
+@@ -392,7 +393,9 @@
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="bcban", caps="bcban", fakepid=true, usage="player duration comment badcaps...", desc="Ban a naughty player with custom badcaps."};
++local cmd = {name="bcban", caps="bcban", fakepid=true, usage="player duration comment restriction...",
++	params={{name="player", type="player"}, {name="duration"}, {name="comment"}, {name="restriction", type="choice", choices=sets.badcaps}},
++	desc="Ban a naughty player with custom badcaps."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv >= 4);
+ 
+@@ -405,7 +408,9 @@
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="capban", caps="capban", fakepid=true, usage="player duration comment caps...", desc="Ban a naughty (nice?) player with custom caps."};
++local cmd = {name="capban", caps="capban", fakepid=true, usage="player duration comment capability...",
++	params={{name="player", type="player"}, {name="duration"}, {name="comment"}, {name="capability", type="choice", choices=sets.caps}},
++	desc="Ban a naughty (nice?) player with custom caps."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv >= 4);
+ 
+@@ -419,11 +424,11 @@
+ register_command(cmd, mod);
+ 
+ -- TODO: allow passing player name to it (instead of hardcoded nil)?
+-local cmd = {name="banip", caps="bans", fakepid=true, usage="range duration comment...", desc="Ban a naughty IPv4 address or CIDR range."};
++local cmd = {name="banip", caps="bans", fakepid=true, usage="address duration comment...", desc="Ban a naughty IPv4 address or CIDR range."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv >= 3);
+ 
+-	local starta, enda = get_arg_cidr("range", pid, cmd, argv[1]);
++	local starta, enda = get_arg_cidr("address", pid, cmd, argv[1]);
+ 	local duration = get_arg_time("duration", pid, cmd, argv[2]);
+ 	local comment = table.concat(argv, " ", 3);
+ 
+@@ -431,11 +436,13 @@
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="bcbanip", caps="bcban", fakepid=true, usage="range duration comment badcaps...", desc="Ban a naughty IPv4 address or CIDR range with custom badcaps."};
++local cmd = {name="bcbanip", caps="bcban", fakepid=true, usage="address duration comment restriction...",
++	params={{name="address"}, {name="duration"}, {name="comment"}, {name="restriction", type="choice", choices=sets.badcaps}},
++	desc="Ban a naughty IPv4 address or CIDR range with custom badcaps."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv >= 4);
+ 
+-	local starta, enda = get_arg_cidr("range", pid, cmd, argv[1]);
++	local starta, enda = get_arg_cidr("address", pid, cmd, argv[1]);
+ 	local duration = get_arg_time("duration", pid, cmd, argv[2]);
+ 	local comment = argv[3];
+ 	local badcaps = "badcap:"..string.gsub(table.concat(argv, " ", 4), " +", " badcap:");
+@@ -444,11 +451,13 @@
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="capbanip", caps="capban", fakepid=true, usage="range duration comment caps...", desc="Ban a naughty (nice?) IPv4 address or CIDR range with custom caps."};
++local cmd = {name="capbanip", caps="capban", fakepid=true, usage="address duration comment capability...",
++	params={{name="address"}, {name="duration"}, {name="comment"}, {name="capability", type="choice", choices=sets.caps}},
++	desc="Ban a naughty (nice?) IPv4 address or CIDR range with custom caps."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv >= 4);
+ 
+-	local starta, enda = get_arg_cidr("range", pid, cmd, argv[1]);
++	local starta, enda = get_arg_cidr("address", pid, cmd, argv[1]);
+ 	local duration = get_arg_time("duration", pid, cmd, argv[2]);
+ 	local comment = argv[3];
+ 	local caps = table.concat(argv, " ", 4);
+@@ -531,11 +540,11 @@
+ 	);
+ end
+ 
+-local cmd = {name="querybanaddr", caps="bans", fakepid=true, usage="range",
++local cmd = {name="querybanaddr", caps="bans", fakepid=true, usage="address",
+ 	desc="Query all unexpired, unrevoked bans matching a given IPv4 address or CIDR range."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv == 1);
+-	local starta, enda = get_arg_cidr("range", pid, cmd, argv[1]);
++	local starta, enda = get_arg_cidr("address", pid, cmd, argv[1]);
+ 	local now = os.time();
+ 
+ 	for id, startaddr, endaddr, expires, revoked, bantime, playername, comment, server, bannedby, caps in queryaddr(starta, enda, starta, enda, starta, enda) do
+@@ -576,11 +585,11 @@
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="queryallbanaddr", caps="bans", fakepid=true, usage="range",
++local cmd = {name="queryallbanaddr", caps="bans", fakepid=true, usage="address",
+ 	desc="Query all bans matching a given IPv4 address or CIDR range."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv == 1);
+-	local starta, enda = get_arg_cidr("range", pid, cmd, argv[1]);
++	local starta, enda = get_arg_cidr("address", pid, cmd, argv[1]);
+ 	local now = os.time();
+ 
+ 	for id, startaddr, endaddr, expires, revoked, bantime, playername, comment, server, bannedby, caps in queryaddr(starta, enda, starta, enda, starta, enda) do
+--- a/scripts/bans_aliases.lua
++++ b/scripts/bans_aliases.lua
+@@ -13,7 +13,7 @@
+ local function tmbanip(pid, cmd, argv, duration)
+ 	cmd_assert(pid, cmd, #argv >= 2);
+ 
+-	local starta, enda = get_arg_cidr("range", pid, cmd, argv[1]);
++	local starta, enda = get_arg_cidr("address", pid, cmd, argv[1]);
+ 	local comment = table.concat(argv, " ", 2);
+ 
+ 	bans_ban_addr(pid, starta, enda, nil, duration, comment, bans_default_caps);
+@@ -55,37 +55,37 @@
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="hbanip", caps="bans", fakepid=true, usage="range comment...", desc="Ban a naughty IPv4 address or CIDR range for an hour."};
++local cmd = {name="hbanip", caps="bans", fakepid=true, usage="address comment...", desc="Ban a naughty IPv4 address or CIDR range for an hour."};
+ function cmd.func(pid, argv)
+ 	tmbanip(pid, cmd, argv, 60*60);
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="dbanip", caps="bans", fakepid=true, usage="range comment...", desc="Ban a naughty IPv4 address or CIDR range for a day."};
++local cmd = {name="dbanip", caps="bans", fakepid=true, usage="address comment...", desc="Ban a naughty IPv4 address or CIDR range for a day."};
+ function cmd.func(pid, argv)
+ 	tmbanip(pid, cmd, argv, 60*60*24);
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="wbanip", caps="bans", fakepid=true, usage="range comment...", desc="Ban a naughty IPv4 address or CIDR range for 7 days."};
++local cmd = {name="wbanip", caps="bans", fakepid=true, usage="address comment...", desc="Ban a naughty IPv4 address or CIDR range for 7 days."};
+ function cmd.func(pid, argv)
+ 	tmbanip(pid, cmd, argv, 60*60*24*7);
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="mbanip", caps="bans", fakepid=true, usage="range comment...", desc="Ban a naughty IPv4 address or CIDR range for 30 days."};
++local cmd = {name="mbanip", caps="bans", fakepid=true, usage="address comment...", desc="Ban a naughty IPv4 address or CIDR range for 30 days."};
+ function cmd.func(pid, argv)
+ 	tmbanip(pid, cmd, argv, 60*60*24*30);
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="ybanip", caps="bans", fakepid=true, usage="range comment...", desc="Ban a naughty IPv4 address or CIDR range for 365 days."};
++local cmd = {name="ybanip", caps="bans", fakepid=true, usage="address comment...", desc="Ban a naughty IPv4 address or CIDR range for 365 days."};
+ function cmd.func(pid, argv)
+ 	tmbanip(pid, cmd, argv, 60*60*24*365);
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="pbanip", caps="bans", fakepid=true, usage="range comment...", desc="Ban a naughty IPv4 address or CIDR range for a really long time."};
++local cmd = {name="pbanip", caps="bans", fakepid=true, usage="address comment...", desc="Ban a naughty IPv4 address or CIDR range for a really long time."};
+ function cmd.func(pid, argv)
+ 	tmbanip(pid, cmd, argv, 2^50);
+ end
+--- a/scripts/command_admin.lua
++++ b/scripts/command_admin.lua
+@@ -9,7 +9,7 @@
+ 	return get_name(pid);
+ end
+ 
+-local cmd = {name="admin", fakepid=true, usage="msg", desc="Send a message to staff. Does not parse arguments."};
++local cmd = {name="admin", fakepid=true, usage="message", desc="Send a message to staff. Does not parse arguments."};
+ function cmd.func(pid, argv, msg)
+ 	if (has_cap(pid, "badcap:noadmin")) then
+ 		return;
+@@ -27,7 +27,7 @@
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name={"adminchat", "sadmin"}, caps="admin_chat", fakepid=true, usage="msg", desc="Send a message to staff, but only staff can use it. Does not parse arguments."};
++local cmd = {name={"adminchat", "sadmin"}, caps="admin_chat", fakepid=true, usage="message", desc="Send a message to staff, but only staff can use it. Does not parse arguments."};
+ function cmd.func(pid, argv, msg)
+ 	local msg = string.format("adminchat: %s (#%u): %s", fmt_name(pid), pid, string.sub(msg, #argv[0]+2));
+ 	log("%s", msg);
+--- a/scripts/command_caps.lua
++++ b/scripts/command_caps.lua
+@@ -1,7 +1,10 @@
+ -- command_caps.lua -- Grant and revoke arbitrary caps
+ local mod = init_mod();
++local sets = require("command_sets");
+ 
+-local cmd = {name="grantcap", caps="caps", fakepid=true, usage="player caps...", desc="Give a player arbitrary caps."};
++local cmd = {name="grantcap", caps="caps", fakepid=true, usage="player capability...",
++	params={{name="player", type="player"}, {name="capability", type="choice", choices=sets.caps}},
++	desc="Give a player arbitrary caps."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv >= 2);
+ 	player = get_arg_pid("player", pid, cmd, argv[1]);
+@@ -12,7 +15,9 @@
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="dropcap", caps="caps", fakepid=true, usage="player caps...", desc="Remove arbitrary caps from a player."};
++local cmd = {name="dropcap", caps="caps", fakepid=true, usage="player capability...",
++	params={{name="player", type="player"}, {name="capability", type="choice", choices=sets.caps}},
++	desc="Remove arbitrary caps from a player."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv >= 2);
+ 	player = get_arg_pid("player", pid, cmd, argv[1]);
+--- a/scripts/command_fog.lua
++++ b/scripts/command_fog.lua
+@@ -12,7 +12,13 @@
+ };
+ 
+ -- TODO: some easy way to get color values and return consumed arg count?
+-local cmd = {name="fog", fakepid=true, usage="r g b", desc="Get or set the fog color."};
++local cmd = {name="fog", fakepid=true, usage="[red green blue]",
++	params={
++		{name="red", optional=true, caps="fog"},
++		{name="green", optional=true, caps="fog"},
++		{name="blue", optional=true, caps="fog"}
++	},
++	desc="Get or set the fog color."};
+ function cmd.func(pid, argv)
+ 	if (argv[1]) then
+ 		if (not has_cap(pid, "fog")) then
+--- a/scripts/command_kill.lua
++++ b/scripts/command_kill.lua
+@@ -11,7 +11,9 @@
+ };
+ 
+ -- TODO: hide from fakepid if not has_cap(pid, "kill")?
+-local cmd = {name="kill", fakepid=true, usage="[player]", desc="Kill another player or yourself."};
++local cmd = {name="kill", fakepid=true, usage="[player]",
++	params={{name="player", type="player", optional=true, caps="kill"}},
++	desc="Kill another player or yourself."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv <= 1);
+ 	local tokill = pid;
+--- a/scripts/command_modutils.lua
++++ b/scripts/command_modutils.lua
+@@ -1,5 +1,6 @@
+ -- command_modutils.lua -- Manipulate loaded modules
+ local mod = init_mod();
++local sets = require("command_sets");
+ 
+ local cmd = {name="unloadall", caps="modutils", fakepid=true, desc="Unregister all the modules."};
+ function cmd.func()
+@@ -13,7 +14,7 @@
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="reloadall", caps="modutils", fakepid=true, usage="module", desc="Reload all registered modules."};
++local cmd = {name="reloadall", caps="modutils", fakepid=true, desc="Reload all registered modules."};
+ function cmd.func(pid, argv)
+ 	local unregd = {};
+ 
+@@ -44,13 +45,17 @@
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="load", caps="modutils", fakepid=true, usage="module", desc="Dynamically load a module."};
++local cmd = {name="load", caps="modutils", fakepid=true, usage="module",
++	params={{name="module", type="choice", choices=sets.installed_modules}},
++	desc="Dynamically load a module."};
+ function cmd.func(pid, argv)
+ 	load(argv[1]);
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="unload", caps="modutils", fakepid=true, usage="module", desc="Dynamically unload a module."};
++local cmd = {name="unload", caps="modutils", fakepid=true, usage="module",
++	params={{name="module", type="choice", choices=sets.modules}},
++	desc="Dynamically unload a module."};
+ function cmd.func(pid, argv)
+ 	unload(argv[1]);
+ end
+--- a/scripts/command_pm.lua
++++ b/scripts/command_pm.lua
+@@ -8,7 +8,7 @@
+ };
+ 
+ -- TODO: don't argparse after the player arg
+-local cmd = {name="pm", fakepid=true, usage="player msg...", desc="Send a pseudoprivate message to someone."};
++local cmd = {name="pm", fakepid=true, usage="player message...", desc="Send a pseudoprivate message to someone."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv >= 2);
+ 	local player = get_arg_pid("player", pid, cmd, argv[1]);
+--- a/scripts/command_say.lua
++++ b/scripts/command_say.lua
+@@ -1,14 +1,14 @@
+ -- command_say.lua -- Tell the whole server about your wildest fantasies
+ local mod = init_mod();
+ 
+-local cmd = {name="say", caps="say", fakepid=true, usage="msg", desc="Send a message to all players, displayed as if the server sent it. Does not parse arguments."};
++local cmd = {name="say", caps="say", fakepid=true, usage="message", desc="Send a message to all players, displayed as if the server sent it. Does not parse arguments."};
+ function cmd.func(pid, argv, msg)
+ 	server_msg(PID_BROADCAST, string.sub(msg, 5));
+ end
+ register_command(cmd, mod);
+ 
+ -- TODO: how to ignore fakepids??? especially since they can just reload tab rather easily on websock con
+-local cmd = {name="chat", fakepid=true, usage="msg", desc="Send a message to all players, as if you sent it. Does not parse arguments."};
++local cmd = {name="chat", fakepid=true, usage="message", desc="Send a message to all players, as if you sent it. Does not parse arguments."};
+ function cmd.func(pid, argv, msg)
+ 	-- TODO: hook player_msg in the fakepid impl's and redirect to server_msg there?
+ 	if (is_fakepid(pid)) then
+--- a/scripts/command_switch.lua
++++ b/scripts/command_switch.lua
+@@ -10,7 +10,29 @@
+ -- TODO: respawn time outside of core
+ local teammap = {["1"]=1, ["2"]=2, ["256"]=SPECTATOR, ["-1"]=SPECTATOR, spec=SPECTATOR, spectator=SPECTATOR};
+ local nextmap = {2, 1, [SPECTATOR]=1};
+-local cmd = {name="switch", caps="switch", fakepid=true, usage="[player] [team]", desc="Move a player (or you) to a different team."};
++-- The teams by name, one spelling of each; by number, one whose name would be read as another
++local function teams()
++	local list = {};
++	for team=1,2 do
++		local name = string.lower(get_team_name(team));
++		if (name == "" or teammap[name] ~= nil or name == list[1]) then
++			name = tostring(team);
++		end
++		list[team] = name;
++	end
++	list[3] = "spectator";
++	return list;
++end
++
++function mod.after.set_team_name()
++	if (command_completion_refresh ~= nil) then
++		command_completion_refresh();
++	end
++end
++
++local cmd = {name="switch", caps="switch", fakepid=true, usage="[player] [team]",
++	params={{name="player", type="player", optional=true}, {name="team", type="choice", choices=teams, optional=true}},
++	desc="Move a player (or you) to a different team."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv <= 2);
+ 	local who = get_arg_pid_opt("player", pid, cmd, argv[1]) or pid;
+--- a/scripts/command_tp.lua
++++ b/scripts/command_tp.lua
+@@ -8,7 +8,10 @@
+ };
+ 
+ -- TODO: what about caps for just tp-style and not tp2-style?
+-local cmd = {name="tp", caps="tp", fakepid=true, usage="[moveplayer] toplayer", desc="Teleport one player (or you) to a different player."};
++local cmd = {name="tp", caps="tp", fakepid=true, usage="[moveplayer] toplayer",
++	-- Arguments are positional: a lone one is where to go, the first of two is who goes
++	params={{name="player to reach, or to move", type="player"}, {name="player to reach", type="player", optional=true}},
++	desc="Teleport one player (or you) to a different player."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv == 1 or #argv == 2);
+ 
+--- a/scripts/command_who.lua
++++ b/scripts/command_who.lua
+@@ -1,7 +1,7 @@
+ -- command_who.lua -- Hello, is there anybody in there?
+ local mod = init_mod();
+ 
+-local cmd = {name={"who", "lscon", "listconnections"}, fakepid=true, usage="msg", desc="Print all joined players."};
++local cmd = {name={"who", "lscon", "listconnections"}, fakepid=true, desc="Print all joined players."};
+ function cmd.func(pid, argv, msg)
+ 	cmd_assert(pid, cmd, #argv == 0);
+ 
+--- a/scripts/emote.lua
++++ b/scripts/emote.lua
+@@ -1,5 +1,6 @@
+ -- emote.lua -- Paint dank memes on the ground
+ local mod = init_mod();
++local sets = require("command_sets");
+ local ffi = require("ffi");
+ local lfs = require("lfs");
+ local stbi = require("lib_stbimage");
+@@ -73,7 +74,13 @@
+ 	placetimer[pid] = get_time();
+ end
+ 
+-local cmd = {name="emote", usage="image", desc="Paint an image centered at your location."};
++local function images()
++	return sets.files(emote_basedir, emote_suffix, "[./\\]");
++end
++
++local cmd = {name="emote", usage="image",
++	params={{name="image", type="choice", choices=images}},
++	desc="Paint an image centered at your location."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv <= 1);
+ 
+--- a/scripts/irc_console.lua
++++ b/scripts/irc_console.lua
+@@ -4,8 +4,9 @@
+ local ldb = require "lib_db";
+ local buffer = require("string.buffer");
+ local mod = init_mod();
++local sets = require("command_sets");
+ local sock;
+-local db, getname, setnick, rmnick;
++local db, getname, setnick, rmnick, namelist;
+ 
+ -- irc_console_db used to map auth names to irc nicks
+ getcfg("irc_console_db", "rw/auth.db");
+@@ -216,6 +217,7 @@
+ 	getname = ldb.prepare_1ret(db, "getname", "SELECT name FROM "..tbl.." WHERE nick = ?;");
+ 	setnick = ldb.prepare_0ret(db, "setnick", "INSERT INTO "..tbl.." VALUES(?, ?) ON CONFLICT(name) DO UPDATE SET nick = ?;");
+ 	rmnick  = ldb.prepare_0ret(db, "rmnick", "DELETE FROM "..tbl.." WHERE name = ?;");
++	namelist = ldb.prepare_xret(db, "namelist", "SELECT name FROM "..tbl.." ORDER BY name;");
+ 
+ 	sock = nil;
+ 	sock = sock_new_tcp_client(irc_console_addr, irc_console_port, {on_line=on_line, on_connect=on_connect, on_disconnect=null});
+@@ -264,10 +266,27 @@
+ 	end
+ 
+ 	return mod.late.next.get_name(pid);
++end
++
++-- The accounts that have a nick
++local function linked()
++	local list = {};
++	for name in namelist() do
++		list[#list+1] = name;
++	end
++	return list;
+ end
+ 
++local function linked_changed()
++	if (command_completion_refresh ~= nil) then
++		command_completion_refresh();
++	end
++end
++
+ -- TODO: don't require reconnect. . !
+-local cmd = {name="ircnickset", caps="ircnick", fakepid=true, usage="user nick", desc="Link an auth account to an IRC nick."};
++local cmd = {name="ircnickset", caps="ircnick", fakepid=true, usage="account nick",
++	params={{name="account", type="choice", choices=sets.accounts}, {name="nick"}},
++	desc="Link an auth account to an IRC nick."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv == 2);
+ 
+@@ -278,6 +297,7 @@
+ 		l10n_send_chat(pid, no_setnick_msg);
+ 		return;
+ 	end
++	linked_changed();
+ 
+ 	if (usertopid[user]) then
+ 		try_rm_nick(pidtonick[usertopid[user]], true);
+@@ -289,7 +309,9 @@
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="ircnickrm", caps="ircnick", fakepid=true, usage="user", desc="Unlink an auth account from IRC."};
++local cmd = {name="ircnickrm", caps="ircnick", fakepid=true, usage="account",
++	params={{name="account", type="choice", choices=linked}},
++	desc="Unlink an auth account from IRC."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv == 1);
+ 
+@@ -299,6 +321,7 @@
+ 		l10n_send_chat(pid, no_rmnick_msg);
+ 		return;
+ 	end
++	linked_changed();
+ 
+ 	if (usertopid[user]) then
+ 		try_rm_nick(pidtonick[usertopid[user]], true);
+--- a/scripts/map_queue.lua
++++ b/scripts/map_queue.lua
+@@ -1,5 +1,6 @@
+ -- map_queue.lua -- Pops the next map from a queue, and if the queue is empty picks a map from a different queue
+ local mod = init_mod();
++local sets = require("command_sets");
+ local nextqueue = {};
+ 
+ getcfg("map_queue", {
+@@ -80,6 +81,13 @@
+ 	advance_map();
+ end
+ 
++-- A map may have come (or gone) while the last one was played
++function mod.after.load_map()
++	if (command_completion_refresh ~= nil) then
++		command_completion_refresh();
++	end
++end
++
+ -- TODO: should it be legal to put a space or 30 before the command name? because we have that right now
+ -- TODO: how to specify a command takes no args?
+ -- TODO: should /showrotation be able to set rotation? (a la /mapqueue)
+@@ -95,14 +103,18 @@
+ register_command(cmd, mod);
+ 
+ -- If you just want to let someone use e.g. /advance, give that someone the "cmd:advance" cap
+-local cmd = {name="queuemap", caps="map_queue", fakepid=true, usage="path", desc="Append a map to the temporary map queue."};
++local cmd = {name="queuemap", caps="map_queue", fakepid=true, usage="map",
++	params={{name="map", type="choice", choices=sets.maps}},
++	desc="Append a map to the temporary map queue."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv == 1);
+ 	table.insert(nextqueue, argv[1]);
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name={"setmapqueue", "map"}, caps="map_queue", fakepid=true, usage="path...", desc="Override the temporary map queue. Later maps get played first."};
++local cmd = {name={"setmapqueue", "map"}, caps="map_queue", fakepid=true, usage="map...",
++	params={{name="map", type="choice", choices=sets.maps}},
++	desc="Override the temporary map queue. Later maps get played first."};
+ function cmd.func(pid, argv)
+ 	argv[0] = nil;
+ 	nextqueue = argv;
+@@ -116,7 +128,9 @@
+ end
+ register_command(cmd, mod);
+ 
+-local cmd = {name="loadmap", caps="map_queue", fakepid=true, usage="path", desc="Immediately load the map at the specified path."};
++local cmd = {name="loadmap", caps="map_queue", fakepid=true, usage="map",
++	params={{name="map", type="choice", choices=sets.maps}},
++	desc="Immediately load the map at the specified path."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv == 1);
+ 
+--- a/scripts/time_limit.lua
++++ b/scripts/time_limit.lua
+@@ -133,7 +133,9 @@
+ 	set_time(time_limit);
+ end
+ 
+-local cmd = {name={"time", "timelimit"}, fakepid=true, usage="[new_time]", desc="Print or set the time remaining until the game ends."};
++local cmd = {name={"time", "timelimit"}, fakepid=true, usage="[duration]",
++	params={{name="duration", optional=true, caps="time_limit"}},
++	desc="Print or set the time remaining until the game ends."};
+ function cmd.func(pid, argv)
+ 	cmd_assert(pid, cmd, #argv <= 1);
+ 
+@@ -147,7 +149,7 @@
+ 		return;
+ 	end
+ 
+-	set_time(get_arg_time("new_time", pid, cmd, argv[1]));
++	set_time(get_arg_time("duration", pid, cmd, argv[1]));
+ end
+ register_command(cmd, mod);
+ 

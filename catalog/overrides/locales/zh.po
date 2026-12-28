@@ -50,22 +50,21 @@ msgid "Filter through the list of commands. Does not parse arguments."
 msgstr "筛选命令列表。不解析参数。"
 
 #: catalog/overrides/command_cmds.lua
-#: lsd/scripts/command_cmds.lua
 msgctxt "param"
-msgid "pattern"
-msgstr "模式"
-
-#: catalog/overrides/command_cmds.lua
-#: lsd/scripts/command_cmds.lua
-msgctxt "command"
-msgid "Display the invocation and description of a command."
-msgstr "显示命令的用法和说明。"
+msgid "text"
+msgstr "文本"
 
 #: catalog/overrides/command_cmds.lua
 #: lsd/scripts/command_cmds.lua
 msgctxt "param"
 msgid "command"
 msgstr "命令"
+
+#: catalog/overrides/command_cmds.lua
+#: lsd/scripts/command_cmds.lua
+msgctxt "command"
+msgid "Display the invocation and description of a command."
+msgstr "显示命令的用法和说明。"
 
 #: catalog/overrides/command_ignore.lua
 #: lsd/scripts/command_ignore.lua
@@ -110,10 +109,9 @@ msgid "Current update rate: %(freq) Hz"
 msgstr "当前更新频率：%(freq) Hz"
 
 #: catalog/overrides/command_ups.lua
-#: lsd/scripts/command_ups.lua
 msgctxt "param"
-msgid "freq"
-msgstr "频率"
+msgid "updates per second"
+msgstr "每秒更新次数"
 
 #: catalog/overrides/command_ups.lua
 #: lsd/scripts/command_ups.lua
@@ -339,16 +337,14 @@ msgid "lua"
 msgstr "lua"
 
 #: catalog/overrides/sel.lua
-#: lsd/scripts/sel.lua
-msgctxt "command"
-msgid "Change selection noise."
-msgstr "更改选区噪声。"
+msgctxt "param"
+msgid "amount"
+msgstr "数值"
 
 #: catalog/overrides/sel.lua
-#: lsd/scripts/sel.lua
-msgctxt "param"
-msgid "noise"
-msgstr "噪点"
+msgctxt "command"
+msgid "Vary the color of each block a selection places by up to this amount."
+msgstr "让选区放置的每个方块的颜色随机变化，幅度不超过此数值。"
 
 #: catalog/overrides/sel.lua
 #: lsd/scripts/sel.lua
@@ -405,28 +401,30 @@ msgid "Duplicate the selection in a direction a certain number of times, then se
 msgstr "沿某方向将选区复制若干次，然后选中复制出的区域。"
 
 #: catalog/overrides/sel.lua
+msgctxt "param"
+msgid "x offset"
+msgstr "x 偏移"
+
+#: catalog/overrides/sel.lua
+msgctxt "param"
+msgid "y offset"
+msgstr "y 偏移"
+
+#: catalog/overrides/sel.lua
+msgctxt "param"
+msgid "z offset"
+msgstr "z 偏移"
+
+#: catalog/overrides/sel.lua
 #: lsd/scripts/sel.lua
 msgctxt "command"
 msgid "Move the selection, then select the moved area."
 msgstr "移动选区，然后选中移动后的区域。"
 
 #: catalog/overrides/sel.lua
-#: lsd/scripts/sel.lua
 msgctxt "param"
-msgid "x"
-msgstr "x"
-
-#: catalog/overrides/sel.lua
-#: lsd/scripts/sel.lua
-msgctxt "param"
-msgid "y"
-msgstr "y"
-
-#: catalog/overrides/sel.lua
-#: lsd/scripts/sel.lua
-msgctxt "param"
-msgid "z"
-msgstr "z"
+msgid "distance"
+msgstr "距离"
 
 #: catalog/overrides/sel.lua
 #: lsd/scripts/sel.lua
@@ -435,10 +433,19 @@ msgid "Move the selection dist blocks in the direction you're facing, then selec
 msgstr "将选区朝你面对的方向移动 dist 格，然后选中移动后的区域。"
 
 #: catalog/overrides/sel.lua
-#: lsd/scripts/sel.lua
 msgctxt "param"
-msgid "dist"
-msgstr "距离"
+msgid "new x axis"
+msgstr "新的 x 轴"
+
+#: catalog/overrides/sel.lua
+msgctxt "param"
+msgid "new y axis"
+msgstr "新的 y 轴"
+
+#: catalog/overrides/sel.lua
+msgctxt "param"
+msgid "new z axis"
+msgstr "新的 z 轴"
 
 #: catalog/overrides/sel.lua
 #: lsd/scripts/sel.lua
@@ -493,8 +500,8 @@ msgstr "尝试召唤 apoc。"
 
 #: lsd/scripts/apoc.lua
 msgctxt "command"
-msgid "Bombs away!"
-msgstr "投弹！"
+msgid "Summon an apoc, killstreak or not."
+msgstr "召唤 apoc，无论有没有连杀。"
 
 #: lsd/scripts/arena.lua
 msgid "Starting round in %(time) s."
@@ -515,6 +522,18 @@ msgstr "无法注册；确定这个名字没被占用吗？"
 #: lsd/scripts/auth.lua
 msgid "User not found."
 msgstr "未找到用户。"
+
+#: lsd/scripts/auth.lua
+msgid "Account %(name) created."
+msgstr "账户 %(name) 已创建。"
+
+#: lsd/scripts/auth.lua
+msgid "Account %(name) deleted."
+msgstr "账户 %(name) 已删除。"
+
+#: lsd/scripts/auth.lua
+msgid "Password of %(name) changed."
+msgstr "%(name) 的密码已修改。"
 
 #: lsd/scripts/auth.lua
 msgid "Try logging in again in %(timeleft) s."
@@ -562,24 +581,24 @@ msgid "password"
 msgstr "密码"
 
 #: lsd/scripts/auth.lua
-msgctxt "command"
-msgid "Setup TOTP for your account."
-msgstr "为你的账户设置 TOTP。"
-
-#: lsd/scripts/auth.lua
 msgctxt "param"
 msgid "algorithm"
 msgstr "算法"
 
 #: lsd/scripts/auth.lua
 msgctxt "param"
-msgid "period"
-msgstr "周期"
+msgid "seconds per code"
+msgstr "每个验证码的秒数"
 
 #: lsd/scripts/auth.lua
 msgctxt "param"
 msgid "digits"
 msgstr "位数"
+
+#: lsd/scripts/auth.lua
+msgctxt "command"
+msgid "Setup TOTP for your account."
+msgstr "为你的账户设置 TOTP。"
 
 #: lsd/scripts/auth.lua
 msgctxt "command"
@@ -593,8 +612,21 @@ msgstr "完成你账户的 TOTP 设置。"
 
 #: lsd/scripts/auth.lua
 msgctxt "param"
-msgid "otp"
-msgstr "一次性验证码"
+msgid "code"
+msgstr "代码"
+
+#: lsd/scripts/auth.lua
+#: lsd/scripts/irc_console.lua
+msgctxt "param"
+msgid "account"
+msgstr "账户"
+
+#: lsd/scripts/auth.lua
+#: lsd/scripts/bans.lua
+#: lsd/scripts/command_caps.lua
+msgctxt "param"
+msgid "capability"
+msgstr "权限"
 
 #: lsd/scripts/auth.lua
 msgctxt "command"
@@ -602,17 +634,19 @@ msgid "Set an account's capabilities."
 msgstr "设置账户的权限。"
 
 #: lsd/scripts/auth.lua
-#: lsd/scripts/irc_console.lua
-msgctxt "param"
-msgid "user"
-msgstr "用户"
+msgctxt "command"
+msgid "Create an account, with its capabilities."
+msgstr "创建账户并设置其权限。"
 
 #: lsd/scripts/auth.lua
-#: lsd/scripts/bans.lua
-#: lsd/scripts/command_caps.lua
-msgctxt "param"
-msgid "caps"
-msgstr "权限"
+msgctxt "command"
+msgid "Set an account's password."
+msgstr "设置账户的密码。"
+
+#: lsd/scripts/auth.lua
+msgctxt "command"
+msgid "Delete an account."
+msgstr "删除账户。"
 
 #: lsd/scripts/auth.lua
 msgctxt "command"
@@ -626,8 +660,8 @@ msgstr "登录账户。"
 
 #: lsd/scripts/auth.lua
 msgctxt "command"
-msgid "Barge into an account."
-msgstr "强行进入一个账户。"
+msgid "Log in to an account without its password."
+msgstr "无需密码登录某个账户。"
 
 #: lsd/scripts/auth.lua
 msgctxt "command"
@@ -674,15 +708,15 @@ msgid "You must wait %(timeuntil) s to paint over the platform again."
 msgstr "你需要等待 %(timeuntil) 秒才能再次覆盖绘制平台。"
 
 #: lsd/scripts/babel_heaven.lua
-msgctxt "command"
-msgid "Paint an image on the babel platform."
-msgstr "在巴别平台上绘制图像。"
-
-#: lsd/scripts/babel_heaven.lua
 #: lsd/scripts/emote.lua
 msgctxt "param"
 msgid "image"
 msgstr "图片"
+
+#: lsd/scripts/babel_heaven.lua
+msgctxt "command"
+msgid "Paint an image on the babel platform."
+msgstr "在巴别平台上绘制图像。"
 
 #: lsd/scripts/babel_heaven.lua
 msgctxt "command"
@@ -749,6 +783,7 @@ msgid "Ban a naughty player."
 msgstr "封禁一名捣乱的玩家。"
 
 #: lsd/scripts/bans.lua
+#: lsd/scripts/time_limit.lua
 msgctxt "param"
 msgid "duration"
 msgstr "时长"
@@ -760,14 +795,14 @@ msgid "comment"
 msgstr "备注"
 
 #: lsd/scripts/bans.lua
+msgctxt "param"
+msgid "restriction"
+msgstr "限制"
+
+#: lsd/scripts/bans.lua
 msgctxt "command"
 msgid "Ban a naughty player with custom badcaps."
 msgstr "封禁一名捣乱的玩家，并指定自定义 badcaps。"
-
-#: lsd/scripts/bans.lua
-msgctxt "param"
-msgid "badcaps"
-msgstr "限制"
 
 #: lsd/scripts/bans.lua
 msgctxt "command"
@@ -782,8 +817,8 @@ msgstr "封禁一个捣乱的 IPv4 地址或 CIDR 范围。"
 #: lsd/scripts/bans.lua
 #: lsd/scripts/bans_aliases.lua
 msgctxt "param"
-msgid "range"
-msgstr "地址范围"
+msgid "address"
+msgstr "地址"
 
 #: lsd/scripts/bans.lua
 msgctxt "command"
@@ -948,9 +983,8 @@ msgstr "向管理人员发送消息。不解析参数。"
 #: lsd/scripts/command_admin.lua
 #: lsd/scripts/command_pm.lua
 #: lsd/scripts/command_say.lua
-#: lsd/scripts/command_who.lua
 msgctxt "param"
-msgid "msg"
+msgid "message"
 msgstr "消息"
 
 #: lsd/scripts/command_admin.lua
@@ -1042,6 +1076,11 @@ msgctxt "command"
 msgid "Print whatever a player's client claims to be."
 msgstr "显示玩家客户端自称的身份。"
 
+#: lsd/scripts/command_cmds.lua
+msgctxt "param"
+msgid "pattern"
+msgstr "模式"
+
 #: lsd/scripts/command_exec.lua
 msgctxt "command"
 msgid "Execute arbitrary lua. Does not parse arguments."
@@ -1056,24 +1095,24 @@ msgid "The current fog color is {r=%(r), g=%(g), b=%(b)} (%(hex))."
 msgstr "当前雾的颜色为 {r=%(r), g=%(g), b=%(b)}（%(hex)）。"
 
 #: lsd/scripts/command_fog.lua
+msgctxt "param"
+msgid "red"
+msgstr "红"
+
+#: lsd/scripts/command_fog.lua
+msgctxt "param"
+msgid "green"
+msgstr "绿"
+
+#: lsd/scripts/command_fog.lua
+msgctxt "param"
+msgid "blue"
+msgstr "蓝"
+
+#: lsd/scripts/command_fog.lua
 msgctxt "command"
 msgid "Get or set the fog color."
 msgstr "获取或设置雾的颜色。"
-
-#: lsd/scripts/command_fog.lua
-msgctxt "param"
-msgid "r"
-msgstr "r"
-
-#: lsd/scripts/command_fog.lua
-msgctxt "param"
-msgid "g"
-msgstr "g"
-
-#: lsd/scripts/command_fog.lua
-msgctxt "param"
-msgid "b"
-msgstr "b"
 
 #: lsd/scripts/command_ip.lua
 msgid "%(name): %(addr)"
@@ -1117,14 +1156,14 @@ msgid "Reload all registered modules."
 msgstr "重新加载所有已注册的模块。"
 
 #: lsd/scripts/command_modutils.lua
-msgctxt "param"
-msgid "module"
-msgstr "模块"
-
-#: lsd/scripts/command_modutils.lua
 msgctxt "command"
 msgid "Crusty listing of all loaded modules."
 msgstr "粗略列出所有已加载的模块。"
+
+#: lsd/scripts/command_modutils.lua
+msgctxt "param"
+msgid "module"
+msgstr "模块"
 
 #: lsd/scripts/command_modutils.lua
 msgctxt "command"
@@ -1204,33 +1243,38 @@ msgid "team should be one of 1, 2, 256, -1, spec, spectator, %(firstteam), %(sec
 msgstr "team 必须是以下之一：1, 2, 256, -1, spec, spectator, %(firstteam), %(secondteam)。"
 
 #: lsd/scripts/command_switch.lua
-msgctxt "command"
-msgid "Move a player (or you) to a different team."
-msgstr "将一名玩家（或你）移到另一支队伍。"
-
-#: lsd/scripts/command_switch.lua
 msgctxt "param"
 msgid "team"
 msgstr "队伍"
+
+#: lsd/scripts/command_switch.lua
+msgctxt "command"
+msgid "Move a player (or you) to a different team."
+msgstr "将一名玩家（或你）移到另一支队伍。"
 
 #: lsd/scripts/command_tp.lua
 msgid "You have gone nowhere successfully."
 msgstr "你成功地哪儿也没去。"
 
 #: lsd/scripts/command_tp.lua
+msgctxt "param"
+msgid "player to reach, or to move"
+msgstr "要前往或要移动的玩家"
+
+#: lsd/scripts/command_tp.lua
+msgctxt "param"
+msgid "player to reach"
+msgstr "要前往的玩家"
+
+#: lsd/scripts/command_tp.lua
 msgctxt "command"
 msgid "Teleport one player (or you) to a different player."
 msgstr "将一名玩家（或你）传送到另一名玩家处。"
 
-#: lsd/scripts/command_tp.lua
+#: lsd/scripts/command_ups.lua
 msgctxt "param"
-msgid "moveplayer"
-msgstr "要移动的玩家"
-
-#: lsd/scripts/command_tp.lua
-msgctxt "param"
-msgid "toplayer"
-msgstr "目标玩家"
+msgid "freq"
+msgstr "频率"
 
 #: lsd/scripts/command_version.lua
 msgid "Running %(server_name) commit %(commit)"
@@ -1379,14 +1423,14 @@ msgid "Unable to remove nick. Make sure the user exists and has a linked nicknam
 msgstr "无法移除昵称。请确认该用户存在且已关联昵称。"
 
 #: lsd/scripts/irc_console.lua
-msgctxt "command"
-msgid "Link an auth account to an IRC nick."
-msgstr "将认证账户关联到 IRC 昵称。"
-
-#: lsd/scripts/irc_console.lua
 msgctxt "param"
 msgid "nick"
 msgstr "昵称"
+
+#: lsd/scripts/irc_console.lua
+msgctxt "command"
+msgid "Link an auth account to an IRC nick."
+msgstr "将认证账户关联到 IRC 昵称。"
 
 #: lsd/scripts/irc_console.lua
 msgctxt "command"
@@ -1404,14 +1448,14 @@ msgid "List the default map queue."
 msgstr "列出默认地图队列。"
 
 #: lsd/scripts/map_queue.lua
+msgctxt "param"
+msgid "map"
+msgstr "地图"
+
+#: lsd/scripts/map_queue.lua
 msgctxt "command"
 msgid "Append a map to the temporary map queue."
 msgstr "将地图追加到临时地图队列。"
-
-#: lsd/scripts/map_queue.lua
-msgctxt "param"
-msgid "path"
-msgstr "路径"
 
 #: lsd/scripts/map_queue.lua
 msgctxt "command"
@@ -1477,6 +1521,36 @@ msgctxt "command"
 msgid "Select a box."
 msgstr "选择一个区域。"
 
+#: lsd/scripts/sel.lua
+msgctxt "param"
+msgid "x"
+msgstr "x"
+
+#: lsd/scripts/sel.lua
+msgctxt "param"
+msgid "y"
+msgstr "y"
+
+#: lsd/scripts/sel.lua
+msgctxt "param"
+msgid "z"
+msgstr "z"
+
+#: lsd/scripts/sel.lua
+msgctxt "command"
+msgid "Change selection noise."
+msgstr "更改选区噪声。"
+
+#: lsd/scripts/sel.lua
+msgctxt "param"
+msgid "noise"
+msgstr "噪点"
+
+#: lsd/scripts/sel.lua
+msgctxt "param"
+msgid "dist"
+msgstr "距离"
+
 #: lsd/scripts/setspawn.lua
 msgid "You'll now spawn at the default position."
 msgstr "你现在将在默认位置重生。"
@@ -1514,11 +1588,6 @@ msgstr "你需要 %(cap) 权限才能设置时间限制。"
 msgctxt "command"
 msgid "Print or set the time remaining until the game ends."
 msgstr "显示或设置距离游戏结束的剩余时间。"
-
-#: lsd/scripts/time_limit.lua
-msgctxt "param"
-msgid "new_time"
-msgstr "新时间"
 
 #: lsd/scripts/toggles.lua
 msgid "Added %(cap) to %(name)"

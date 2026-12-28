@@ -7,7 +7,10 @@
 -- dev/l10n.lua extracts every desc = "..." under. /apropos therefore
 -- searches what the player reads. Re-apply onto upstream's copy after
 -- dev/bump-lsd.sh (see catalog/overrides/README).
+-- (lsd-docker, PATCHED) params: /help is completed with the commands the
+-- player is shown (docs/developing.md).
 local mod = init_mod();
+local sets = require "command_sets";
 
 getcfg("cmds_pagesize", 5);
 
@@ -111,7 +114,7 @@ function cmd.func(pid, argv)
 end
 register_command(cmd, mod);
 
-local cmd = {name="apropos", fakepid=true, usage="pattern", desc="Filter through the list of commands. Does not parse arguments."};
+local cmd = {name="apropos", fakepid=true, usage="text", desc="Filter through the list of commands. Does not parse arguments."};
 function cmd.func(pid, argv, msg)
 	local pattern = string.sub(msg, 9);
 	local list = gen_cmdlist(pid);
@@ -127,7 +130,9 @@ end
 register_command(cmd, mod);
 
 -- TODO: should /help display usage for unseen commands? their existence can be confirmed by just attempting to run it, but /help denies it
-local cmd = {name={"help", "man"}, fakepid=true, usage="command", desc="Display the invocation and description of a command."};
+local cmd = {name={"help", "man"}, fakepid=true, usage="[command]",
+             params={{name="command", type="choice", choices=sets.commands, optional=true}},
+             desc="Display the invocation and description of a command."};
 function cmd.func(pid, argv)
 	local val = commands.help;
 

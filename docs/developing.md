@@ -17,7 +17,7 @@ dev/demo-clean.sh           # the demo gone: container, volume, image
 |---|---|
 | `lsd/` | upstream LSd, a pristine submodule |
 | `bot/` | the bot engine, the submodule [aos-bots](https://github.com/Fran6nd/aos-bots) (optional: not checked out, the image has no engine and the Lua bots still play) |
-| `catalog/core/` | `catalog.lua` (the classes, load order), `settings_format.lua` (the one parser), `lib_server` |
+| `catalog/core/` | `catalog.lua` (the classes, load order), `settings_format.lua` (the one parser), `lib_server`, `command_sets.lua` (the sets of values commands share) |
 | `catalog/<category>/` | the scripts |
 | `catalog/overrides/` | patched upstream modules (`sel.lua`, pending upstream) |
 | `image/` | `config.lua`, the entrypoint/supervisor, `lsdctl`, `update` |
@@ -59,10 +59,12 @@ of values -- the command declares in `params`, which then replaces the
 reading of `usage` (`/help` still prints `usage`):
 
 ```lua
-local cmd = {name = "chunk", usage = "box|sphere <perm> [x y z]", desc = "...",
+local sets = require "command_sets";
+local cmd = {name = "chunk", usage = "box|sphere <map> <text> [x y z]", desc = "...",
 	params = {
 		{name = "shape", type = "choice", choices = {"box", "sphere"}},
-		{name = "permission"},                          -- text
+		{name = "map", type = "choice", choices = sets.maps},
+		{name = "comment"},                             -- text
 		{name = "corner", type = "block", optional = true},
 	}};
 register_command(cmd, mod);
@@ -70,11 +72,36 @@ register_command(cmd, mod);
 
 | field | |
 |---|---|
-| `name` | what a prompt calls it, in English; `dev/l10n.lua` puts it in the script's template, in the `param` context |
+| `name` | what a prompt calls it: what to type, in plain English words (`reward`, `player`, `duration`); `dev/l10n.lua` puts it in the script's template, in the `param` context |
 | `type` | `text` (the default), `player`, `choice`, `block` (`x y z`, a block), `point` (`x y z`, a point in the world), `ray` (`x y z dx dy dz`) |
-| `choices` | for a `choice`: its values, never translated; or a function returning them, for a set known only on the running server (`/lang`: the languages installed) |
+| `choices` | for a `choice`: its values, never translated; or a function given the player's id and returning them, for a set known only on the running server (`/lang`: the languages installed) or that is the player's own (`/reward`: those he holds) |
+| `caps` | the capability this argument needs when its command does not (`/kill` is everybody's, `/kill <player>` an admin's): it is told, with those after it, only to who has it |
 | `optional` | the command runs without it, and without those after it |
 | `secret` | masked as it is typed; every argument of a `sensitive` command is |
+
+Text gives a player nothing but its name, so where the server knows what
+it will accept, that is a choice. A `choices` function answers:
+
+- a list: the values, in the order they are offered. One a client cannot be
+  sent (a `"` or `\` in it) is left out;
+- `nil`: they cannot be told, so the argument is text. More than 200
+  (`MAX_CHOICES`) is text too;
+- `{}`: there is nothing to give, so the argument is not told, nor are
+  those after it (`/reward` with no reward held).
+
+It is asked each time the player's list is worked out, never per tick, so
+it must be cheap. The script that owns the set says when it has changed,
+and only then: `command_completion_refresh(pid)`, or with no `pid` for
+everybody, where that function is there. What reaches a client is the
+commands whose description differs. A set read from a folder (maps,
+images) has nobody to say so: it is read again with the next change, for
+the maps at the latest when the map changes.
+
+The sets several commands take are in `catalog/core/command_sets.lua`
+(`on_off`, `maps`, `commands`, `modules`, `installed_modules`, `accounts`,
+`caps`, `badcaps`, and `files(dir, suffix)` to make one); a set of one
+command is written with it. LSd's own commands declare theirs in
+`patches/lsd/0006-command-params.patch`, or in their override.
 
 The description only guides the player: the command still gets what was
 typed and checks it. A command that refuses some players in a way of its

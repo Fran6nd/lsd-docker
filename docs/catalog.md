@@ -841,7 +841,13 @@ client the `/commands` its player may run now, with their help and what
 each takes, so it can complete them as they are typed. Every new server
 has it, it has no settings, and it follows by itself: a login adds the
 commands it gives and a logout takes them away, a module loaded or
-unloaded changes its own, and `/lang` re-sends the help. What a player is
+unloaded changes its own, and `/lang` re-sends the help. Where the server
+knows what an argument may be, the client is given the list to offer, and
+it is the player's own: `/reward` and `/inv` list what he holds, `/answer`
+the answers to the question put to him, `/callout` the gamemode's, `/help`
+the commands he has, and an admin's `/loadmap`, `/unbanmap`, `/load`,
+`/switch` or `/userdel` the maps, banned maps, modules, teams and accounts
+there are (up to 200; more, and it is typed). What a player is
 told of is what `/help` shows them. How a script says what its command
 takes is in [Developing](developing.md#what-a-command-takes).
 

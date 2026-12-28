@@ -33,14 +33,14 @@ msgid "List the maps banned from this server, and why."
 msgstr "Lister les cartes bannies de ce serveur, et pourquoi."
 
 #: catalog/tools/map_bans/map_bans.lua
-msgctxt "command"
-msgid "Ban a map from this server: the one playing, with no name (and move on)."
-msgstr "Bannir une carte de ce serveur : celle en cours, sans nom (et passer à la suivante)."
-
-#: catalog/tools/map_bans/map_bans.lua
 msgctxt "param"
 msgid "map"
 msgstr "carte"
+
+#: catalog/tools/map_bans/map_bans.lua
+msgctxt "command"
+msgid "Ban a map from this server: the one playing, with no name (and move on)."
+msgstr "Bannir une carte de ce serveur : celle en cours, sans nom (et passer à la suivante)."
 
 #: catalog/tools/map_bans/map_bans.lua
 msgctxt "command"

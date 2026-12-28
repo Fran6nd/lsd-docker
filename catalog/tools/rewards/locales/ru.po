@@ -81,8 +81,8 @@ msgstr "У тебя нет предмета «%(what)»: награды дают
 
 #: catalog/tools/rewards/lib_rewards.lua
 msgctxt "param"
-msgid "name"
-msgstr "имя"
+msgid "reward"
+msgstr "награда"
 
 #: catalog/tools/rewards/lib_rewards.lua
 msgctxt "param"

@@ -1,8 +1,9 @@
 -- command_description.lua -- What a command is called and what it takes
 -- Copyright (C) 2026 Fran6nd. GPL-3.0-or-later; see LICENSE.
 --
--- Pure Lua, no server API: lib_command_completion sends what this says of
--- a command, and dev/l10n.lua asks it for the param names to translate.
+-- lib_command_completion sends what this says of a command, and
+-- dev/l10n.lua, with no server around, asks it for the param names to
+-- translate: only a param's `caps` and `choices` reach the server.
 --
 -- A command registered with commands.lua says what it takes in one of two
 -- ways:
@@ -17,18 +18,34 @@
 --
 --     type is text (the default), player, choice, block (x y z), point
 --     (x y z) or ray (x y z dx dy dz); optional and secret are flags.
---     choices is the list, or a function giving it, for a set the script
---     knows only as it runs (the languages installed). The
---     name is English, translated by the script's locales/<lang>.po in
---     the "param" context.
+--     The name is English, translated by the script's locales/<lang>.po
+--     in the "param" context. The sets commands share are
+--     catalog/core/command_sets.lua's.
+--
+--     choices is the list, or a function(pid) giving it, for a set known
+--     only as the server runs (the languages installed) or that is the
+--     player's own (what he holds). It answers nil when it cannot tell,
+--     and such a param is text, as is one with more than MAX_CHOICES. An
+--     empty set is a param nothing can be given to: it is not told, nor
+--     are those after it.
+--
+--     caps is the capability a param needs when its command does not
+--     (/kill is everybody's, /kill <player> an admin's): it is told, with
+--     those after it, only to who has it.
 --
 --   usage    else, the text /help prints, read by parse_usage below. It
 --     is enough for most commands; params is for what it cannot say, a
 --     position above all: "x y z" may be a block, a point, or an offset.
+local chat_string = require "chat_string";
 local D = {};
 
 -- The values of the protocol's Type field (command-completion.md "Types")
 D.TYPES = {text = 0, player = 1, choice = 2, block = 3, point = 4, ray = 5};
+
+-- The most values a choice from a function is told with; past it the param
+-- is text. At a map's or an account's usual length (under 40 bytes) that
+-- many still fit one 8 KiB packet.
+D.MAX_CHOICES = 200;
 
 -- The words of a usage that say more than "some text". Each of the first
 -- is read with get_arg_pid by every command that has it.
@@ -106,10 +123,28 @@ local function required_first(params)
 	for i, p in ipairs(params) do p.optional = i > required; end
 end
 
--- The params of a command, declared or read from its usage, each complete:
--- {name=, type=, optional=, secret=, choices=}. Raises (level 0) on a
--- declaration that could not be sent.
-function D.params(cmd)
+-- servers read these two differently (spec "Names")
+local UNSENDABLE = "[\"\\]";
+
+-- What a param's function says it takes for this player: a list, or nil
+-- for text. The values are names from outside (files, accounts, teams):
+-- one that cannot be sent is left out, and may still be typed.
+local function choices_now(p, pid)
+	local set = p.choices(pid);
+	if (set == nil) then return nil; end
+	local list = {};
+	for _, c in ipairs(set) do
+		if (c ~= "" and chat_string.encode(c) and not string.find(c, UNSENDABLE)) then
+			list[#list+1] = c;
+		end
+	end
+	return #list <= D.MAX_CHOICES and list or nil;
+end
+
+-- The params of a command as they are for `pid`, declared or read from its
+-- usage, each complete: {name=, type=, optional=, secret=, choices=}.
+-- Raises (level 0) on a declaration that could not be sent.
+function D.params(cmd, pid)
 	local params = {};
 
 	if (cmd.params == nil) then
@@ -126,12 +161,15 @@ function D.params(cmd)
 			if ((kind == "choice") ~= (p.choices ~= nil)) then
 				error("param " .. p.name .. ": choices go with type = \"choice\"", 0);
 			end
-			-- a set only the running server knows is asked for now
+			if (p.caps ~= nil and not has_cap(pid, p.caps)) then break; end
 			local choices = p.choices;
-			if (type(choices) == "function") then choices = choices(); end
-			-- servers read these two differently (spec "Names")
+			if (type(choices) == "function") then
+				choices = choices_now(p, pid);
+				if (choices == nil) then kind = "text"; end
+				if (choices ~= nil and #choices == 0) then break; end
+			end
 			for _, c in ipairs(choices or {}) do
-				if (string.find(c, "[\"\\]")) then
+				if (string.find(c, UNSENDABLE)) then
 					error(string.format("param %s: %q cannot be a choice", p.name, c), 0);
 				end
 			end
@@ -164,12 +202,12 @@ local function names_of(cmd, registry)
 	return names;
 end
 
--- A command as a client is told of it, the one description of it: names
--- ({} when nothing typed reaches it), help and params. The help and the
--- params' names are the English the scripts are written in.
-function D.describe(cmd, registry)
+-- A command as the client of `pid` is told of it, the one description of
+-- it: names ({} when nothing typed reaches it), help and params. The help
+-- and the params' names are the English the scripts are written in.
+function D.describe(cmd, registry, pid)
 	return {names = names_of(cmd, registry), help = cmd.desc or "",
-		params = D.params(cmd)};
+		params = D.params(cmd, pid)};
 end
 
 -- The lib_l10n message of a param's name, in the "param" context. A

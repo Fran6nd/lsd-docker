@@ -148,19 +148,19 @@ msgid "editor: save failed -- see the server log (is maps/ writable?)."
 msgstr "editor: falló el guardado; mira el registro del servidor (¿se puede escribir en maps/?)."
 
 #: catalog/gamemodes/editor/editor.lua
-msgctxt "command"
-msgid "Place a component; /place alone lists them, /place <c> shows help."
-msgstr "Colocar un componente; /place solo los lista, /place <c> muestra la ayuda."
-
-#: catalog/gamemodes/editor/editor.lua
 msgctxt "param"
 msgid "component"
 msgstr "componente"
 
 #: catalog/gamemodes/editor/editor.lua
 msgctxt "param"
-msgid "args"
-msgstr "argumentos"
+msgid "direction"
+msgstr "dirección"
+
+#: catalog/gamemodes/editor/editor.lua
+msgctxt "command"
+msgid "Place a component; /place alone lists them, /place <c> shows help."
+msgstr "Colocar un componente; /place solo los lista, /place <c> muestra la ayuda."
 
 #: catalog/gamemodes/editor/editor.lua
 msgctxt "param"
@@ -246,6 +246,11 @@ msgstr "Listar las zonas de autorización."
 msgctxt "command"
 msgid "Who may edit blocks outside every chunk."
 msgstr "Quién puede editar los bloques fuera de toda zona."
+
+#: catalog/gamemodes/editor/editor.lua
+msgctxt "param"
+msgid "state"
+msgstr "estado"
 
 #: catalog/gamemodes/editor/editor.lua
 msgctxt "command"
