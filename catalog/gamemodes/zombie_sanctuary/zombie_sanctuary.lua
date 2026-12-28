@@ -179,7 +179,7 @@ local function lay_sanctuary()
 		return math.max(math.ceil(clear), math.min(MAP_SIZE - math.ceil(clear), math.floor(at)));
 	end
 	home = {x = fit(tent.x), y = fit(tent.y), r = r, clear = clear};
-	local began, n = os.clock(), 0;
+	local n = 0;
 	bdestroy_session(function()
 		each_column(clear, function(x, y) n = n + open_column(x, y, FLOOR); end);
 		for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do n = n + cut_way(d[1], d[2]); end
@@ -187,8 +187,7 @@ local function lay_sanctuary()
 	paint_floor(clear, CLEAR_COLOR);
 	paint_floor(r, SAFE_COLOR);
 	move_tent(SURVIVORS, {x = home.x, y = home.y, z = FLOOR});
-	log("zombie_sanctuary: the sanctuary is at %d, %d: %d blocks cleared in %.0f ms", home.x, home.y, n,
-		1000 * (os.clock() - began));
+	log("zombie_sanctuary: the sanctuary is at %d, %d: %d blocks cleared", home.x, home.y, n);
 end
 
 -- WHERE A CRATE MAY BE: the floors a survivor walks to from the sanctuary and
@@ -199,7 +198,6 @@ end
 local CRATE_GRID = 4;
 local crate_places = {};
 local function find_crate_places()
-	local began = os.clock();
 	crate_places = {};
 	walk_land({x = home.x, y = home.y, z = FLOOR}, {x0 = 1, y0 = 1, x1 = MAP_SIZE - 2, y1 = MAP_SIZE - 2}, function(x, y, z)
 		if (x % CRATE_GRID == 0 and y % CRATE_GRID == 0 and z < SEA and not in_disc(x, y, home.clear)) then
@@ -209,8 +207,8 @@ local function find_crate_places()
 	end, true);
 	table.sort(crate_places, function(a, b) return a.d < b.d; end);
 	local n = #crate_places;
-	log("zombie_sanctuary: %d places for a crate, up to %.0f blocks away, found in %.0f ms", n,
-		n > 0 and crate_places[n].d or 0, 1000 * (os.clock() - began));
+	log("zombie_sanctuary: %d places for a crate, up to %.0f blocks away", n,
+		n > 0 and crate_places[n].d or 0);
 end
 
 -- The last thing before the core ends the load: the tents are where the
