@@ -41,6 +41,9 @@
 --   the end         the last wave won, the survivors win; no life left, the
 --                   zombies do. The points decide nothing.
 --
+-- The wave's zombies appear round the crate while it lies, and round the
+-- survivors while one of them carries it.
+--
 -- The survivors' bots are of the tree survivor.bt: they fetch the crate and
 -- go with its carrier. The zombies, with nobody they know of -- all dead,
 -- hidden, or in the sanctuary -- wait round the crate.
@@ -53,8 +56,8 @@ require "lib_bulk_destroy";
 getcfg("zombie_sanctuary_waves", 10, "Waves of zombies, each with a crate to bring home. Read as a map begins.");
 getcfg("zombie_sanctuary_wave_secs", 240, "Seconds the survivors have to bring a wave's crate to the sanctuary.");
 getcfg("zombie_sanctuary_lives", 3, "Waves the survivors may lose (the time up, or all of them dead at once): the last one lost, the zombies win.");
-getcfg("zombie_sanctuary_run", 64, "Blocks from the sanctuary to the first wave's crate.");
-getcfg("zombie_sanctuary_run_growth", 24, "Blocks farther each wave's crate is than the one before's (as far as the land goes).");
+getcfg("zombie_sanctuary_run", 160, "Blocks from the sanctuary to the first wave's crate.");
+getcfg("zombie_sanctuary_run_growth", 16, "Blocks farther each wave's crate is than the one before's (as far as the land goes).");
 getcfg("zombie_sanctuary_size", 16, "Blocks across of the sanctuary, the safe disc at the foot of the map where the survivors' tent was (6 at least, to hold the tent). Read as a map begins.");
 getcfg("zombie_sanctuary_margin", 8, "Blocks kept clear, up to the sky, round the sanctuary, where nobody builds: water, but for a dry shore two blocks wide at its edge and the four ways out. Read as a map begins.");
 
@@ -425,6 +428,12 @@ local RUN = {
 	out_msg = out_msg,
 	may_carry = function(pid) return game.phase == "wave" and get_team(pid) == SURVIVORS; end,
 	keep_off = function(pos) return in_disc(pos.x, pos.y, home.clear); end,
+	-- round the crate as long as it lies, to be there when it is come for;
+	-- once somebody has it, round the survivors: the way home is not empty
+	rise_near = function()
+		local crate = get_intelloc()[CRATE];
+		return game.phase == "wave" and type(crate) ~= "number" and crate or nil;
+	end,
 	welcome = function(pid)
 		l10n_send_chat(pid, welcome_msg, {waves = game.waves});
 	end,

@@ -58,6 +58,12 @@ local levels = true;
 for _, pid in ipairs(zombies()) do levels = levels and level_of[pid] == 1; end
 check(levels, "at level 1: nine waves under the last one's, zombie_level (10)");
 check(get_spawn_time(zombies()[1]) == 0, "the core respawns none of them: the wave does");
+local function round_crate(pids)      -- the farthest of them from where it lies
+	local far = 0;
+	for _, pid in ipairs(pids) do far = math.max(far, flat(at_pid[pid], intel[2])); end
+	return far;
+end
+check(round_crate(zombies()) <= 33, "all of them round the crate");
 local first = zombies()[1];
 kill(first, 0, 0);
 step(1);
@@ -69,7 +75,8 @@ for _ = 1, 15 do
 	run(4);
 end
 check(#zombies() == 10 and crate_out(), "150 killed: they keep coming, no wave is won by killing");
-check(crate_dist() >= 64 and crate_dist() <= 64 + 32 and intel[2].z == 50, "the crate lies on the land, 64 blocks and a bit from the sanctuary");
+check(round_crate(zombies()) <= 33, "round the crate again, as long as it lies");
+check(crate_dist() >= 160 and crate_dist() <= 160 + 32 and intel[2].z == 50, "the crate lies on the land, 160 blocks and a bit from the sanctuary");
 pickup_intel(zombies()[1]);
 check(type(intel[1]) == "table" and type(intel[2]) == "table", "no zombie picks an intel up");
 local far_off = intel[2];
@@ -77,9 +84,20 @@ person(1); at_pid[1] = AWAY;
 take(1);
 check(intel[2] == 1, "a survivor who walks over it carries it");
 at_pid[1] = AWAY;
+local lay, by_crate, by_men = far_off, 0, 0;
+for _ = 1, 100 do
+	local p = get_spawn_position(first);
+	if (flat(p, lay) <= 33) then by_crate = by_crate + 1; end
+	if (flat(p, AWAY) <= 161 or flat(p, HOME) <= 161) then by_men = by_men + 1; end
+end
+check(by_men == 100 and by_crate < 30, "carried, they appear round the survivors");
 reset();
 kill(1, 0, zombies()[1]);
 check(type(intel[2]) == "table" and flat(intel[2], AWAY) < 1 and intel[2].z == 50, "its carrier dead, it lies where he fell");
+local open_was = bot_can_see;
+bot_can_see = function() return false; end
+check(flat(get_spawn_position(first), AWAY) <= 33, "and round it there once more, if nobody sees them");
+bot_can_see = open_was;
 check(told(1, "You are out until"), "and he is told he is out until the wave's end");
 run(60);
 check(not players[1].alive and flat(intel[2], AWAY) < 1, "out he is, however long, and there it stays");
@@ -111,7 +129,7 @@ run(11);
 check(told(PID_BROADCAST, "Wave 2 of 10 in 10 s"), "its last 10 s are told");
 check(told(PID_BROADCAST, "Wave 2 of 10: the crate is at") and players[1].alive, "wave 2, whoever died in the break in it");
 check(#zombies() == 13 and level_of[zombies()[1]] == 2, "three zombies more at once, a level higher, those there already too");
-check(crate_dist() >= 88 and crate_dist() <= 88 + 32, "the crate 24 blocks farther (" .. math.floor(crate_dist()) .. ")");
+check(crate_dist() >= 176 and crate_dist() <= 176 + 32, "the crate 16 blocks farther (" .. math.floor(crate_dist()) .. ")");
 for wave = 3, 5 do bring(0); run(27); end
 check(#zombies() == 20, "wave 5: zombie_zombies is the most at once");
 zombie_zombies, zombie_level = 5, 3;
@@ -269,16 +287,18 @@ end
 check(mesa == 0 and over_sea == 0, "never where nobody walks up to: a mesa, a coast of cliffs");
 check(shore > 0, "but a beach across the sea is walked to");
 check(wet == 0 and near == 0, "never in the water, nor in the clearing");
-zombie_sanctuary_run, zombie_sanctuary_run_growth = 64, 24;
+zombie_sanctuary_run, zombie_sanctuary_run_growth = 160, 16;
 T.land = flat_was;
 bot_can_see = function(_, pos) return pos.x < 200; end
 local open = 0;
+zombie_sanctuary_run = 64;       -- nearer than the fog
 for _ = 1, 12 do
 	new_map(0);
 	run(2);
 	if (intel[2].x < 200) then open = open + 1; end
 end
 check(open == 0, "out of the survivors' sight");
+zombie_sanctuary_run = 160;
 bot_can_see = function() return true; end
 T.land = function() return false; end
 new_map(0);

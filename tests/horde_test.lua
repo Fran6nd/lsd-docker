@@ -16,6 +16,9 @@ local check, players, bots, core, names, made, removed, settings, spawned, tools
 	T.commands, T.at_pid, T.grenades, T.speaks, T.connect, T.person, T.reset, T.told, T.last_core, T.step,
 	T.on_team, T.flat, T.told_of;
 zombie_basic_waves = 0;
+local rules;               -- the game's, as the mode gives them
+local play = horde.play;
+function horde.play(r) rules = r; return play(r); end
 T.load("zombie_basic");
 
 check(team_balance_max_diff == math.huge, "team_balance is told a horde is not an imbalance");
@@ -265,6 +268,32 @@ for _, p in ipairs(draw(300)) do
 	end
 end
 check(seen == 0, "hidden from every survivor, not only the nearest");
+-- by the rules, round a place: here one past everybody's fog; then one a
+-- survivor stands at
+local place = {x = 450.5, y = 420.5, z = 50};
+rules.rise_near = function() return place; end
+local far_off, columns = 0, {};
+for _, p in ipairs(draw(200)) do
+	if (flat(p, place) > 33) then far_off = far_off + 1; end
+	columns[p.x .. " " .. p.y] = true;
+end
+different = 0;
+for _ in pairs(columns) do different = different + 1; end
+check(far_off == 0 and different > 150, "where the rules name a place, round it, another each time");
+place = at_pid[2];
+seen, near = 0, 0;
+for _, p in ipairs(draw(200)) do
+	for _, pid in ipairs{0, 2} do
+		if (flat(p, at_pid[pid]) < 32) then near = near + 1; end
+		if (flat(p, at_pid[pid]) < 128 and clear(at_pid[pid], p)) then seen = seen + 1; end
+	end
+end
+check(near == 0 and seen == 0, "but not where a survivor stands there: hidden from him, and no nearer than ever");
+place = nil;
+far_off = 0;
+for _, p in ipairs(draw(100)) do if (flat(p, {x = 450.5, y = 420.5}) > 33) then far_off = far_off + 1; end end
+check(far_off > 50, "and with none named, round the survivors");
+rules.rise_near = nil;
 wall = false;
 bot_can_see = function() return true; end
 check(draw(20)[20] ~= nil, "on open land there is always a place");

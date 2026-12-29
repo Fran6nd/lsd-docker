@@ -417,9 +417,14 @@ the map, and they fetch it through the zombies and bring it home.
 - **The crate** is an intel: shown on the map, picked up by walking over it,
   dropped where its carrier dies (or by `/drop`), and there it stays. Each
   wave puts it on dry land that can be walked to from the sanctuary and
-  back, out of every survivor's sight, `zombie_sanctuary_run` blocks (64) from the
-  sanctuary and up to 32 more, and `zombie_sanctuary_run_growth` (24) farther each
-  wave, as far as the land goes. Its square of the map is told to all.
+  back, out of every survivor's sight, `zombie_sanctuary_run` blocks (160) from the
+  sanctuary and up to 32 more, and `zombie_sanctuary_run_growth` (16) farther each
+  wave, as far as the land goes: past what a client draws (128 blocks). Its
+  square of the map is told to all.
+- **The zombies** of a wave appear round the crate, within 32 blocks of it,
+  and so does each one sent after them as long as it lies; once somebody
+  carries it they appear round the survivors. Out of sight and 32 blocks from
+  any survivor either way.
 - **A wave** lasts until the crate is home, or lost.
 - **Won**: the crate is carried into the sanctuary. Everybody is restocked
   and healed, the dead are back.
@@ -515,9 +520,9 @@ man on what is protected.
 A zombie does not come from a tent: each time it appears somewhere else
 round a living survivor, 32 to 160 blocks from him, on land, where no
 survivor sees it whichever way he looks (blocks between them, or past the
-fog). A zombie knows where every living survivor is (the engine's setting
-`knows`): it needs no sight of him to come, walls and the dark do not hide
-him.
+fog); in the sanctuary's game round the crate, while it lies. A zombie knows
+where every living survivor is (the engine's setting `knows`): it needs no
+sight of him to come, walls and the dark do not hide him.
 
 A kill of a
 zombie is `zombie_zombie_points` (1) for the survivors' team, a kill of

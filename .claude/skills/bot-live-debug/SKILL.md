@@ -514,6 +514,7 @@ over many seeds. A new place players are safe on is a new scene there:
     build/bin/hordegames -n 1 -v "tower 3x3"   # every 2 s, what the horde runs
     build/bin/hordegames -o                    # zombie_dig off: he must be safe
     build/bin/hordegames -m                    # zombie_sanctuary's run: survivor bots fetch the crate home
+    build/bin/hordegames -m -d 64,24 -r men    # the same, the crate at 64 and 24 more a wave, zombies up round the people
 
 A MAN CAMPING FAR OFF, SHOOTING A TEAM DOWN (the owner, babel, 2026-12-09:
 "when I camp 90 meters away ... they never fire back") is

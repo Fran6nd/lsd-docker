@@ -16,6 +16,8 @@
 --     tick(now)             every tick, until it is won
 --     second(now)           every second, until it is won
 --     keep_off(pos)         true where no zombie may appear
+--     rise_near()           what the zombies appear round now, a position;
+--                           nil, or without it: the living survivors
 --     may_carry(pid)        true for who may pick an intel up now; without it,
 --                           nobody
 --   and a game of waves:
@@ -53,7 +55,7 @@
 -- arm's length and the spade.
 --
 -- WHERE THEY COME FROM. Not their tent: anywhere round the living
--- survivors that none of them sees, another place each time
+-- survivors, or round what the rules name, that none of them sees, another place each time
 -- (get_spawn_position, below). They need not see anybody to come: a
 -- zombie KNOWS where every living survivor is, whatever it faces, through
 -- walls and in the dark (the engine's setting `knows`).
@@ -200,10 +202,13 @@ end
 -- one of them -- past the client's fog, or with blocks between his eyes
 -- and the whole of the zombie, whichever way he looks: he may turn round.
 -- On a map too open for that, the farthest of the places drawn. With
--- nobody alive to come for, anywhere on the map.
+-- nobody alive to come for, anywhere on the map. Where the rules name a
+-- place (rise_near), RISE_ROUND from it at most, by the same conditions;
+-- with no such column in RISE_DRAWS, round the survivors after all.
 local SPAWN_NEAR, SPAWN_FAR = 32, 160;
+local RISE_ROUND = 32;
 local FOG = 128;             -- what a client draws, in blocks across the ground
-local SPAWN_DRAWS = 64;
+local SPAWN_DRAWS, RISE_DRAWS = 64, 32;
 local MAP_SIZE = 512;
 local SEA = 63;
 local EYE = 2.251;           -- a standing man's eye over his floor
@@ -242,21 +247,28 @@ local function living_survivors()
 	return list;
 end
 
-local function draw_column(at)
+-- a column from near to far blocks from `at`; without it, any of the map's
+local function draw_column(at, near, far)
 	if (at == nil) then
 		return math.random(0, MAP_SIZE - 1), math.random(0, MAP_SIZE - 1);
 	end
 	local angle = math.random() * 2 * math.pi;
-	local far = SPAWN_NEAR + math.random() * (SPAWN_FAR - SPAWN_NEAR);
+	far = near + math.random() * (far - near);
 	return at.x + far * math.cos(angle), at.y + far * math.sin(angle);
 end
 
 local function hidden_place()
 	local people = living_survivors();
+	local place = rules.rise_near ~= nil and rules.rise_near() or nil;
 	local best, best_near;
-	for _ = 1, SPAWN_DRAWS do
-		local around = people[math.random(math.max(1, #people))];
-		local pos = stand_on(draw_column(around ~= nil and get_position(around) or nil));
+	for draw = place ~= nil and 1 - RISE_DRAWS or 1, SPAWN_DRAWS do
+		local pos;
+		if (draw <= 0) then
+			pos = stand_on(draw_column(place, 0, RISE_ROUND));
+		else
+			local around = people[math.random(math.max(1, #people))];
+			pos = stand_on(draw_column(around ~= nil and get_position(around) or nil, SPAWN_NEAR, SPAWN_FAR));
+		end
 		if (pos ~= nil and not (rules.keep_off ~= nil and rules.keep_off(pos))) then
 			local near, seen = math.huge, false;
 			for _, pid in ipairs(people) do
