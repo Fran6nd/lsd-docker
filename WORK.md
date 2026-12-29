@@ -112,7 +112,7 @@ DONE (commit), BLOCKED (on what).
 | 68 | LSd submodule to upstream master ad79c1a (owner, 27 Dec: "then update lsd submodule"): six commits, the five patches apply; dev/test.sh and dev/smoke.sh on a scratch copy first | DONE (4198b3d; dev/test.sh and dev/smoke.sh exit 0 on master with it) |
 | 69 | `lsdctl install <gamemode>` switches to it (owner, 28 Dec: "installing a gamemode to a server must replac epreexisitng one") | DONE (6f805ce) |
 | 70 | Zombie is two gamemodes (owner, 28 Dec: "restore old zombie script under zombie_basic, (waves but no sanctuary) and new one will be zombie_hold_sancuary or idk the name"; answered: basic = waves, no sanctuary; the second = the supply run only; an existing `zombie` server lands on the sanctuary one). Decided: ids `zombie_basic` (waves 0 = the old classic game) and `zombie_sanctuary` (item 63's run), what both share once in a library, `zombie` migrated by lsdctl. Also "on zombie players should spawn in sanctuary": on the branch the fallback to tentspawns is gone (measured on 2026.12.27.2, flat map: 300 draws, 0 outside; the miss is the fallback when the square has no floor) | DONE (f35f8ce; the agent's dev/test.sh, Mac, Alpine and dev/smoke.sh exit 0 on the final tree; a live scripted run of each mode; not played by a person, zombie_basic's difficulty not judged) |
-| 71 | Babel on HaLongBabel (owner, 28 Dec: "bots are having a bad time solving map HaLongBabel"; "some bots are not moving on tops, there are multiple cliffs between spawn and babebl platform, some bot spawn at bottom, some spawn on top, they never get a quick route to paltform"). Measured (babelgames -n 8 -g mix -m, the mode's own stairs): 0 of 16 teams a whole stair, team 1 lays 0 blocks, "no route" 4.4 men at once; the tent is at the foot of a mesa 55 high, a pillar, a sea channel | DOING (agent, .claude/worktrees/struct; map and run in the scratchpad's halong/) |
+| 71 | Babel on HaLongBabel (owner, 28 Dec: "bots are having a bad time solving map HaLongBabel"; "some bots are not moving on tops, there are multiple cliffs between spawn and babebl platform, some bot spawn at bottom, some spawn on top, they never get a quick route to paltform"). Measured (babelgames -n 8 -g mix -m, the mode's own stairs): 0 of 16 teams a whole stair, team 1 lays 0 blocks, "no route" 4.4 men at once; the tent is at the foot of a mesa 55 high, a pillar, a sea channel | (1) where a stair starts: DONE (2e79aa0, tools 5e3ff18, engine 62a7a0e); digging not built (a run lies in the team's own protected area); (2) men cut off above or below a whole stair: DOING (agent, .claude/worktrees/struct) |
 | 72 | zombie_sanctuary (owner, 29 Dec: "water should be around sanctuary, and flag must spawn with zombies around it far from spawn"): (1) a ring of water round the dry disc, the clearing its place; (2) the crate far out, the wave's zombies put out round it. Two fixes, numbers proposed by the agent with hordegames before/after | (1) DONE (ba9cacc; engine 095eb2b, 2a97c59), four dry ways cross the water: for the owner to judge; (2) DOING (agent, .claude/worktrees/zs) |
 
 ## Log
@@ -1755,3 +1755,16 @@ DONE (commit), BLOCKED (on what).
   were up to 1.4 s inside). Mac suite 0, dev/test.sh 0, smoke 0 (agent);
   not seen live, not run on x86. The Alpine suite is now run once before a
   release only (owner). Nothing pushed.
+- 2026-12-29 (later): item 71, fix 1: on HaLongBabel the tents and spawns
+  are on a hollow mesa and the stair's foot was put 50 under them (a drop
+  counted as a walk, a cave's floor as the ground). Now: no drop over nine
+  is a walk, the ground is the highest floor men walk on, a run goes on
+  level as long as it takes before the spiral, the spawn's level is
+  preferred to ground with no way back up, no step under a thin ledge.
+  HaLong, 8 games: whole stairs 13 -> 16 of 16, captures 13 -> 38; cut off
+  below a whole stair 0 -> 7.3 %. 51 maps, 408 stairs: 304 the same; worse:
+  Santorini's cuts 2 -> 18, Soutskirt one-sided (44 to 7), Groznii's
+  captures -0.9 a game. Merged master: Mac suite 0, dev/test.sh 0. For the
+  owner: the longer run before the spiral, the spawn's level, no digging.
+  Next: men with a whole stair and no route (49 % of man-seconds above its
+  foot), an engine fix. Nothing pushed; not seen live.
