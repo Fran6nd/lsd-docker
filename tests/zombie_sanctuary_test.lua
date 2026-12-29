@@ -322,6 +322,40 @@ local function walks_out(dx, dy)
 end
 check(walks_out(1, 0) and walks_out(-1, 0) and walks_out(0, 1) and walks_out(0, -1), "a way out on each side, up onto the land");
 check(not walks_out(1, 1), "(and cliffs elsewhere)");
+-- how the clearing lies, one column wrong or more: dry in the disc of r and on
+-- the shore of two at the edge, water between, but on the four ways out
+local function wrong_ground(r, clear)
+	local wrong, wet = 0, 0;
+	for x = 200 - clear, 199 + clear do for y = 256 - clear, 255 + clear do
+		local d, on_way = (x + 0.5 - 200)^2 + (y + 0.5 - 256)^2, math.abs(x - 200) <= 2 or math.abs(y - 256) <= 2;
+		if (d <= clear * clear) then
+			local water = d > r * r and d <= (clear - 2)^2 and not on_way;
+			if (water) then wet = wet + 1; end
+			if (get_floor({x = x, y = y, z = 11}) ~= (water and 63 or FLOOR)) then wrong = wrong + 1; end
+		end
+	end end
+	return wrong, wet;
+end
+local wrong, wet = wrong_ground(8, 16);
+check(wrong == 0 and wet > 250, "water round it, but for a shore two blocks wide and the four ways out");
+local blue, sand = T.laid[vox({x = 208, y = 264, z = 63})], T.laid[vox({x = 212, y = 256, z = FLOOR})];
+check(blue ~= nil and blue.b > blue.r and sand ~= nil and sand.r > sand.b, "the bottom of it blue (a client draws the water in it), the ways out sand");
+-- the clearing's columns walked to from the sanctuary, and back
+local function waded()
+	local n, all = 0, 0;
+	local function within(x, y) return (x + 0.5 - 200)^2 + (y + 0.5 - 256)^2 <= 16 * 16; end
+	for x = 184, 215 do for y = 240, 271 do if (within(x, y)) then all = all + 1; end end end
+	walk_land({x = 200, y = 256, z = FLOOR}, {x0 = 184, y0 = 240, x1 = 215, y1 = 271}, function(x, y)
+		if (within(x, y)) then n = n + 1; end
+	end, true);
+	return n == all;
+end
+check(waded(), "one gets out of the water on every side of it");
+local rock = T.land;
+T.land = function(p) return p.z >= 55 and flat(p, {x = 200, y = 256}) < 5; end
+new_map(0);
+check(wrong_ground(8, 16) == 0 and waded(), "in the open sea the same: the sanctuary, the ways and the shore laid in it");
+T.land = rock;
 T.put_tent = {x = 5, y = 509};
 new_map(0);
 check(T.tent.x == 16 and T.tent.y == 496 and standing(16, 496, 16) == 0, "by the map's edge: kept whole inside the map");
@@ -329,6 +363,7 @@ T.put_tent = {x = 200, y = 256};
 zombie_sanctuary_size, zombie_sanctuary_margin = 6, 0;
 new_map(0);
 check(standing(200, 256, 3) == 0 and standing(200, 256, 8) > 0, "its size and the clear ring's width are settings");
+check(select(2, wrong_ground(3, 3)) == 0 and wrong_ground(3, 3) == 0, "(and with no ring there is no water)");
 zombie_sanctuary_size, zombie_sanctuary_margin = 16, 8;
 
 print("\n9. the sanctuary: what may be done there");

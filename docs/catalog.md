@@ -397,7 +397,12 @@ the map, and they fetch it through the zombies and bring it home.
   `zombie_sanctuary_margin` (8) blocks round it is taken away, up to the
   sky, and a way out is cut on each of its four sides, a slope of a block up
   each block out until it meets the land. Where the land is high that is a
-  pit, with cliffs between the ways. Nothing hurts a survivor in the disc,
+  pit, with cliffs between the ways. That ring is **water**, the map's own
+  level, but for a dry shore two blocks wide at its edge and the four ways
+  out, five blocks wide, which go on over it to the sanctuary. One may as
+  well wade, slower than on land, and jumps to get out; so do the zombies.
+  The water does what the map's does: nothing, but on a map whose water
+  hurts (`water_damage` in its `.txt`). A ring of 2 or less is all shore. Nothing hurts a survivor in the disc,
   at whatever height: no zombie, no blast, no fall into it, no water that
   hurts. Every survivor, person or bot, begins every life in it. No zombie
   goes in, or goes for anybody who is in it; one that is in it all the same

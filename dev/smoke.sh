@@ -271,8 +271,8 @@ wait_up "after remove"
 echo "ok: set, remove"
 
 # the zombies' sanctuary, on a map with land to cut: the tent at the foot of
-# the map, nothing over it up to the sky, and the land still there past the
-# clearing
+# the map, nothing over it up to the sky, water round it, the shore, and the
+# land still there past that
 docker exec "$NAME" lsdctl gamemode zombie_sanctuary --yes --now >/dev/null || fail "gamemode zombie_sanctuary"
 wait_up "after gamemode zombie_sanctuary"
 docker exec "$NAME" lsdctl map generate High 20 >/dev/null || fail "map generate"
@@ -283,8 +283,8 @@ until docker logs "$NAME" 2>&1 | grep -q "zombie_sanctuary: the sanctuary is at 
 	[ $i -lt 30 ] || fail "zombie_sanctuary: nothing cleared on High"
 	sleep 1
 done
-sanct=$(docker exec "$NAME" lsdctl exec 'exec local t = get_tentloc()[1]; log("SANCT|" .. t.z .. "|" .. get_floor({x = t.x, y = t.y, z = 0}) .. "|" .. get_floor({x = t.x + 15, y = t.y, z = 0}) .. "|" .. tostring(get_floor({x = t.x + 17, y = t.y + 17, z = 0}) < 62) .. "|")')
-echo "$sanct" | grep -q "SANCT|62|62|62|true|" || fail "zombie_sanctuary: no sanctuary cleared: $sanct"
+sanct=$(docker exec "$NAME" lsdctl exec 'exec local t = get_tentloc()[1]; log("SANCT|" .. t.z .. "|" .. get_floor({x = t.x, y = t.y, z = 0}) .. "|" .. get_floor({x = t.x + 8, y = t.y + 8, z = 0}) .. "|" .. get_floor({x = t.x + 15, y = t.y, z = 0}) .. "|" .. tostring(get_floor({x = t.x + 17, y = t.y + 17, z = 0}) < 62) .. "|")')
+echo "$sanct" | grep -q "SANCT|62|62|63|62|true|" || fail "zombie_sanctuary: no sanctuary cleared: $sanct"
 docker logs "$NAME" 2>&1 | grep "zombie_sanctuary: the sanctuary is at" | tail -1
 docker logs "$NAME" 2>&1 | grep "zombie_sanctuary: [1-9][0-9]* places for a crate" | tail -1 | grep . || fail "zombie_sanctuary: nowhere for a crate"
 docker exec "$NAME" lsdctl map rm High >/dev/null || fail "map rm High"

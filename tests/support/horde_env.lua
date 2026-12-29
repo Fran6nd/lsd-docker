@@ -141,11 +141,11 @@ end
 function server.damage_player(pid, hp, ktype, by) hurt(pid, hp, ktype, by); end
 function server.damage_player_directional(pid, hp, pos, ktype, by) hurt(pid, hp, ktype, by); end
 -- the waves' sections keep a map
-T.on_rm, T.on_cull, T.on_map_done = function() return 0; end, function() end, function() end;
+T.on_rm, T.on_build, T.on_cull, T.on_map_done = function() return 0; end, function() end, function() end, function() end;
 function server.block_action_rm(pos) return T.on_rm(pos); end
 function server.block_action_cull() T.on_cull(); end
 function server.finish_cull() end
-function server.block_action() end
+function server.block_action(pos) T.on_build(pos); end
 function server.on_disconnect(pid) end
 function server.finish_map_load() T.on_map_done(); end
 T.on_pickup, T.on_capture = function() end, function() end;      -- the waves' sections keep the intels
@@ -271,18 +271,21 @@ function T.with_map(home)
 	function botlink_level(pid, level) level_of[pid] = level; return level; end
 	function get_hp(pid) return players[pid].hp or 100; end
 	function set_hp(pid, hp) players[pid].hp = hp; end
-	-- the map: `land`, less the voxels gone, which a new map has again
+	-- the map: `land`, less the voxels gone and with those laid (each its
+	-- colour), as long as it is out
 	T.land = function(p) return p.z >= 50; end    -- flat, at the tent's level
-	T.gone, T.edits_as_server, T.culled, T.map_done = {}, 0, 0, 0;
+	T.gone, T.laid, T.edits_as_server, T.culled, T.map_done = {}, {}, 0, 0, 0;
 	local function vox(p) return (p.z * 512 + p.y) * 512 + p.x; end
-	is_solid = function(p) return p.z >= 63 or (p.z >= 0 and T.land(p) and not T.gone[vox(p)]); end
+	is_solid = function(p) return p.z >= 63 or (p.z >= 0 and (T.laid[vox(p)] ~= nil or T.land(p) and not T.gone[vox(p)])); end
 	T.serving = false;
 	function server_edit(fn, ...) T.serving = true; fn(...); T.serving = false; end   -- lib_block_filter's
 	function get_anon_pid() return 255; end
-	function set_block_color() end
+	local ink;
+	function set_block_color(_, color) ink = color; end
+	T.on_build = function(pos) T.laid[vox(pos)] = ink; end
 	T.on_rm = function(pos)
 		if (not is_solid(pos)) then return 0; end
-		assert(T.serving and pos.z < 62 and T.map_done == 0, "cut as the server, over the floor, before the map is given out");
+		assert(T.serving and pos.z < 63 and T.map_done == 0, "cut as the server, over the map's bottom, before the map is given out");
 		T.gone[vox(pos)] = true;
 		T.edits_as_server = T.edits_as_server + 1;
 		return 1;
@@ -341,7 +344,7 @@ function T.with_map(home)
 		for pid in pairs(players) do
 			if (bots[pid] == nil) then on_disconnect(pid); players[pid] = nil; end
 		end
-		T.gone, T.edits_as_server, T.culled, T.map_done = {}, 0, 0, 0;
+		T.gone, T.laid, T.edits_as_server, T.culled, T.map_done = {}, {}, 0, 0, 0;
 		finish_map_load();
 		T.captured = nil;
 		reset();

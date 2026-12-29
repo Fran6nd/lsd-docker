@@ -11,7 +11,12 @@
 --                   no player digs there). As a map loads, everything over
 --                   it and zombie_sanctuary_margin blocks round it is taken
 --                   away, up to the sky: THE CLEARING (lay_sanctuary), with
---                   a way out cut on each of its four sides. Nothing hurts a
+--                   a way out cut on each of its four sides. The clearing is
+--                   THE WATER, a ring of the map's sea round the disc, a dry
+--                   SHORE round that, and the ways out carried on over the
+--                   water, dry: with no way home by land a bot's search
+--                   for one looks at half the map before it wades, and
+--                   the crate is lost meanwhile. Nothing hurts a
 --                   survivor who is in the disc, at whatever height. A zombie
 --                   may neither build nor dig in the clearing, and burns in
 --                   the disc. The survivors build in the disc, but where the
@@ -19,7 +24,8 @@
 --                   the ring round it nobody does. It gives nothing by itself,
 --                   neither rounds nor health: the crate does. The engine is
 --                   told it as a zone with no entry for the zombies: they
---                   go round it, and a survivor in it is nobody to them.
+--                   go round it, and a survivor in it is nobody to them. The
+--                   water is no part of it: they wade there as anybody.
 --   the crate       the zombies' intel, which a client shows on its map and
 --                   a survivor picks up by walking over it. Each wave puts it
 --                   out on dry land one can walk to from the sanctuary and
@@ -50,7 +56,7 @@ getcfg("zombie_sanctuary_lives", 3, "Waves the survivors may lose (the time up, 
 getcfg("zombie_sanctuary_run", 64, "Blocks from the sanctuary to the first wave's crate.");
 getcfg("zombie_sanctuary_run_growth", 24, "Blocks farther each wave's crate is than the one before's (as far as the land goes).");
 getcfg("zombie_sanctuary_size", 16, "Blocks across of the sanctuary, the safe disc at the foot of the map where the survivors' tent was (6 at least, to hold the tent). Read as a map begins.");
-getcfg("zombie_sanctuary_margin", 8, "Blocks of open ground kept clear, up to the sky, round the sanctuary: nobody builds there. Read as a map begins.");
+getcfg("zombie_sanctuary_margin", 8, "Blocks kept clear, up to the sky, round the sanctuary, where nobody builds: water, but for a dry shore two blocks wide at its edge and the four ways out. Read as a map begins.");
 
 local SURVIVORS, ZOMBIES, EYE = horde.SURVIVORS, horde.ZOMBIES, horde.EYE;
 local CRATE = ZOMBIES;       -- the intel the survivors can carry
@@ -106,12 +112,21 @@ end
 
 local FLOOR = 62;            -- the sanctuary's: the lowest a man stands on dry and builds on, and no player digs
 local BODY = 3;              -- blocks of air a standing man needs over his floor
+local SHORE = 2;             -- blocks of the clearing's edge that stay dry: out of the water a man climbs no higher than FLOOR
 local WAY_HALF = 2;          -- a way out is so many blocks wide each side of its middle one
 local WAY_IN = 3;            -- it begins so many blocks inside the clearing, whose edge is round
 local BURN = 25;             -- health a zombie in the sanctuary loses a second
 local KILL_FALL = 4;         -- KillType, protocol.h: what the map does to a player
 local SAFE_COLOR = {r = 214, g = 224, b = 232};    -- the sanctuary's floor
-local CLEAR_COLOR = {r = 44, g = 92, b = 120};     -- and the ring's round it
+local WATER_COLOR = {r = 44, g = 92, b = 120};     -- the bottom's under the water: a client draws the water in it
+local SHORE_COLOR = {r = 194, g = 178, b = 128};
+
+-- is the column in the water round the sanctuary: not on the shore at the
+-- clearing's edge, nor on a way out, which goes on to the sanctuary
+local function is_wet(x, y)
+	return in_disc(x, y, home.clear - SHORE) and not in_disc(x, y, home.r)
+		and math.abs(x - home.x) > WAY_HALF and math.abs(y - home.y) > WAY_HALF;
+end
 
 local function each_column(r, fn)
 	for x = math.floor(home.x - r), math.ceil(home.x + r) do
@@ -162,10 +177,13 @@ local function cut_way(dx, dy)
 	return n;
 end
 
-local function paint_floor(r, color)
+-- the clearing's floor at z where is_there(x, y) says, laid if there is none
+local function lay_floor(z, color, is_there)
 	local anon = get_anon_pid();
 	set_block_color(anon, color);
-	each_column(r, function(x, y) block_action({x = x, y = y, z = FLOOR}, 0, anon); end);
+	each_column(home.clear, function(x, y)
+		if (is_there(x, y)) then block_action({x = x, y = y, z = z}, 0, anon); end
+	end);
 end
 
 -- The clearing cut round the survivors' tent, kept whole inside the map, and
@@ -181,11 +199,12 @@ local function lay_sanctuary()
 	home = {x = fit(tent.x), y = fit(tent.y), r = r, clear = clear};
 	local n = 0;
 	bdestroy_session(function()
-		each_column(clear, function(x, y) n = n + open_column(x, y, FLOOR); end);
+		each_column(clear, function(x, y) n = n + open_column(x, y, is_wet(x, y) and SEA or FLOOR); end);
 		for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do n = n + cut_way(d[1], d[2]); end
 	end);
-	paint_floor(clear, CLEAR_COLOR);
-	paint_floor(r, SAFE_COLOR);
+	lay_floor(FLOOR, SAFE_COLOR, function(x, y) return in_disc(x, y, r); end);
+	lay_floor(SEA, WATER_COLOR, is_wet);
+	lay_floor(FLOOR, SHORE_COLOR, function(x, y) return not in_disc(x, y, r) and not is_wet(x, y); end);
 	move_tent(SURVIVORS, {x = home.x, y = home.y, z = FLOOR});
 	log("zombie_sanctuary: the sanctuary is at %d, %d: %d blocks cleared", home.x, home.y, n);
 end
