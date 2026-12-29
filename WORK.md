@@ -114,7 +114,7 @@ DONE (commit), BLOCKED (on what).
 | 70 | Zombie is two gamemodes (owner, 28 Dec: "restore old zombie script under zombie_basic, (waves but no sanctuary) and new one will be zombie_hold_sancuary or idk the name"; answered: basic = waves, no sanctuary; the second = the supply run only; an existing `zombie` server lands on the sanctuary one). Decided: ids `zombie_basic` (waves 0 = the old classic game) and `zombie_sanctuary` (item 63's run), what both share once in a library, `zombie` migrated by lsdctl. Also "on zombie players should spawn in sanctuary": on the branch the fallback to tentspawns is gone (measured on 2026.12.27.2, flat map: 300 draws, 0 outside; the miss is the fallback when the square has no floor) | DONE (f35f8ce; the agent's dev/test.sh, Mac, Alpine and dev/smoke.sh exit 0 on the final tree; a live scripted run of each mode; not played by a person, zombie_basic's difficulty not judged) |
 | 71 | Babel on HaLongBabel (owner, 28 Dec: "bots are having a bad time solving map HaLongBabel"; "some bots are not moving on tops, there are multiple cliffs between spawn and babebl platform, some bot spawn at bottom, some spawn on top, they never get a quick route to paltform"). Measured (babelgames -n 8 -g mix -m, the mode's own stairs): 0 of 16 teams a whole stair, team 1 lays 0 blocks, "no route" 4.4 men at once; the tent is at the foot of a mesa 55 high, a pillar, a sea channel | (1) where a stair starts: DONE (2e79aa0, tools 5e3ff18, engine 62a7a0e); digging not built (a run lies in the team's own protected area); (2) men cut off above or below a whole stair: DOING (agent, .claude/worktrees/struct) |
 | 72 | zombie_sanctuary (owner, 29 Dec: "water should be around sanctuary, and flag must spawn with zombies around it far from spawn"): (1) a ring of water round the dry disc, the clearing its place; (2) the crate far out, the wave's zombies put out round it. Two fixes, numbers proposed by the agent with hordegames before/after | (1) DONE (ba9cacc; engine 095eb2b, 2a97c59), four dry ways cross the water: for the owner to judge; (2) DONE (5a5202b; engine 41716ec): the crate 160 off and 16 more a wave, the zombies up within 32 of it while it lies; whether they hold there by day is the owner's |
-| 73 | zombie_sanctuary (owner, 29 Dec: "yes zombies should hold around the crate until survivors come near for like hal or more of them. others will be roaming / trying to get into sanctuary"; "water in the map must be with damage and in green acid colour"): (1) half or more of a wave's zombies hold round the crate until survivors come near, the rest roam and press on the sanctuary; (2) the water round the sanctuary hurts and is acid green | (2) DONE (9ae6283; engine f0275e6): all the map's water, 20 a second, `zombie_sanctuary_acid`; (1) DOING (agent, .claude/worktrees/zs) |
+| 73 | zombie_sanctuary (owner, 29 Dec: "yes zombies should hold around the crate until survivors come near for like hal or more of them. others will be roaming / trying to get into sanctuary"; "water in the map must be with damage and in green acid colour"): (1) half or more of a wave's zombies hold round the crate until survivors come near, the rest roam and press on the sanctuary; (2) the water round the sanctuary hurts and is acid green | (2) DONE (9ae6283; engine f0275e6): all the map's water, 20 a second, `zombie_sanctuary_acid`; (1) DONE (the guards' commit, engine zombie.bt): half guard within 48, the rest at the ways out |
 
 ## Log
 
@@ -1804,3 +1804,13 @@ DONE (commit), BLOCKED (on what).
   225 -> 219 of 288, wave 7 61 -> 61. Agent: Mac suite 0, dev/test.sh 0,
   smoke 0; a player burnt and killed on a real server; the green not seen
   in a client. lsd-cluster 2026.12.29.1: lsdc update says "from -> to".
+- 2026-12-29 (night): item 73, the guards: every other zombie by pid holds
+  the crate while it lies (lib_horde's held_place, told as place.held;
+  zombie.bt's @held), going for a man within 48 of it; the others go for
+  who is out and wait before the four ways out (place.gate1-4), on dry
+  land. Carried, all are after the survivors. hordegames -m: 219 -> 195 of
+  288; wave 7: 61 -> 44 of 96 (a lone runner 19 -> 8 of 32); with a default
+  server's figures (20 alive, rising 32-160 off) 220 -> 220, wave 7
+  69 -> 56. The classic table the same; arm's length x8 -> x10 in the
+  shared tree. Agent: Mac suite 0, dev/test.sh 0. Not seen live; nothing
+  pushed. For the owner: exactly half, 48 blocks, late waves' size.
