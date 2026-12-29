@@ -332,12 +332,21 @@ BOTS STUCK UNDER THEIR STAIR ON A MAP: what the gamemode itself lays there,
 and whether a team left alone builds it. `dev/babel-stairs.lua` runs
 babel_plus on .vxl files and prints, for each kind of babel_stairs, its own
 log ("no place is clear, the least in its way", "first stair is spiral");
-`--say <kinds> <map.vxl>` writes the blueprints the bots are told, which
-babelgames plays with `-S`; `-A 1` holds the other team far off:
+it says each team's tent and the floors it spawns on too, and each stair
+its foot. `--say <kinds> <map.vxl>` writes the blueprints the bots are
+told, the tents and 200 spawn places a team, which babelgames plays with
+`-S` (without them it puts the men on ground of its own, not where the
+server does); `-A 1` holds the other team far off:
 
     luajit dev/babel-stairs.lua maps/*.vxl
     luajit dev/babel-stairs.lua --say straight maps/x.vxl > /tmp/x.stairs
     (cd bot && build/bin/babelgames -m ../maps/x.vxl -S /tmp/x.stairs -n 1 -t 150 -A 1 -v)
+
+A MAP OF CLIFFS, men left on a top: babelgames' `levels` lines give the
+men off their stair by level -- with its foot, over it or under it by more
+than a harmless drop, with a walk to it or cut off --, apart while a stair
+of theirs is whole and while none is, and what those over it or cut off ran (`-v`:
+each game's); `first part of a stair laid` is when the building began.
 
 Compare over the SAME seeds, and give the difference with its standard
 error. Over 32 games that error is about half a capture a game, so a
