@@ -12,6 +12,10 @@ msgid "ZOMBIE: %(waves) waves of bots with spades only. Each wave, bring the sup
 msgstr "僵尸：%(waves) 波只拿铲子的机器人。每一波都要把补给箱（情报）带回你帐篷周围的圣所。在那里什么都伤不到你。"
 
 #: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
+msgid "The green water is acid: it burns whoever wades in it."
+msgstr "绿色的水是酸液：踏入水中就会被灼伤。"
+
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "Wave %(wave) of %(waves): the crate is at %(grid). Bring it home in %(secs) s!"
 msgstr "第 %(wave)/%(waves) 波：补给箱在 %(grid)。请在 %(secs) 秒内带回来！"
 

@@ -1,7 +1,7 @@
 -- lib_walk.lua -- The floors a man walks to from a place
 -- Copyright (C) 2026 Fran6nd. GPL-3.0-or-later; see LICENSE.
 --
---   walk_land(from, box, visit [, there_and_back])
+--   walk_land(from, box, visit [, there_and_back [, dry]])
 --
 -- A flood over the ground from the floor under `from` {x, y, z}, inside the
 -- columns of `box` {x0, y0, x1, y1}: a man steps or jumps up two voxels at
@@ -14,6 +14,8 @@
 -- higher than what he climbs, and out of the water of the bottom, where he
 -- stands a voxel deeper than on any other floor, a climb of one less.
 --
+-- With `dry` he does not go into that water at all (it hurts).
+--
 -- He neither digs nor builds. The whole map is some hundred thousand floors
 -- and takes about half a second: as a map loads, not in the middle of a game.
 local mod = init_mod();
@@ -24,7 +26,7 @@ local DROP = 9;         -- fall_damage.lua charges nothing up to here (at 20, a 
 local BODY = 3;
 local STEPS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
-function walk_land(from, box, visit, there_and_back)
+function walk_land(from, box, visit, there_and_back, dry)
 	local p = {};
 	local function solid(x, y, z)
 		p.x, p.y, p.z = x, y, z;
@@ -56,7 +58,7 @@ function walk_land(from, box, visit, there_and_back)
 						air = air + 1;
 					else
 						if (air >= BODY and nz >= at - CLIMB and feet(nz) - feet(at) <= down
-						    and not (there_and_back and feet(at) - feet(nz) > CLIMB)) then
+						    and not (dry and nz == BOTTOM) and not (there_and_back and feet(at) - feet(nz) > CLIMB)) then
 							reach(nx, ny, nz);
 						end
 						if (nz >= at) then break; end   -- down to there, no further

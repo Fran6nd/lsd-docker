@@ -401,8 +401,7 @@ the map, and they fetch it through the zombies and bring it home.
   level, but for a dry shore two blocks wide at its edge and the four ways
   out, five blocks wide, which go on over it to the sanctuary. One may as
   well wade, slower than on land, and jumps to get out; so do the zombies.
-  The water does what the map's does: nothing, but on a map whose water
-  hurts (`water_damage` in its `.txt`). A ring of 2 or less is all shore. Nothing hurts a survivor in the disc,
+  A ring of 2 or less is all shore. Nothing hurts a survivor in the disc,
   at whatever height: no zombie, no blast, no fall into it, no water that
   hurts. Every survivor, person or bot, begins every life in it. No zombie
   goes in, or goes for anybody who is in it; one that is in it all the same
@@ -411,6 +410,14 @@ the map, and they fetch it through the zombies and bring it home.
   room to spawn) nor in the ring round it. It
   gives nothing by itself: no rounds, no blocks, no health, not at the tent
   either.
+- **The water is acid**, all of the map's: green, and
+  `zombie_sanctuary_acid` (20) health a second to whoever wades in it, a
+  zombie as well. Across the ring is some 75 health, for who jumps out at
+  once; five seconds in it is death. A map with a `water_damage` of its own keeps its own figure; 0 is
+  plain water. No crate asks for a way through it, and one dropped far out
+  in it washes up on the nearest dry land. A map whose dry land ends within
+  64 blocks of the sanctuary, and goes on across the water, has harmless
+  water, so that its crates can be far; the log says so.
 - **The build phase**: `zombie_build_secs` (90) with no zombie at all,
   from the coming of the first person; told as it begins, at 30 s and at
   10 s.

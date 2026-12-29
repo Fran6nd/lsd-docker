@@ -60,7 +60,8 @@ function get_name(pid) return "P" .. pid; end
 function get_score(pid) return players[pid].score; end
 function get_team_name(team) return names[team]; end
 function set_team_name(team, name) names[team] = name; end
-function get_map_meta() return {}; end
+T.meta = {};          -- the map's own, of its .txt
+function get_map_meta() return T.meta; end
 function objgrav(p) return p; end
 function drop_move_intel() end
 function masterlist_set_gamemode(name)      -- the core's: eight bytes, the last a 0
@@ -148,8 +149,9 @@ function server.finish_cull() end
 function server.block_action(pos) T.on_build(pos); end
 function server.on_disconnect(pid) end
 function server.finish_map_load() T.on_map_done(); end
-T.on_pickup, T.on_capture = function() end, function() end;      -- the waves' sections keep the intels
+T.on_pickup, T.on_capture, T.on_drop = function() end, function() end, function() end;      -- the waves' sections keep the intels
 function server.pickup_intel(pid) core[#core + 1] = {"pickup", pid}; T.on_pickup(pid); end
+function server.drop_intel(pid, pos) T.on_drop(pid, pos); end
 function server.capture_intel(pid, win) T.captured = {pid = pid, win = win}; T.on_capture(pid, win); end
 function server.send_connected_players(pid) core[#core + 1] = {"existing", pid}; end
 function server.send_state(pid) core[#core + 1] = {"state", pid}; end
@@ -262,7 +264,7 @@ function T.with_map(home)
 	local intel = {{x = 0, y = 0, z = 0}, {x = 0, y = 0, z = 0}};     -- each a place, or the pid that has it
 	function get_intelloc() return {intel[1], intel[2]}; end
 	function move_intel(team, pos) intel[team] = pos; end
-	function drop_intel(pid, pos) intel[3 - players[pid].team] = pos; end
+	T.on_drop = function(pid, pos) intel[3 - players[pid].team] = pos; end
 	T.on_pickup = function(pid) intel[3 - players[pid].team] = pid; end
 	T.on_capture = function(pid) intel[3 - players[pid].team] = {x = 0, y = 0, z = 0}; end
 	T.walls = {};          -- lib_block_filter's: "x y z" -> the team that built it
@@ -275,7 +277,7 @@ function T.with_map(home)
 	-- colour), as long as it is out
 	T.land = function(p) return p.z >= 50; end    -- flat, at the tent's level
 	T.gone, T.laid, T.edits_as_server, T.culled, T.map_done = {}, {}, 0, 0, 0;
-	local function vox(p) return (p.z * 512 + p.y) * 512 + p.x; end
+	local function vox(p) return (math.floor(p.z) * 512 + math.floor(p.y)) * 512 + math.floor(p.x); end      -- as the core, any place in it
 	is_solid = function(p) return p.z >= 63 or (p.z >= 0 and (T.laid[vox(p)] ~= nil or T.land(p) and not T.gone[vox(p)])); end
 	T.serving = false;
 	function server_edit(fn, ...) T.serving = true; fn(...); T.serving = false; end   -- lib_block_filter's

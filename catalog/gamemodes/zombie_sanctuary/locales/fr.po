@@ -12,6 +12,10 @@ msgid "ZOMBIE: %(waves) waves of bots with spades only. Each wave, bring the sup
 msgstr "ZOMBIE : %(waves) vagues de bots armés de pelles uniquement. À chaque vague, rapporte la caisse de ravitaillement (les renseignements) au sanctuaire autour de ta tente. Rien ne peut t'y blesser."
 
 #: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
+msgid "The green water is acid: it burns whoever wades in it."
+msgstr "L'eau verte est de l'acide : elle brûle ceux qui y marchent."
+
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "Wave %(wave) of %(waves): the crate is at %(grid). Bring it home in %(secs) s!"
 msgstr "Vague %(wave) sur %(waves) : la caisse est en %(grid). Rapportez-la en %(secs) s !"
 

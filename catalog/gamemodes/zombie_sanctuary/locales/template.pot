@@ -10,6 +10,10 @@ msgid "ZOMBIE: %(waves) waves of bots with spades only. Each wave, bring the sup
 msgstr ""
 
 #: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
+msgid "The green water is acid: it burns whoever wades in it."
+msgstr ""
+
+#: catalog/gamemodes/zombie_sanctuary/zombie_sanctuary.lua
 msgid "Wave %(wave) of %(waves): the crate is at %(grid). Bring it home in %(secs) s!"
 msgstr ""
 

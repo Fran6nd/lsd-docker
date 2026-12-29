@@ -272,6 +272,7 @@ T.land = function(p)
 	return p.x > 400 and p.z >= 50 or p.x < 60 and p.z >= 62;
 end
 zombie_sanctuary_run, zombie_sanctuary_run_growth = 0, 60;
+zombie_sanctuary_acid = 0;
 new_map(0);
 run(2);
 local mesa, over_sea, shore, wet, near, seen_it = 0, 0, 0, 0, 0, 0;
@@ -287,6 +288,15 @@ end
 check(mesa == 0 and over_sea == 0, "never where nobody walks up to: a mesa, a coast of cliffs");
 check(shore > 0, "but a beach across the sea is walked to");
 check(wet == 0 and near == 0, "never in the water, nor in the clearing");
+zombie_sanctuary_acid = 20;
+new_map(0);
+run(2);
+shore = 0;
+for wave = 1, 9 do
+	if (intel[2].x < 60) then shore = shore + 1; end
+	bring(0); run(27);
+end
+check(shore == 0 and T.meta.water_damage == 20, "with acid in it, never across the water");
 zombie_sanctuary_run, zombie_sanctuary_run_growth = 160, 16;
 T.land = flat_was;
 bot_can_see = function(_, pos) return pos.x < 200; end
@@ -356,10 +366,12 @@ local function wrong_ground(r, clear)
 	end end
 	return wrong, wet;
 end
+zombie_sanctuary_acid = 0;
+new_map(0, 1);
 local wrong, wet = wrong_ground(8, 16);
 check(wrong == 0 and wet > 250, "water round it, but for a shore two blocks wide and the four ways out");
 local blue, sand = T.laid[vox({x = 208, y = 264, z = 63})], T.laid[vox({x = 212, y = 256, z = FLOOR})];
-check(blue ~= nil and blue.b > blue.r and sand ~= nil and sand.r > sand.b, "the bottom of it blue (a client draws the water in it), the ways out sand");
+check(blue ~= nil and blue.b > blue.r and sand ~= nil and sand.r > sand.b, "the bottom of it blue, with no acid (a client draws the water in it), the ways out sand");
 -- the clearing's columns walked to from the sanctuary, and back
 local function waded()
 	local n, all = 0, 0;
@@ -386,6 +398,45 @@ check(standing(200, 256, 3) == 0 and standing(200, 256, 8) > 0, "its size and th
 check(select(2, wrong_ground(3, 3)) == 0 and wrong_ground(3, 3) == 0, "(and with no ring there is no water)");
 zombie_sanctuary_size, zombie_sanctuary_margin = 16, 8;
 
+print("\n8b. the acid");
+-- land in the west to x 330, the sea east of it, an islet in that
+local function shores(p) return p.z >= 50 and (p.x < 330 or p.x > 400 and p.x < 420); end
+T.land, zombie_sanctuary_acid = shores, 20;
+new_map(0, 1);
+local function green(x, y) local c = T.laid[vox({x = x, y = y, z = 63})]; return c ~= nil and c.g > 2 * c.b and c.g > c.r; end
+check(green(208, 264) and green(331, 1) and green(511, 511) and not green(300, 256) and not green(410, 256),
+	"all the water of the map is green, round the sanctuary and out at sea, and nothing under the land");
+check(T.meta.water_damage == 20, "and hurts: the map's own water_damage, which water_damage.lua takes");
+reset(); person(2); at_pid[2] = HOME;
+check(told(2, "acid"), "who joins is told");
+run(100);
+take(1);
+at_pid[1] = {x = 370.5, y = 200.5, z = 63 - 2.25};
+kill(1, 4, 1);
+check(intel[2].z == 50 and flat(intel[2], {x = 370, y = 200}) < 48 and intel[2].x < 330, "a crate dropped out at sea washes up on the nearest land one walks to");
+run(3);        -- ctf lets nobody pick it up for two
+take(0);
+at_pid[0] = {x = 208.5, y = 264.5, z = 63 - 2.25};
+kill(0, 4, 0);
+check(flat(intel[2], {x = 208.5, y = 264.5}) < 1 and intel[2].z >= 63, "in the water round the sanctuary it stays");
+settings[#settings + 1] = {"water", "lethal"};
+T.leave();
+check(T.meta.water_damage == nil and told_of("water") == "safe" and told_of("water.damage") == "0", "the mode gone, the water is as the map had it, and the bots know");
+T.back();
+T.meta = {water_damage = 5};
+new_map(0);
+check(T.meta.water_damage == 5 and green(208, 264), "a map's own damage is kept, green all the same");
+T.leave();
+check(T.meta.water_damage == 5, "and left there");
+T.back();
+T.meta = {};
+T.land = function(p) return p.z >= 50 and (flat(p, {x = 200, y = 256}) < 40 or p.x > 260) and p.x < 480 or p.x > 255 and p.x <= 260 and p.z >= 62; end
+new_map(0);
+check(T.meta.water_damage == 20, "land that ends near the sanctuary, and cliffs across the water: acid");
+T.land = function(p) return p.z >= 62 and (flat(p, {x = 200, y = 256}) < 40 or p.x > 260); end
+new_map(0);
+check(T.meta.water_damage == nil and not green(250, 256), "and a beach there: harmless, or no crate could be far");
+T.meta = {};
 print("\n9. the sanctuary: what may be done there");
 T.land = function(p) return p.z >= 50; end
 new_map(0, 1);

@@ -26,6 +26,12 @@
 --                   told it as a zone with no entry for the zombies: they
 --                   go round it, and a survivor in it is nobody to them. The
 --                   water is no part of it: they wade there as anybody.
+--   the acid        all the water of the map, round the sanctuary or not, is
+--                   acid green and costs zombie_sanctuary_acid health a
+--                   second, the zombies' too: the map's own water_damage,
+--                   set for as long as the mode has the map, so that
+--                   water_damage.lua takes it and the engine is told
+--                   (lib_botlink). No crate asks for a way through it.
 --   the crate       the zombies' intel, which a client shows on its map and
 --                   a survivor picks up by walking over it. Each wave puts it
 --                   out on dry land one can walk to from the sanctuary and
@@ -61,6 +67,8 @@ getcfg("zombie_sanctuary_run_growth", 16, "Blocks farther each wave's crate is t
 getcfg("zombie_sanctuary_size", 16, "Blocks across of the sanctuary, the safe disc at the foot of the map where the survivors' tent was (6 at least, to hold the tent). Read as a map begins.");
 getcfg("zombie_sanctuary_margin", 8, "Blocks kept clear, up to the sky, round the sanctuary, where nobody builds: water, but for a dry shore two blocks wide at its edge and the four ways out. Read as a map begins.");
 
+getcfg("zombie_sanctuary_acid", 20, "Health a second lost in the water, all the map's, which is acid and green (0: plain water). A map with a water_damage of its own keeps its own. Read as a map begins.");
+
 local SURVIVORS, ZOMBIES, EYE = horde.SURVIVORS, horde.ZOMBIES, horde.EYE;
 local CRATE = ZOMBIES;       -- the intel the survivors can carry
 local MAP_SIZE = 512;
@@ -68,6 +76,9 @@ local SEA = 63;
 
 local welcome_msg = {
 	en = "ZOMBIE: %(waves) waves of bots with spades only. Each wave, bring the supply crate (the intel) back to the sanctuary round your tent. Nothing can hurt you in there.",
+};
+local acid_msg = {
+	en = "The green water is acid: it burns whoever wades in it.",
 };
 local wave_msg = {
 	en = "Wave %(wave) of %(waves): the crate is at %(grid). Bring it home in %(secs) s!",
@@ -122,6 +133,7 @@ local BURN = 25;             -- health a zombie in the sanctuary loses a second
 local KILL_FALL = 4;         -- KillType, protocol.h: what the map does to a player
 local SAFE_COLOR = {r = 214, g = 224, b = 232};    -- the sanctuary's floor
 local WATER_COLOR = {r = 44, g = 92, b = 120};     -- the bottom's under the water: a client draws the water in it
+local ACID_COLOR = {r = 110, g = 220, b = 30};
 local SHORE_COLOR = {r = 194, g = 178, b = 128};
 
 -- is the column in the water round the sanctuary: not on the shore at the
@@ -206,31 +218,82 @@ local function lay_sanctuary()
 		for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do n = n + cut_way(d[1], d[2]); end
 	end);
 	lay_floor(FLOOR, SAFE_COLOR, function(x, y) return in_disc(x, y, r); end);
-	lay_floor(SEA, WATER_COLOR, is_wet);
 	lay_floor(FLOOR, SHORE_COLOR, function(x, y) return not in_disc(x, y, r) and not is_wet(x, y); end);
 	move_tent(SURVIVORS, {x = home.x, y = home.y, z = FLOOR});
 	log("zombie_sanctuary: the sanctuary is at %d, %d: %d blocks cleared", home.x, home.y, n);
 end
 
 -- WHERE A CRATE MAY BE: the floors a survivor walks to from the sanctuary and
--- back, but in the clearing and in the water; one column in CRATE_GRID each
--- way will do. By their distance d from the sanctuary, the nearest first.
+-- back, dry-shod or not, but in the clearing and in the water; one column in
+-- CRATE_GRID each way will do. By their distance d from the sanctuary, the nearest first.
 -- Read as the map loads, since it takes a while (lib_walk); a crate is put
 -- where one still stands.
 local CRATE_GRID = 4;
 local crate_places = {};
-local function find_crate_places()
+local function find_crate_places(dry)
 	crate_places = {};
 	walk_land({x = home.x, y = home.y, z = FLOOR}, {x0 = 1, y0 = 1, x1 = MAP_SIZE - 2, y1 = MAP_SIZE - 2}, function(x, y, z)
 		if (x % CRATE_GRID == 0 and y % CRATE_GRID == 0 and z < SEA and not in_disc(x, y, home.clear)) then
 			crate_places[#crate_places + 1] = {x = x + 0.5, y = y + 0.5, z = z,
 				d = horde.distance(home, {x = x + 0.5, y = y + 0.5})};
 		end
-	end, true);
+	end, true, dry);
 	table.sort(crate_places, function(a, b) return a.d < b.d; end);
+end
+
+-- how far the farthest of them is
+local function crates_reach()
 	local n = #crate_places;
-	log("zombie_sanctuary: %d places for a crate, up to %.0f blocks away", n,
-		n > 0 and crate_places[n].d or 0);
+	return n > 0 and crate_places[n].d or 0;
+end
+
+-- THE WATER of this map: acid, or as the map has it. The crates of acid are
+-- on land one gets to dry; where that ends DRY_LEAST from the sanctuary, and
+-- goes on across the water, the water is let be and the crates are there.
+-- (A map's own water_damage is the map's to say.)
+local DRY_LEAST = 64;
+local acid_map = nil;        -- the metadata water_damage was put in
+local acid = false;          -- does the water of this map hurt
+
+-- the water as the map has it: was it the mode's?
+local function drain_acid()
+	local ours = acid_map ~= nil and acid_map == get_map_meta();
+	if (ours) then acid_map.water_damage = nil; end
+	acid_map = nil;
+	return ours;
+end
+
+local function pour_water()
+	drain_acid();
+	local meta = get_map_meta();
+	local own = tonumber(meta.water_damage) or 0;
+	acid = own > 0 or zombie_sanctuary_acid > 0;
+	find_crate_places(acid);
+	if (acid and crates_reach() < DRY_LEAST) then
+		local dry, reach = crate_places, crates_reach();
+		find_crate_places(false);
+		if (crates_reach() > reach) then
+			acid = own > 0;
+			log("zombie_sanctuary: dry land goes %.0f blocks from the sanctuary, the crates are across the water, which %s",
+				reach, acid and "hurts" or "is harmless");
+		else
+			crate_places = dry;
+		end
+	end
+	if (acid and own <= 0) then
+		meta.water_damage, acid_map = zombie_sanctuary_acid, meta;
+	end
+	local anon = get_anon_pid();
+	set_block_color(anon, acid and ACID_COLOR or WATER_COLOR);
+	local function pour(x, y)
+		if (not is_solid({x = x, y = y, z = FLOOR})) then block_action({x = x, y = y, z = SEA}, 0, anon); end
+	end
+	if (acid) then
+		for x = 0, MAP_SIZE - 1 do for y = 0, MAP_SIZE - 1 do pour(x, y); end end
+	else
+		each_column(home.clear, pour);
+	end
+	log("zombie_sanctuary: %d places for a crate, up to %.0f blocks away", #crate_places, crates_reach());
 end
 
 -- The last thing before the core ends the load: the tents are where the
@@ -238,7 +301,7 @@ end
 -- the bot engine have been given the map.
 function mod.late.before.finish_map_load()
 	server_edit(lay_sanctuary);
-	find_crate_places();
+	server_edit(pour_water);
 end
 
 -- where who stands lowest in a column of the sanctuary is, on its floor or on
@@ -384,6 +447,20 @@ local function crate_place()
 	return place;
 end
 
+-- Dropped far out in the acid it would be out of reach for good: it washes up
+-- on the nearest dry land. In the water round the sanctuary, a few steps
+-- wide, it stays.
+function mod.drop_intel(pid, pos)
+	if (acid and pos.z >= SEA and pos.x < MAP_SIZE and get_intelloc()[CRATE] == pid and not in_disc(pos.x, pos.y, home.clear)) then
+		local fell, best = pos, math.huge;
+		for _, at in ipairs(crate_places) do
+			local d = horde.distance(fell, at);
+			if (d < best) then best, pos = d, objgrav({x = at.x, y = at.y, z = at.z}); end
+		end
+	end
+	return mod.next.drop_intel(pid, pos);
+end
+
 -- the crate is in the sanctuary, carried by him
 local function win_wave(pid)
 	if (game.wave >= game.waves) then
@@ -436,6 +513,7 @@ local RUN = {
 	end,
 	welcome = function(pid)
 		l10n_send_chat(pid, welcome_msg, {waves = game.waves});
+		if (acid) then l10n_send_chat(pid, acid_msg, {}); end
 	end,
 	start = function(waves)
 		game = waves;
@@ -480,6 +558,10 @@ end
 
 function mod.on_unload()
 	botlink_set("zone", "clear");
+	if (drain_acid()) then
+		botlink_set("water", "safe");
+		botlink_set("water.damage", "0");
+	end
 end
 
 return mod;
