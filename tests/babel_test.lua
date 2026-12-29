@@ -41,7 +41,8 @@ function get_team(pid) return TEAM[pid]; end
 function get_position(pid) return POS[pid]; end
 function is_alive(pid) return ALIVE[pid]; end
 function get_time() return NOW; end
-function get_tentloc() return {[1] = {x = 118, y = 256, z = 30}, [2] = {x = 394, y = 256, z = 30}}; end
+local TENT_Z = 30;
+function get_tentloc() return {[1] = {x = 118, y = 256, z = TENT_Z}, [2] = {x = 394, y = 256, z = TENT_Z}}; end
 function get_team_color(t) return t == 1 and {b = 1, g = 2, r = 3} or {b = 4, g = 5, r = 6}; end
 function PID_BROADCAST_TEAM(t) return 3 * 0x20000000 + t; end
 function piditer(set)
@@ -441,9 +442,10 @@ do
 	end
 	check(said_log("first stair is spiral") and said_log("no clear place for a kind preferred to it"), "said in the log, with why");
 	-- a rock in every run, sheer: a stair down onto its top is one no
-	-- builder gets to, clear as it is
+	-- builder gets to, clear as it is; there is ground behind it, and the
+	-- run goes on over the rock to there
 	local a = on(function(x, y, z) return z >= 50 or z >= 30 and x >= 165 and x <= 195 and y >= 230 and y <= 281; end, "straight");
-	eq(string.sub(a, 1, 11), "204 255 49;", "a sheer rock where every run would end: not on its top");
+	eq(string.sub(a, 1, 11), "145 255 49;", "a sheer rock where every run would end: over it, from the ground behind");
 	eq(foot_z(1), 50, "the stair's foot on the ground men walk");
 	-- the same with a way up it, two voxels a step: on it, as before
 	a = on(function(x, y, z)
@@ -461,6 +463,93 @@ do
 		return z >= 63 or z >= 50 and (x <= 170 or x >= 341) or roof(x, y, z) and z < 50;
 	end, "straight");
 	check(string.sub(a, 1, 4) == "158 ", "the only dry feet are a blocked run's: that one, the least in its way", string.sub(a, 1, 24));
+
+	print("\nB4. a stair takes the length there is, from the level the team spawns on");
+	-- a stair as it was told: each step beside the last, level with it or a
+	-- voxel up, over the ground, its lowest a step up from the foot
+	local function climbs(team, solid)
+		local text, before, n = last("blueprint.stair@" .. team, nil), nil, 0;
+		local fx, fy, fz = string.match(last("place.stair_foot@" .. team, nil), "(%S+) (%S+) (%S+)");
+		before = {x = math.floor(fx), y = math.floor(fy), z = fz + 2.25};
+		for x, y, z in string.gmatch(text, "(%d+) (%d+) (%d+) floor") do
+			x, y, z = tonumber(x), tonumber(y), tonumber(z);
+			if (math.abs(x - before.x) + math.abs(y - before.y) ~= 1 or before.z - z > 1 or before.z < z) then
+				return false, string.format("%d %d %d after %d %d %d", x, y, z, before.x, before.y, before.z);
+			end
+			for up = 0, 3 do if (solid(x, y, z - up)) then return false, "in the ground at " .. x; end end
+			before, n = {x = x, y = y, z = z}, n + 1;
+		end
+		return before.z == 2 and (before.x == 205 or before.x == 306), n .. " steps, to z " .. before.z;
+	end
+	-- each team's tent on a mesa 45 over the low ground, hollow; down its face
+	-- ledges a man drops from, one to the next, and does not climb back
+	local function mesa(x, y, z)
+		x = x > 255 and 511 - x or x;
+		if (z >= 62) then return true; end
+		if (x <= 124) then return z >= 5 and not (x >= 90 and x <= 120 and z >= 20 and z <= 60); end
+		return z >= math.min(50, 5 + 8 * math.floor((x - 121) / 4));
+	end
+	TENT_Z = 5;
+	for _, kinds in ipairs({"straight", "corridor", "random"}) do
+		on(mesa, kinds);
+		check(foot_z(1) == 5 and foot_z(2) == 5, kinds .. ": a tent on a cliff: its stair from up there, not from the ground under it",
+			foot_z(1) .. " " .. foot_z(2));
+		local a, why = climbs(1, mesa);
+		local b, why2 = climbs(2, mesa);
+		check(a and b, kinds .. ": climbed from there to the platform, a voxel a step at most", why .. "; " .. why2);
+	end
+	check(said_log("from the level its men spawn on"), "said in the log");
+	-- a slope down the same face: men walk down it and back up, and a stair
+	-- a voxel a step stands on the low ground, the shorter to build
+	local function hill(x, y, z)
+		x = x > 255 and 511 - x or x;
+		return z >= 62 or z >= math.max(5, math.min(50, 5 + 2 * (x - 124)));
+	end
+	on(hill, "straight");
+	eq(foot_z(1), 50, "a slope down: the stair on the low ground, as ever");
+	-- a tent low down, a hill, and past it a step down of eight onto ground
+	-- still higher than the tent: they do not climb back over it, but they
+	-- were not brought under their tent's cliff either (blueresort)
+	TENT_Z = 40;
+	on(function(x, y, z)
+		x = x > 255 and 511 - x or x;
+		return z >= (x > 150 and 28 or math.max(20, math.min(40, 40 - 2 * (x - 124))));
+	end, "straight");
+	check(foot_z(1) == 28 and foot_z(2) == 28, "a step down, over the tent's level: the stair on the ground past it, not up on the hill",
+		foot_z(1) .. " " .. foot_z(2));
+	-- the shore short of where a run at a voxel a step comes down: it goes on,
+	-- level, over the channel to it
+	TENT_Z = 30;
+	local function channel(x, y, z)
+		x = x > 255 and 511 - x or x;
+		return z >= 63 or z >= 40 and x <= 150;
+	end
+	on(channel, "straight");
+	eq(foot_z(1), 40, "a channel where the run would end: from the shore, not from the water");
+	local ok, why = climbs(1, channel);
+	check(ok, "climbed from there to the platform", why);
+	-- a ledge two voxels thick out from the level they spawn on, over the low
+	-- ground, where a run at a voxel a step comes down into it: under it is
+	-- air, and a stair begun there would hang from nothing (Groznii's houses)
+	TENT_Z = 52;
+	local function ledge(x, y, z)
+		x = x > 255 and 511 - x or x;
+		return z >= 61 or z >= 52 and x <= 151 or x == 152 and (z == 52 or z == 53);
+	end
+	for _, kinds in ipairs({"straight", "corridor"}) do
+		on(ledge, kinds);
+		for team = 1, 2 do
+			local x, y, z = string.match(last("blueprint.stair@" .. team, nil), "(%d+) (%d+) (%d+)");
+			x, y, z = tonumber(x), tonumber(y), tonumber(z);
+			check(ledge(x - 1, y, z) or ledge(x + 1, y, z) or ledge(x, y, z + 1),
+				kinds .. ": its first voxel, by a thin ledge, laid against the ground, team " .. team, x .. " " .. y .. " " .. z);
+		end
+	end
+	-- WHERE MEN WALK (lib_walk): no drop that hurts is a walk
+	local deep = 0;
+	is_solid = function(p) return p.z >= (p.x <= 100 and 20 or p.x <= 110 and 29 or p.x <= 120 and 39 or 48); end
+	walk_land({x = 95, y = 256, z = 10}, {x0 = 90, y0 = 250, x1 = 130, y1 = 260}, function(x, y, z) deep = math.max(deep, z); end);
+	eq(deep, 29, "a man drops nine, and not ten");
 	is_solid = solid_was;
 end
 

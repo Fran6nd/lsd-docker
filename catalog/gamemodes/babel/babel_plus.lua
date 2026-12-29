@@ -251,8 +251,9 @@ local kinds = nil;
 -- ground_at, and the stair would shrink under the builders' hands
 local laid_ground = {};
 -- THE LAND: the floors a man walks to from his team's tent (team_land), by
--- voxel and, in each column, the highest; read when the stairs are laid
-local land, land_top = {}, {};
+-- voxel and, in each column, the highest; and HOME: those of them he also
+-- comes back from. Read when the stairs are laid
+local land, land_top, home = {}, {}, {};
 
 local function engine_bot(pid)
 	local b = bot_get ~= nil and bot_get(pid) or nil;
@@ -287,23 +288,20 @@ end
 
 local function voxel(x, y, z) return (z * 512 + y) * 512 + x; end
 
--- the ground a stair is laid on: the top of the ground (ground_at), but
--- where men walk on something over it and never on it -- a floating island
--- over the sea -- what they walk on
+-- the ground a stair, which comes down from the sky, is laid on: the highest
+-- floor men walk on in that column -- a rock with a cave under it, a
+-- floating island over the sea --; where they walk on none, the top of the
+-- ground (ground_at)
 local function laid_ground_at(x, y)
 	local k = y * 512 + x;
-	if (laid_ground[k] == nil) then
-		local z = ground_at(x, y);
-		if (z >= 63 or not land[voxel(x, y, z)]) then z = land_top[k] or z; end
-		laid_ground[k] = z;
-	end
+	if (laid_ground[k] == nil) then laid_ground[k] = land_top[k] or ground_at(x, y); end
 	return laid_ground[k];
 end
 
--- The floors a team's men walk to from their tent (lib_walk), to the
--- platform and LAND_OUT round. A stair whose foot is on none of them -- a
--- rock too steep to climb, an island -- is one no builder gets to (bots'
--- routes here dig, they do not build).
+-- The floors a team's men walk to from their tent (lib_walk; and those they
+-- come back from), to the platform and LAND_OUT round. A stair whose foot is
+-- on none of them -- a rock too steep to climb, an island -- is one no
+-- builder gets to (bots' routes here dig, they do not build).
 -- Once a map, when its stairs are laid.
 local LAND_OUT = 40;
 local function team_land(team)
@@ -315,11 +313,13 @@ local function team_land(team)
 	if (team == 1) then x1 = math.max(tx, 255); else x0 = math.min(tx, 256); end
 	local y0 = math.max(1, math.min(ty, 256 - babel_height / 2) - LAND_OUT);
 	local y1 = math.min(510, math.max(ty, 255 + babel_height / 2) + LAND_OUT);
-	walk_land(tent, {x0 = x0, y0 = y0, x1 = x1, y1 = y1}, function(x, y, z)
+	local box = {x0 = x0, y0 = y0, x1 = x1, y1 = y1};
+	walk_land(tent, box, function(x, y, z)
 		land[voxel(x, y, z)] = true;
 		local k = y * 512 + x;
 		land_top[k] = math.min(land_top[k] or 63, z);
 	end);
+	walk_land(tent, box, function(x, y, z) home[voxel(x, y, z)] = true; end, true);
 end
 
 -- the rows a stair's top may take: beside the platform, but not its two
@@ -343,9 +343,12 @@ end
 -- team's tower area (babel_protect: nobody builds there but its team);
 -- nor in the platform's own layer one round it, but at its corners
 -- (babel's legal_pos: nobody builds there), which a corridor's wall
--- beside its top step would take. Its foot is on the land and dry (nobody
--- builds from the water), but where no stair has such a foot (`anyfoot`)
-local function stair_spec(team, y, y2, wide, anyfoot)
+-- beside its top step would take; nor where it would stand in the ground,
+-- but there is air: under a ledge men walk on, the stair would hang from
+-- nothing. Its foot is on one of the floors `feet` (land, home) and dry
+-- (nobody builds from the water); nil, anywhere. `far`: as long as it takes
+-- to such a foot (lib_stairs)
+local function stair_spec(team, y, y2, wide, feet, far)
 	local _, y0, y1 = stair_rows();
 	local ps = {x = 256 - babel_width / 2, y = 256 - babel_height / 2};
 	local pe = {x = 255 + babel_width / 2, y = 255 + babel_height / 2};
@@ -356,13 +359,15 @@ local function stair_spec(team, y, y2, wide, anyfoot)
 		rows = {y, y2},
 		ground = laid_ground_at,
 		wide = wide,
+		far = far,
 		refuse = function(x, y, z)
 			local pos = {x = x, y = y};
 			if (y < y0 or y > y1 or in_box(pos, ps, pe)) then return true; end
-			if (z == nil and not anyfoot) then
+			if (z == nil and feet ~= nil) then
 				local g = laid_ground_at(x, y);
-				if (g >= 63 or not land[voxel(x, y, g)]) then return true; end
+				if (g >= 63 or not feet[voxel(x, y, g)]) then return true; end
 			end
+			if (z ~= nil and z >= laid_ground_at(x, y) and not is_solid({x = x, y = y, z = z})) then return true; end
 			if (z == babel_z and in_box(pos, {x = ps.x - 1, y = ps.y - 1}, {x = pe.x + 1, y = pe.y + 1})
 					and not ((x == ps.x - 1 or x == pe.x + 1) and (y == ps.y - 1 or y == pe.y + 1))) then
 				return true;
@@ -410,28 +415,43 @@ local function apart(a, b)
 	return true;
 end
 
--- The first place clear for one of `kinds`, in their order, each on the
--- rows out from the middle (a switchback's second row on either side); a
--- row apart from `away`, another stair of the team, if given. None clear:
--- the one with the least in its way, the earlier on a tie. Where no stair
--- at all has a foot men get to, the same again whatever the foot
--- (`anyfoot`). -> the stair and how much is in its way, or nil.
-local function find(team, kinds, away, anyfoot)
+-- The first place clear for one of `kinds` (stair_order's), in their order,
+-- each on the rows out from the middle (a switchback's second row on either
+-- side); a row apart from `away`, another stair of the team, if given; its
+-- foot on `feet`. None clear: the one with the least in its way, the earlier on a
+-- tie. -> the stair and how much is in its way (nil: no stair at all).
+local function scan(team, kinds, away, feet)
 	local best, least = nil, math.huge;
-	for _, kind in ipairs(kinds) do
+	for _, k in ipairs(kinds) do
 		for _, y in ipairs(stair_rows()) do
-			for _, side in ipairs(kind == "switchback" and {1, -1} or {0}) do
-				local st = stair_lay(kind, stair_spec(team, y, side ~= 0 and y + side or nil, nil, anyfoot));
+			for _, side in ipairs(k.kind == "switchback" and {1, -1} or {0}) do
+				local st = stair_lay(k.kind, stair_spec(team, y, side ~= 0 and y + side or nil, nil, feet, k.far));
 				if (st ~= nil and (away == nil or apart(st, away))) then
 					local n = in_way(st);
+					st.feet, st.far = feet, k.far;
 					if (n < least) then best, least = st, n; end
 					if (n == 0) then return st, 0; end
 				end
 			end
 		end
 	end
-	if (best == nil and not anyfoot) then return find(team, kinds, away, true); end
 	return best, least;
+end
+
+-- WHERE A STAIR STARTS: on the land, as scan has it. Where that foot is
+-- under their tent's level and they do not come back up from it -- the
+-- ground under the cliff they spawn on: the intel brought down there is
+-- still under their tent -- a stair from HOME, the level they spawn on,
+-- instead, if one is as clear. Where none has a foot men get to, whatever
+-- the foot.
+local function find(team, kinds, away)
+	local st, n = scan(team, kinds, away, land);
+	if (st == nil) then return scan(team, kinds, away, nil); end
+	if (st.foot.z > get_tentloc()[team].z and not home[voxel(st.foot.x, st.foot.y, st.foot.z)]) then
+		local up, m = scan(team, kinds, away, home);
+		if (up ~= nil and m <= n) then return up, m; end
+	end
+	return st, n;
 end
 
 -- a straight stair WIDENED: its second row beside it, on the side with
@@ -441,10 +461,13 @@ local function widened(team, st)
 	local y = st.top.y;
 	local _, y0, y1 = stair_rows();
 	local function way(row)
-		local s = row >= y0 and row <= y1 and stair_lay("straight", stair_spec(team, row)) or nil;
+		local s = row >= y0 and row <= y1 and stair_lay("straight", stair_spec(team, row, nil, nil, st.feet, st.far)) or nil;
 		return s ~= nil and in_way(s) or math.huge;
 	end
-	return stair_lay("straight", stair_spec(team, y, nil, way(y + 1) <= way(y - 1) and y + 1 or y - 1)) or st;
+	local wide = stair_lay("straight", stair_spec(team, y, nil, way(y + 1) <= way(y - 1) and y + 1 or y - 1, st.feet, st.far));
+	if (wide == nil) then return st; end
+	wide.feet, wide.far = st.feet, st.far;
+	return wide;
 end
 
 -- a team's stair laid (`which`: 1 its first, 2 its second), and said in
@@ -452,22 +475,28 @@ end
 local function lay(team, which, st, why)
 	st.seen = {};
 	stairs[team][which] = st;
-	log("babel: team %d's %s stair is %s, from row %d, %d voxels: %s", team,
-		which == 1 and "first" or "second", st.kind, st.top.y, #st.cells, why);
+	log("babel: team %d's %s stair is %s, from row %d, %d steps from the ground at %d %d %d, %d voxels: %s", team,
+		which == 1 and "first" or "second", st.kind, st.top.y, #st.steps, st.foot.x, st.foot.y, st.foot.z, #st.cells, why);
 end
 
--- the kinds in the order one stair prefers them: the setting's, or
--- (random) drawn for this stair; then the compact one, for where none of
+-- the kinds in the order one stair prefers them, each {kind, far}: the
+-- setting's, or (random) drawn for this stair; then, for where none of them
+-- comes down to a foot at a voxel a step, those that run on to one further
+-- out (far: THE LENGTH THERE IS); then the compact one, for where none of
 -- them has room
+local FAR = {straight = true, corridor = true};
 local function stair_order()
 	local out, compact = {}, false;
 	for i, kind in ipairs(kinds) do
 		local j = kinds.random and math.random(i) or i;
 		out[i] = out[j];
-		out[j] = kind;
+		out[j] = {kind = kind};
 		compact = compact or kind == COMPACT;
 	end
-	if (not compact) then out[#out + 1] = COMPACT; end
+	for i = 1, #out do
+		if (FAR[out[i].kind]) then out[#out + 1] = {kind = out[i].kind, far = true}; end
+	end
+	if (not compact) then out[#out + 1] = {kind = COMPACT}; end
 	return out;
 end
 
@@ -480,8 +509,10 @@ local function first_stair(team)
 	end
 	if (st.kind == "straight") then st = widened(team, st); end
 	lay(team, 1, st, n > 0 and string.format("no place is clear, the least in its way (%d voxels)", n)
-		or st.kind == order[1] and (kinds.random and "drawn at random, its row is clear" or "its row is clear")
-		or string.format("no clear place for a kind preferred to it (%s)", table.concat(order, ", ")));
+		or st.feet == home and "from the level its men spawn on"
+		or st.far and "none at a voxel a step has a foot men get to: as long as it takes"
+		or st.kind == order[1].kind and (kinds.random and "drawn at random, its row is clear" or "its row is clear")
+		or string.format("no clear place for a kind preferred to it (%s)", tostring(babel_stairs)));
 end
 
 -- THE ROWS BETWEEN a team's two stairs, filled: a straight stair's band on
@@ -505,7 +536,7 @@ local function between(team, a, b)
 	local cells = {};
 	if (lo == nil or a.kind == COMPACT or b.kind == COMPACT) then return cells; end
 	for y = math.min(lo, hi) + 1, math.max(lo, hi) - 1 do
-		local st = stair_lay("straight", stair_spec(team, y));
+		local st = stair_lay("straight", stair_spec(team, y, nil, nil, a.feet, a.far));
 		for _, c in ipairs(st ~= nil and st.cells or {}) do cells[#cells + 1] = c; end
 	end
 	return cells;
@@ -538,7 +569,7 @@ end
 
 local function lay_stairs()
 	stairs, kinds = {}, stair_kinds_wanted();
-	land, land_top = {}, {};
+	land, land_top, home = {}, {}, {};
 	for team = 1, 2 do
 		team_land(team);
 		stairs[team] = {};

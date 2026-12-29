@@ -21,6 +21,9 @@
 --                  stair needs to be climbed refused, it is not laid; a
 --                  corridor's wall goes without what is refused of it
 --     spec.wide    a straight stair's second row, to widen it (optional)
+--     spec.far     true: a straight stair or a corridor that ends on no foot
+--                  at a voxel a step is laid THE LENGTH THERE IS (THE KINDS)
+--                  (optional)
 --
 --     stair.kind   as asked
 --     stair.top    the top step (spec.top)
@@ -65,6 +68,15 @@
 --                                   ##
 --                                  ##
 --                                 ==
+--               Where that ends on no foot -- a rock too steep, a cliff's
+--               wall, the sea -- and the caller lets it (spec.far), it takes
+--               THE LENGTH THERE IS: from the nearest ground out along its
+--               row that serves and is far enough, up at a voxel a step at
+--               once, then level to the top (a floor alone a step there: it
+--               needs no riser), high over what lies between:
+--                                 #########
+--                                ##
+--                               ==        (rock, sea)
 --   corridor    the straight stair walled on both sides: beside each step,
 --               on the row either side of it, a column from the step's
 --               level up through the three voxels a body stands in over
@@ -141,43 +153,80 @@ local function key(x, y, z)
 	return (z * MAP_XY + y) * MAP_XY + x;
 end
 
--- the band under a list of floors, bottom first: each floor's riser (the
--- voxel under it, which the next floor down meets face to face) and then
--- the floor, those under the ground left out. On row `y` if given (a
+-- step i of a list of floors (bottom first) on row `y`: its riser (the
+-- voxel under it, which the next floor down meets face to face; none where
+-- that one is level with it) and then the floor, those under the ground
+-- left out
+local function put_step(cells, steps, i, y, ground)
+	local p, under = steps[i], steps[i - 1];
+	local g = ground(p.x, y);
+	if (p.z + 1 < g and (under == nil or under.z ~= p.z)) then
+		cells[#cells + 1] = {x = p.x, y = y, z = p.z + 1};
+	end
+	if (p.z < g) then cells[#cells + 1] = {x = p.x, y = y, z = p.z}; end
+end
+
+-- the band under a list of floors, bottom first. On row `y` if given (a
 -- straight stair's second row), else each on its own.
 local function band(steps, ground, y)
 	local cells = {};
-	for _, p in ipairs(steps) do
-		local row = y or p.y;
-		local g = ground(p.x, row);
-		if (p.z + 1 < g) then cells[#cells + 1] = {x = p.x, y = row, z = p.z + 1}; end
-		if (p.z < g) then cells[#cells + 1] = {x = p.x, y = row, z = p.z}; end
-	end
+	for i, p in ipairs(steps) do put_step(cells, steps, i, y or p.y, ground); end
 	return cells;
 end
 
 local LAY = {};
 
--- step k at (top x + dx * k, the top's row, top z + k), from the top down
--- to the first that rests on the ground (or sinks into it: kept, its band
--- left out -- the ground is its band); a body would come from the column
--- past it
-function LAY.straight(spec)
+-- THE FLOORS OF A RUN out along the top's row, bottom first. Step k at (top
+-- x + dx * k, the top's row, top z + k), from the top down to the first that
+-- rests on the ground (or sinks into it: kept, its band left out -- the
+-- ground is its band); a body would come from the column past it.
+local function run_down(spec)
 	local t, dx, ground = spec.top, spec.dx, spec.ground;
 	local steps = {};
 	for k = 0, MAP_Z - 2 - t.z do
 		local x, z = t.x + dx * k, t.z + k;
 		if (x < 1 or x > MAP_XY - 2) then return nil, "it runs off the map"; end
 		table.insert(steps, 1, {x = x, y = t.y, z = z});
-		if (z >= ground(x, t.y) - 1) then break; end
+		if (z >= ground(x, t.y) - 1) then return steps; end
 	end
-	local b = steps[1];
-	if (b == nil) then return nil, "its top is under the map"; end
+	return nil, "its top is under the map";
+end
+
+-- A run as long as it takes (`far`): its foot the nearest column n out
+-- that the stair may use, with n floors before it to come up from its
+-- ground: at a voxel a step from there until level with the top. All of
+-- them over the ground: with g the foot's ground, floor k is at
+-- max(top z, g - n + k), so g - n may be no more than any column's
+-- ground - 1 - k (`low`).
+local function run_far(spec)
+	local t, dx, ground = spec.top, spec.dx, spec.ground;
+	local low, n = t.z, 0;
+	while (true) do
+		local over = ground(t.x + dx * n, t.y);
+		if (over <= t.z) then return nil, "the ground is over its top"; end
+		low = math.min(low, over - 1 - n);
+		n = n + 1;
+		local x = t.x + dx * n;
+		if (x < 1 or x > MAP_XY - 2) then return nil, "it runs off the map"; end
+		local g = ground(x, t.y);
+		if (g >= t.z and g - n <= low and not refused(spec, x, t.y, nil)) then
+			local steps = {};
+			for k = n - 1, 0, -1 do
+				steps[#steps + 1] = {x = t.x + dx * k, y = t.y, z = math.max(t.z, g - n + k)};
+			end
+			return steps;
+		end
+	end
+end
+
+function LAY.straight(spec, far)
+	local steps, why = (far and run_far or run_down)(spec);
+	if (steps == nil) then return nil, why; end
 	return {
 		steps = steps,
-		cells = band(steps, ground),
-		widen = spec.wide ~= nil and band(steps, ground, spec.wide) or {},
-		want = {x = b.x + dx, y = t.y},
+		cells = band(steps, spec.ground),
+		widen = spec.wide ~= nil and band(steps, spec.ground, spec.wide) or {},
+		want = {x = steps[1].x + spec.dx, y = spec.top.y},
 	};
 end
 
@@ -187,8 +236,8 @@ end
 -- one under it. A voxel of a wall in the ground is left out (the ground
 -- is there), one off the map or refused too, and with it what would then
 -- rest on nothing put before it
-function LAY.corridor(spec)
-	local st, why = LAY.straight(spec);
+function LAY.corridor(spec, far)
+	local st, why = LAY.straight(spec, far);
 	if (st == nil) then return nil, why; end
 	local ground = spec.ground;
 	local cells, put = {}, {};
@@ -203,8 +252,10 @@ function LAY.corridor(spec)
 		end
 		return false;
 	end
-	for _, p in ipairs(st.steps) do
-		for _, c in ipairs(band({p}, ground)) do add(c); end
+	for i, p in ipairs(st.steps) do
+		local step = {};
+		put_step(step, st.steps, i, p.y, ground);
+		for _, c in ipairs(step) do add(c); end
 		for _, y in ipairs({p.y - 1, p.y + 1}) do
 			for z = p.z, p.z - BODY, -1 do
 				if (on_map(p.x, y) and z >= 0 and z < ground(p.x, y) and not refused(spec, p.x, y, z)
@@ -326,10 +377,10 @@ function LAY.spiral(spec)
 		return nil, "no room for its pillar";
 	end
 	local cells, up = {}, ground(cx, cy) - 1;       -- the pillar's next voxel
-	for _, p in ipairs(steps) do
+	for i, p in ipairs(steps) do
 		for z = up, p.z, -1 do cells[#cells + 1] = {x = cx, y = cy, z = z}; end
 		up = math.min(up, p.z - 1);
-		for _, c in ipairs(band({p}, ground)) do cells[#cells + 1] = c; end
+		put_step(cells, steps, i, p.y, ground);
 	end
 	return {steps = steps, cells = cells, widen = {}, want = want};
 end
@@ -370,10 +421,10 @@ local function allowed(spec, list)
 	return true;
 end
 
-function stair_lay(kind, spec)
-	local make = LAY[kind];
-	if (make == nil) then return nil, "no such kind of stair: " .. tostring(kind); end
-	local st, why = make(spec);
+local RUNS = {straight = true, corridor = true};       -- the kinds spec.far is for
+
+local function lay(kind, spec, far)
+	local st, why = LAY[kind](spec, far);
 	if (st == nil) then return nil, why; end
 	for _, list in ipairs({st.steps, st.cells}) do
 		local ok, no = allowed(spec, list);
@@ -402,6 +453,13 @@ function stair_lay(kind, spec)
 	for _, p in ipairs(st.steps) do step[key(p.x, p.y, p.z)] = true; end
 	for _, c in ipairs(st.cells) do c.floor = step[key(c.x, c.y, c.z)]; end
 	return st;
+end
+
+function stair_lay(kind, spec)
+	if (LAY[kind] == nil) then return nil, "no such kind of stair: " .. tostring(kind); end
+	local st, why = lay(kind, spec, false);
+	if (st == nil and spec.far and RUNS[kind]) then st = lay(kind, spec, true); end
+	return st, st == nil and why or nil;
 end
 
 function stair_kinds()

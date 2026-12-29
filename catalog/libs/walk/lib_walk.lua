@@ -5,10 +5,10 @@
 --
 -- A flood over the ground from the floor under `from` {x, y, z}, inside the
 -- columns of `box` {x0, y0, x1, y1}: a man steps or jumps up two voxels at
--- most and drops down, one column to the next beside it, three voxels of
--- air over each floor. visit(x, y, z) is called once for each floor he gets
--- to, the nearest by steps first; z is the floor's own voxel, 63 for the
--- bottom of the map.
+-- most and drops down as far as does not hurt him (nine), one column to the
+-- next beside it, three voxels of air over each floor. visit(x, y, z)
+-- is called once for each floor he gets to, the nearest by steps first; z is
+-- the floor's own voxel, 63 for the bottom of the map.
 --
 -- With `there_and_back` only the floors he also comes back from: no drop
 -- higher than what he climbs, and out of the water of the bottom, where he
@@ -20,6 +20,7 @@ local mod = init_mod();
 
 local BOTTOM = 63;
 local CLIMB = 2;
+local DROP = 9;         -- fall_damage.lua charges nothing up to here (at 20, a death)
 local BODY = 3;
 local STEPS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
@@ -42,6 +43,7 @@ function walk_land(from, box, visit, there_and_back)
 	local fx, fy, fz = math.floor(from.x), math.floor(from.y), math.max(0, math.floor(from.z));
 	while (not solid(fx, fy, fz)) do fz = fz + 1; end
 	reach(fx, fy, fz);
+	local down = there_and_back and CLIMB or DROP;
 	local i = 1;
 	while (i <= n) do
 		local x, y, at = queue[i], queue[i + 1], queue[i + 2];
@@ -53,8 +55,8 @@ function walk_land(from, box, visit, there_and_back)
 					if (not solid(nx, ny, nz)) then
 						air = air + 1;
 					else
-						if (air >= BODY and nz >= at - CLIMB
-						    and not (there_and_back and math.abs(feet(nz) - feet(at)) > CLIMB)) then
+						if (air >= BODY and nz >= at - CLIMB and feet(nz) - feet(at) <= down
+						    and not (there_and_back and feet(at) - feet(nz) > CLIMB)) then
 							reach(nx, ny, nz);
 						end
 						if (nz >= at) then break; end   -- down to there, no further
