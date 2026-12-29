@@ -113,7 +113,7 @@ DONE (commit), BLOCKED (on what).
 | 69 | `lsdctl install <gamemode>` switches to it (owner, 28 Dec: "installing a gamemode to a server must replac epreexisitng one") | DONE (6f805ce) |
 | 70 | Zombie is two gamemodes (owner, 28 Dec: "restore old zombie script under zombie_basic, (waves but no sanctuary) and new one will be zombie_hold_sancuary or idk the name"; answered: basic = waves, no sanctuary; the second = the supply run only; an existing `zombie` server lands on the sanctuary one). Decided: ids `zombie_basic` (waves 0 = the old classic game) and `zombie_sanctuary` (item 63's run), what both share once in a library, `zombie` migrated by lsdctl. Also "on zombie players should spawn in sanctuary": on the branch the fallback to tentspawns is gone (measured on 2026.12.27.2, flat map: 300 draws, 0 outside; the miss is the fallback when the square has no floor) | DONE (f35f8ce; the agent's dev/test.sh, Mac, Alpine and dev/smoke.sh exit 0 on the final tree; a live scripted run of each mode; not played by a person, zombie_basic's difficulty not judged) |
 | 71 | Babel on HaLongBabel (owner, 28 Dec: "bots are having a bad time solving map HaLongBabel"; "some bots are not moving on tops, there are multiple cliffs between spawn and babebl platform, some bot spawn at bottom, some spawn on top, they never get a quick route to paltform"). Measured (babelgames -n 8 -g mix -m, the mode's own stairs): 0 of 16 teams a whole stair, team 1 lays 0 blocks, "no route" 4.4 men at once; the tent is at the foot of a mesa 55 high, a pillar, a sea channel | (1) where a stair starts: DONE (2e79aa0, tools 5e3ff18, engine 62a7a0e); digging not built (a run lies in the team's own protected area); (2) men cut off above or below a whole stair: DOING (agent, .claude/worktrees/struct) |
-| 72 | zombie_sanctuary (owner, 29 Dec: "water should be around sanctuary, and flag must spawn with zombies around it far from spawn"): (1) a ring of water round the dry disc, the clearing its place; (2) the crate far out, the wave's zombies put out round it. Two fixes, numbers proposed by the agent with hordegames before/after | (1) DONE (ba9cacc; engine 095eb2b, 2a97c59), four dry ways cross the water: for the owner to judge; (2) DOING (agent, .claude/worktrees/zs) |
+| 72 | zombie_sanctuary (owner, 29 Dec: "water should be around sanctuary, and flag must spawn with zombies around it far from spawn"): (1) a ring of water round the dry disc, the clearing its place; (2) the crate far out, the wave's zombies put out round it. Two fixes, numbers proposed by the agent with hordegames before/after | (1) DONE (ba9cacc; engine 095eb2b, 2a97c59), four dry ways cross the water: for the owner to judge; (2) DONE (5a5202b; engine 41716ec): the crate 160 off and 16 more a wave, the zombies up within 32 of it while it lies; whether they hold there by day is the owner's |
 
 ## Log
 
@@ -1768,3 +1768,11 @@ DONE (commit), BLOCKED (on what).
   owner: the longer run before the spiral, the spawn's level, no digging.
   Next: men with a whole stair and no route (49 % of man-seconds above its
   foot), an engine fix. Nothing pushed; not seen live.
+- 2026-12-29 (evening): item 72, fix 2: the first crate 160 to 192 from the
+  sanctuary (past the 128 a client draws), 16 farther a wave; a wave's
+  zombies rise within 32 of it while it lies, round the survivors once it
+  is carried (lib_horde's rule rise_near; zombie_basic does not set it).
+  hordegames -m, 16 seeds, 288 games: 234 -> 225 crates home; wave 7 of 96:
+  74 -> 61; pit waves 4 and 7: 72 -> 65 of 96. By day the zombies leave
+  the crate as soon as a survivor is out of the sanctuary (they know him).
+  Merged master: Mac suite 0, dev/test.sh 0. Not seen live; nothing pushed.
