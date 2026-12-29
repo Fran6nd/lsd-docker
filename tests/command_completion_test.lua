@@ -471,12 +471,16 @@ local odd = module_of({
 	{name = "nochoices", params = {{name = "x", type = "choice"}}},
 	{name = "badutf", desc = "\200"},
 	{name = "accent", desc = "É", params = {{name = "r", type = "ray", secret = true}}},
+	{name = "vault", params = {{name = "door"}, {name = "mode", optional = true},
+		{name = "note", optional = true}, {name = "key", optional = true, secret = true}}},
 }, "odd");
 CLIENTS[0].news();
 logged = {};
 register(odd);
 tick();
-eq(CLIENTS[0].news(), "+accent +help", "only the well-formed one is told of");
+eq(CLIENTS[0].news(), "+accent +help +vault", "only the well-formed ones are told of");
+eq(sig(CLIENTS[0].has.vault), "door:TEXT, mode:TEXT?*, note:TEXT?*, key:TEXT?*",
+	"an optional param before a secret one is secret too, a required one is not");
 eq(CLIENTS[0].has.accent.help, "É", "text past ASCII goes as UTF-8 behind 0xff");
 eq(sig(CLIENTS[0].has.accent), "r:RAY*", "a declared ray, secret");
 eq(#logged, 4, "each declaration that cannot be sent is logged", table.concat(logged, "; "));

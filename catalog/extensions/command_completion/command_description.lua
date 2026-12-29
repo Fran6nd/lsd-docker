@@ -18,6 +18,7 @@
 --
 --     type is text (the default), player, choice, block (x y z), point
 --     (x y z) or ray (x y z dx dy dz); optional and secret are flags.
+--     An optional param before a secret one is told as secret too.
 --     The name is English, translated by the script's locales/<lang>.po
 --     in the "param" context. The sets commands share are
 --     catalog/core/command_sets.lua's.
@@ -183,6 +184,13 @@ function D.params(cmd, pid)
 	-- a client is told the same
 	if (cmd.sensitive) then
 		for _, p in ipairs(params) do p.secret = true; end
+	end
+	-- a secret does not follow an optional param that is not one (spec
+	-- "Param"): left out, it would have the secret typed in its place
+	for i = #params, 2, -1 do
+		if (params[i].secret and params[i-1].optional) then
+			params[i-1].secret = true;
+		end
 	end
 	return params;
 end
