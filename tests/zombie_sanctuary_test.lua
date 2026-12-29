@@ -58,12 +58,20 @@ local levels = true;
 for _, pid in ipairs(zombies()) do levels = levels and level_of[pid] == 1; end
 check(levels, "at level 1: nine waves under the last one's, zombie_level (10)");
 check(get_spawn_time(zombies()[1]) == 0, "the core respawns none of them: the wave does");
-local function round_crate(pids)      -- the farthest of them from where it lies
-	local far = 0;
-	for _, pid in ipairs(pids) do far = math.max(far, flat(at_pid[pid], intel[2])); end
-	return far;
+-- the wave's guards, told to hold the crate where it lies; are all of them
+-- round it, and how many of the others are
+local function guards()
+	local held = string.format("%.2f %.2f %.2f", intel[2].x, intel[2].y, intel[2].z - 2.251);
+	local n, far, strays = 0, 0, 0;
+	for _, pid in ipairs(zombies()) do
+		local d = flat(at_pid[pid], intel[2]);
+		if (told_of("place.held", pid) == held) then n, far = n + 1, math.max(far, d); elseif (d <= 33) then strays = strays + 1; end
+	end
+	return n, far, strays;
 end
-check(round_crate(zombies()) <= 33, "all of them round the crate");
+local n, far, strays = guards();
+check(n == 5 and far <= 33, "half of them are the crate's guards, and appear round it");
+check(strays <= 1, "the others do not");
 local first = zombies()[1];
 kill(first, 0, 0);
 step(1);
@@ -75,7 +83,8 @@ for _ = 1, 15 do
 	run(4);
 end
 check(#zombies() == 10 and crate_out(), "150 killed: they keep coming, no wave is won by killing");
-check(round_crate(zombies()) <= 33, "round the crate again, as long as it lies");
+n, far = guards();
+check(n == 5 and far <= 33, "half of them round the crate again, as long as it lies");
 check(crate_dist() >= 160 and crate_dist() <= 160 + 32 and intel[2].z == 50, "the crate lies on the land, 160 blocks and a bit from the sanctuary");
 pickup_intel(zombies()[1]);
 check(type(intel[1]) == "table" and type(intel[2]) == "table", "no zombie picks an intel up");
@@ -91,6 +100,10 @@ for _ = 1, 100 do
 	if (flat(p, AWAY) <= 161 or flat(p, HOME) <= 161) then by_men = by_men + 1; end
 end
 check(by_men == 100 and by_crate < 30, "carried, they appear round the survivors");
+step(1);
+local holding = 0;
+for _, pid in ipairs(zombies()) do if ((told_of("place.held", pid) or "") ~= "") then holding = holding + 1; end end
+check(holding == 0, "and there is nothing to guard: they are all after him");
 reset();
 kill(1, 0, zombies()[1]);
 check(type(intel[2]) == "table" and flat(intel[2], AWAY) < 1 and intel[2].z == 50, "its carrier dead, it lies where he fell");
@@ -352,6 +365,9 @@ local function walks_out(dx, dy)
 end
 check(walks_out(1, 0) and walks_out(-1, 0) and walks_out(0, 1) and walks_out(0, -1), "a way out on each side, up onto the land");
 check(not walks_out(1, 1), "(and cliffs elsewhere)");
+local function gate(i, x, y, z) return told_of("place.gate" .. i) == string.format("%.2f %.2f %.2f", x + 0.5, y + 0.5, z - 2.251); end
+check(gate(1, 223, 256, 54) and gate(2, 176, 256, 54) and gate(3, 200, 279, 54) and gate(4, 200, 232, 54),
+	"the zombies are told the four, eight blocks up each, on the slope and not on the rock");
 -- how the clearing lies, one column wrong or more: dry in the disc of r and on
 -- the shore of two at the edge, water between, but on the four ways out
 local function wrong_ground(r, clear)
@@ -391,6 +407,8 @@ T.land = rock;
 T.put_tent = {x = 5, y = 509};
 new_map(0);
 check(T.tent.x == 16 and T.tent.y == 496 and standing(16, 496, 16) == 0, "by the map's edge: kept whole inside the map");
+check(gate(1, 39, 496, 54) and gate(2, 0, 496, 62) and gate(3, 16, 511, 62) and gate(4, 16, 472, 54),
+	"and the zombies wait on the shore where a way would leave it");
 T.put_tent = {x = 200, y = 256};
 zombie_sanctuary_size, zombie_sanctuary_margin = 6, 0;
 new_map(0);
@@ -422,6 +440,7 @@ check(flat(intel[2], {x = 208.5, y = 264.5}) < 1 and intel[2].z >= 63, "in the w
 settings[#settings + 1] = {"water", "lethal"};
 T.leave();
 check(T.meta.water_damage == nil and told_of("water") == "safe" and told_of("water.damage") == "0", "the mode gone, the water is as the map had it, and the bots know");
+check(told_of("place.gate1") == "" and told_of("place.gate4") == "", "and the ways out are forgotten");
 T.back();
 T.meta = {water_damage = 5};
 new_map(0);

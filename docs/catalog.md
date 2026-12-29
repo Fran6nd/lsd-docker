@@ -428,10 +428,17 @@ the map, and they fetch it through the zombies and bring it home.
   sanctuary and up to 32 more, and `zombie_sanctuary_run_growth` (16) farther each
   wave, as far as the land goes: past what a client draws (128 blocks). Its
   square of the map is told to all.
-- **The zombies** of a wave appear round the crate, within 32 blocks of it,
-  and so does each one sent after them as long as it lies; once somebody
-  carries it they appear round the survivors. Out of sight and 32 blocks from
-  any survivor either way.
+- **The zombies** of a wave are of two kinds as long as the crate lies. Half
+  of them (one more, of an odd number) are its **guards**: they appear
+  within 32 blocks of it and keep by it, whoever they know of, until a
+  survivor is within 48 blocks of one of them; that one goes for him, and
+  back once he is farther. The **others** appear round the survivors and go
+  for whoever is out of the sanctuary; with nobody out they wait before one
+  of its four ways out after another, on dry land, and do not wade to it. A
+  zombie killed is sent again as what it was. Once somebody carries the
+  crate they are all after the survivors, and appear round them; where he
+  drops it, it is guarded anew. Out of sight and 32 blocks from any survivor
+  either way.
 - **A wave** lasts until the crate is home, or lost.
 - **Won**: the crate is carried into the sanctuary. Everybody is restocked
   and healed, the dead are back.
@@ -446,8 +453,7 @@ the map, and they fetch it through the zombies and bring it home.
 The survivors' bots fetch the crate and go with whoever carries it
 (`bot/trees/survivor.bt`). A survivor in the sanctuary is out of the zombies'
 reach and nobody to them, until he comes out; by night the crate in his hands
-shows him as a flashlight does. With nobody to go for they wait round the
-crate, wherever it lies.
+shows him as a flashlight does.
 
 A game begins with a map; on a server the mode is loaded onto while it runs
 there is none until the next.
@@ -527,7 +533,7 @@ man on what is protected.
 A zombie does not come from a tent: each time it appears somewhere else
 round a living survivor, 32 to 160 blocks from him, on land, where no
 survivor sees it whichever way he looks (blocks between them, or past the
-fog); in the sanctuary's game round the crate, while it lies. A zombie knows
+fog); in the sanctuary's game half of them round the crate, while it lies. A zombie knows
 where every living survivor is (the engine's setting `knows`): it needs no
 sight of him to come, walls and the dark do not hide him.
 

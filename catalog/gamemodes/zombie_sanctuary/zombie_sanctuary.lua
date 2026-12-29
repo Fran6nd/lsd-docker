@@ -47,12 +47,15 @@
 --   the end         the last wave won, the survivors win; no life left, the
 --                   zombies do. The points decide nothing.
 --
--- The wave's zombies appear round the crate while it lies, and round the
--- survivors while one of them carries it.
+-- Half of the wave's zombies are the crate's GUARDS while it lies, where the
+-- wave put it or where its carrier fell: they appear round it and keep by it
+-- until a survivor comes near. The others appear round the survivors, go for
+-- whoever is out of the sanctuary and, with nobody out, wait before one of
+-- its ways out after another. Once the crate is carried they are all after the
+-- survivors.
 --
 -- The survivors' bots are of the tree survivor.bt: they fetch the crate and
--- go with its carrier. The zombies, with nobody they know of -- all dead,
--- hidden, or in the sanctuary -- wait round the crate.
+-- go with its carrier.
 --
 -- A game begins with a map: the clearing is cut before anybody has it. On a
 -- server the mode is loaded onto while it runs there is none until the next.
@@ -129,6 +132,8 @@ local BODY = 3;              -- blocks of air a standing man needs over his floo
 local SHORE = 2;             -- blocks of the clearing's edge that stay dry: out of the water a man climbs no higher than FLOOR
 local WAY_HALF = 2;          -- a way out is so many blocks wide each side of its middle one
 local WAY_IN = 3;            -- it begins so many blocks inside the clearing, whose edge is round
+local WAYS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};   -- toward which it goes, dx, dy
+local GATE_OFF = 8;          -- blocks out of the clearing the zombies wait at on it
 local BURN = 25;             -- health a zombie in the sanctuary loses a second
 local KILL_FALL = 4;         -- KillType, protocol.h: what the map does to a player
 local SAFE_COLOR = {r = 214, g = 224, b = 232};    -- the sanctuary's floor
@@ -215,7 +220,7 @@ local function lay_sanctuary()
 	local n = 0;
 	bdestroy_session(function()
 		each_column(clear, function(x, y) n = n + open_column(x, y, is_wet(x, y) and SEA or FLOOR); end);
-		for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do n = n + cut_way(d[1], d[2]); end
+		for _, d in ipairs(WAYS) do n = n + cut_way(d[1], d[2]); end
 	end);
 	lay_floor(FLOOR, SAFE_COLOR, function(x, y) return in_disc(x, y, r); end);
 	lay_floor(FLOOR, SHORE_COLOR, function(x, y) return not in_disc(x, y, r) and not is_wet(x, y); end);
@@ -397,6 +402,29 @@ local function tell_sanctuary()
 	botlink_set("zone", table.concat(boxes, "; "));
 end
 
+-- The four ways out, told to the zombies' tree (`@gate1` to `@gate4`): with
+-- nobody to go for they wait before one after another. Each GATE_OFF out of
+-- the clearing, nearer where that is water or past the map's edge; the shore
+-- is neither
+local function tell_gates()
+	for i, d in ipairs(WAYS) do
+		for off = GATE_OFF, 0, -1 do
+			local out = math.ceil(home.clear) - 1 + off;
+			local x = home.x + d[1] * out - (d[1] < 0 and 1 or 0);
+			local y = home.y + d[2] * out - (d[2] < 0 and 1 or 0);
+			local z = x >= 0 and y >= 0 and x < MAP_SIZE and y < MAP_SIZE and ground_top(x, y) or SEA;
+			if (z < SEA) then
+				botlink_set("place.gate" .. i, string.format("%.2f %.2f %.2f", x + 0.5, y + 0.5, z - EYE));
+				break;
+			end
+		end
+	end
+end
+
+local function forget_gates()
+	for i = 1, #WAYS do botlink_set("place.gate" .. i, ""); end
+end
+
 -- a zombie does not stay in it: it is no cover from the survivors' guns, and
 -- none to wait in for one who comes out
 local function burn()
@@ -505,11 +533,12 @@ local RUN = {
 	out_msg = out_msg,
 	may_carry = function(pid) return game.phase == "wave" and get_team(pid) == SURVIVORS; end,
 	keep_off = function(pos) return in_disc(pos.x, pos.y, home.clear); end,
-	-- round the crate as long as it lies, to be there when it is come for;
-	-- once somebody has it, round the survivors: the way home is not empty
-	rise_near = function()
+	-- the crate as long as it lies, for half of them to be there when it is
+	-- come for; once somebody has it they are all after him
+	held_place = function()
 		local crate = get_intelloc()[CRATE];
-		return game.phase == "wave" and type(crate) ~= "number" and crate or nil;
+		if (game.phase ~= "wave" or type(crate) == "number") then return nil; end
+		return {x = crate.x, y = crate.y, z = crate.z - EYE};
 	end,
 	welcome = function(pid)
 		l10n_send_chat(pid, welcome_msg, {waves = game.waves});
@@ -552,12 +581,14 @@ local RUN = {
 
 function mod.after.finish_map_load()
 	tell_sanctuary();
+	tell_gates();
 	RUN.waves = math.max(1, math.floor(zombie_sanctuary_waves));
 	horde.play(RUN);
 end
 
 function mod.on_unload()
 	botlink_set("zone", "clear");
+	forget_gates();
 	if (drain_acid()) then
 		botlink_set("water", "safe");
 		botlink_set("water.damage", "0");

@@ -16,8 +16,10 @@
 --     tick(now)             every tick, until it is won
 --     second(now)           every second, until it is won
 --     keep_off(pos)         true where no zombie may appear
---     rise_near()           what the zombies appear round now, a position;
---                           nil, or without it: the living survivors
+--     held_place()          where a man would stand (a position) that half of
+--                           the zombies hold now: they appear round it, and
+--                           keep by it until a survivor comes near. nil, or
+--                           without it: none, they all go for the survivors
 --     may_carry(pid)        true for who may pick an intel up now; without it,
 --                           nobody
 --   and a game of waves:
@@ -54,11 +56,16 @@
 -- DO is the tree's: `fight` with no round in the gun is a chase to
 -- arm's length and the spade.
 --
+-- GUARDS. Where the rules name a place to hold (held_place), every other
+-- zombie, by pid, is a guard: half of them, or one more. It is so for as
+-- long as the zombies are the same, in all its lives. Its place is told to
+-- it alone (the engine's `place.held`), and what it does there is the tree's.
+--
 -- WHERE THEY COME FROM. Not their tent: anywhere round the living
--- survivors, or round what the rules name, that none of them sees, another place each time
--- (get_spawn_position, below). They need not see anybody to come: a
--- zombie KNOWS where every living survivor is, whatever it faces, through
--- walls and in the dark (the engine's setting `knows`).
+-- survivors, or for a guard round its place, that none of them sees, another
+-- place each time (get_spawn_position, below). They need not see anybody to
+-- come: a zombie KNOWS where every living survivor is, whatever it faces,
+-- through walls and in the dark (the engine's setting `knows`).
 --
 -- NIGHT. Day or night is the mode's while it runs (zombie_night, live):
 -- the night extension's sky, and its flashlights for the people. The
@@ -150,6 +157,7 @@ team_lock(ZOMBIES, locked_msg);
 
 local rules = nil;      -- of the game being played, or nil: none is, before the first map of a mode that needs one
 local game = nil;       -- the waves of it, or nil: it has none
+local zombies, allies = {}, {};     -- the pids this mode made, by kind: pid -> true
 
 --================================ TEAMS ==============================--
 
@@ -202,9 +210,9 @@ end
 -- one of them -- past the client's fog, or with blocks between his eyes
 -- and the whole of the zombie, whichever way he looks: he may turn round.
 -- On a map too open for that, the farthest of the places drawn. With
--- nobody alive to come for, anywhere on the map. Where the rules name a
--- place (rise_near), RISE_ROUND from it at most, by the same conditions;
--- with no such column in RISE_DRAWS, round the survivors after all.
+-- nobody alive to come for, anywhere on the map. A guard (guard_place):
+-- RISE_ROUND from its place at most, by the same conditions; with no such
+-- column in RISE_DRAWS, round the survivors after all.
 local SPAWN_NEAR, SPAWN_FAR = 32, 160;
 local RISE_ROUND = 32;
 local FOG = 128;             -- what a client draws, in blocks across the ground
@@ -257,9 +265,21 @@ local function draw_column(at, near, far)
 	return at.x + far * math.cos(angle), at.y + far * math.sin(angle);
 end
 
-local function hidden_place()
+-- the place he holds, or nil: he is no guard, or there is none to hold now.
+-- Every other zombie by pid, the first of them one
+local function guard_place(pid)
+	local place = rules.held_place ~= nil and rules.held_place() or nil;
+	if (place == nil) then return nil; end
+	local before = 0;
+	for other in pairs(zombies) do
+		if (other < pid) then before = before + 1; end
+	end
+	return before % 2 == 0 and place or nil;
+end
+
+local function hidden_place(pid)
 	local people = living_survivors();
-	local place = rules.rise_near ~= nil and rules.rise_near() or nil;
+	local place = guard_place(pid);
 	local best, best_near;
 	for draw = place ~= nil and 1 - RISE_DRAWS or 1, SPAWN_DRAWS do
 		local pos;
@@ -336,10 +356,7 @@ end
 
 --============================== THE BOTS ==============================--
 
--- the pids this mode made, by kind: pid -> true
-local zombies, allies = {}, {};
-local edit_told = {};   -- zombie pid -> the `edit` its routes were last told
-local knows_told = {};  -- zombie pid -> the `knows` it was last told
+local told = {};        -- zombie pid -> the engine's settings of its own, as last told
 
 -- What a zombie knows of the survivors: where every one is, or, on a
 -- night they can hide in, only where those are who show themselves.
@@ -364,9 +381,7 @@ end
 local function forget_gone(set)
 	for pid in pairs(set) do
 		if (bot_is_bot == nil or not bot_is_bot(pid)) then
-			set[pid] = nil;
-			edit_told[pid] = nil;
-			knows_told[pid] = nil;
+			set[pid], told[pid] = nil, nil;
 		end
 	end
 end
@@ -403,10 +418,18 @@ local function keep(kind, want)
 	for pid in pairs(set) do
 		if (n <= want) then break; end
 		botlink_remove(pid);
-		set[pid] = nil;
-		edit_told[pid] = nil;
-		knows_told[pid] = nil;
+		set[pid], told[pid] = nil, nil;
 		n = n - 1;
+	end
+end
+
+-- a setting of one zombie's own, when it changes; nil: none, forgotten
+local function tell(pid, key, value)
+	local mine = told[pid] or {};
+	told[pid] = mine;
+	if (mine[key] ~= value) then
+		mine[key] = value;
+		botlink_set(key, value or "", pid);
 	end
 end
 
@@ -415,17 +438,13 @@ end
 local function tell_rules()
 	local rule = edit_rule();
 	tell_tree(rule);
-	-- and what it knows of the people: the night is live too
+	-- and what it knows of the people (the night is live too), and holds
 	local knows = knows_rule();
 	for pid in pairs(zombies) do
-		if (edit_told[pid] ~= rule) then
-			edit_told[pid] = rule;
-			botlink_set("edit", rule, pid);
-		end
-		if (knows_told[pid] ~= knows) then
-			knows_told[pid] = knows;
-			botlink_set("knows", knows, pid);
-		end
+		local held = guard_place(pid);
+		tell(pid, "edit", rule);
+		tell(pid, "knows", knows);
+		tell(pid, "place.held", held ~= nil and string.format("%.2f %.2f %.2f", held.x, held.y, held.z) or nil);
 	end
 end
 
@@ -663,12 +682,12 @@ end
 
 -- a zombie out of sight; a survivor where the mode says, or by his tent
 function mod.get_spawn_position(pid)
-	return rules ~= nil and get_next_team(pid) == ZOMBIES and hidden_place() or mod.next.get_spawn_position(pid);
+	return rules ~= nil and get_next_team(pid) == ZOMBIES and hidden_place(pid) or mod.next.get_spawn_position(pid);
 end
 
 function mod.after.on_disconnect(pid)
 	waiting[pid], rises_at[pid] = nil, nil;
-	zombies[pid], allies[pid], edit_told[pid], knows_told[pid] = nil, nil, nil, nil;
+	zombies[pid], allies[pid], told[pid] = nil, nil, nil;
 end
 
 local function every_second(now)

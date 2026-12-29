@@ -268,10 +268,26 @@ for _, p in ipairs(draw(300)) do
 	end
 end
 check(seen == 0, "hidden from every survivor, not only the nearest");
--- by the rules, round a place: here one past everybody's fog; then one a
--- survivor stands at
-local place = {x = 450.5, y = 420.5, z = 50};
-rules.rise_near = function() return place; end
+-- by the rules, a place half of them hold: here one past everybody's fog;
+-- then one a survivor stands at
+local place = {x = 450.5, y = 420.5, z = 47.75};
+rules.held_place = function() return place; end
+step();
+local guards, others = {}, {};
+for pid in pairs(T.bots) do
+	local list = told_of("place.held", pid) == "450.50 420.50 47.75" and guards or others;
+	list[#list + 1] = pid;
+end
+local all = #guards + #others;
+check(#guards == math.ceil(all / 2) and #others > 0, "a place to hold: half of the zombies, or one more, are told it, each as its own (" .. #guards .. " of " .. all .. ")");
+local said = #settings;
+for _, pid in ipairs(guards) do players[pid].alive = false; end
+step(3);
+local same = true;
+for _, pid in ipairs(guards) do same = same and told_of("place.held", pid) ~= nil and told_of("place.held", pid) ~= ""; players[pid].alive = true; end
+for _, pid in ipairs(others) do same = same and told_of("place.held", pid) == nil; end
+check(same and #settings == said, "dead or alive a guard stays one, and is told once");
+zp = guards[1];
 local far_off, columns = 0, {};
 for _, p in ipairs(draw(200)) do
 	if (flat(p, place) > 33) then far_off = far_off + 1; end
@@ -279,7 +295,11 @@ for _, p in ipairs(draw(200)) do
 end
 different = 0;
 for _ in pairs(columns) do different = different + 1; end
-check(far_off == 0 and different > 150, "where the rules name a place, round it, another each time");
+check(far_off == 0 and different > 150, "a guard appears round its place, somewhere else each time");
+zp, far_off = others[1], 0;
+for _, p in ipairs(draw(100)) do if (flat(p, place) > 33) then far_off = far_off + 1; end end
+check(far_off > 50, "another, round the survivors");
+zp = guards[1];
 place = at_pid[2];
 seen, near = 0, 0;
 for _, p in ipairs(draw(200)) do
@@ -289,11 +309,16 @@ for _, p in ipairs(draw(200)) do
 	end
 end
 check(near == 0 and seen == 0, "but not where a survivor stands there: hidden from him, and no nearer than ever");
+place = {x = 300.5, y = 300.5, z = 47.75};
+step();
+check(told_of("place.held", zp) == "300.50 300.50 47.75" and told_of("place.held", others[1]) == nil, "the place moved: its guards are told, the same ones");
 place = nil;
+step();
+check(told_of("place.held", zp) == "", "nothing more to hold: they are told to forget it");
 far_off = 0;
 for _, p in ipairs(draw(100)) do if (flat(p, {x = 450.5, y = 420.5}) > 33) then far_off = far_off + 1; end end
 check(far_off > 50, "and with none named, round the survivors");
-rules.rise_near = nil;
+rules.held_place = nil;
 wall = false;
 bot_can_see = function() return true; end
 check(draw(20)[20] ~= nil, "on open land there is always a place");
@@ -350,8 +375,8 @@ check(string.find(text, "do fight", 1, true) ~= nil, "it fights (with no round i
 check(string.find(code, "fell enemy", 1, true) ~= nil and string.find(code, "setting zombie_dig on", 1, true) ~= nil,
 	"and cuts what a man out of its reach stands on, where the mode lets it dig");
 
-check(string.find(code, "guard our_intel", 1, true) ~= nil and not string.find(code, "@sanctuary", 1, true),
-	"with nobody to go for it waits round the crate");
+check(string.find(code, "distance @held", 1, true) ~= nil and string.find(code, "guard @held", 1, true) ~= nil,
+	"and one told a place to hold guards it");
 check(told_of("zone") == nil, "and of its own the horde is kept out of nowhere");
 f = io.open("bot/trees/survivor.bt");
 text = f and f:read("*a") or "";
