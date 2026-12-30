@@ -1814,3 +1814,12 @@ DONE (commit), BLOCKED (on what).
   69 -> 56. The classic table the same; arm's length x8 -> x10 in the
   shared tree. Agent: Mac suite 0, dev/test.sh 0. Not seen live; nothing
   pushed. For the owner: exactly half, 48 blocks, late waves' size.
+- 2026-12-31: release 2026.12.31.1 (dev/release.sh, dev/test.sh exit 0;
+  the Alpine suite once on the release tree, exit 0; aos-bots main and
+  master pushed): the acid, the crate's guards, and deccead (command
+  completion: an optional param before a secret one is secret too, from
+  another session). Not in it: item 71's men with no route beside a whole
+  stair (agent, tables owed). Ideas reported to the owner, nothing begun:
+  ngspades/mapgen as a map source (Python and numpy in the image, run
+  outside the server), scripts fetched into /data/catalog from a URL or
+  an index.
