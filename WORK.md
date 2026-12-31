@@ -112,7 +112,7 @@ DONE (commit), BLOCKED (on what).
 | 68 | LSd submodule to upstream master ad79c1a (owner, 27 Dec: "then update lsd submodule"): six commits, the five patches apply; dev/test.sh and dev/smoke.sh on a scratch copy first | DONE (4198b3d; dev/test.sh and dev/smoke.sh exit 0 on master with it) |
 | 69 | `lsdctl install <gamemode>` switches to it (owner, 28 Dec: "installing a gamemode to a server must replac epreexisitng one") | DONE (6f805ce) |
 | 70 | Zombie is two gamemodes (owner, 28 Dec: "restore old zombie script under zombie_basic, (waves but no sanctuary) and new one will be zombie_hold_sancuary or idk the name"; answered: basic = waves, no sanctuary; the second = the supply run only; an existing `zombie` server lands on the sanctuary one). Decided: ids `zombie_basic` (waves 0 = the old classic game) and `zombie_sanctuary` (item 63's run), what both share once in a library, `zombie` migrated by lsdctl. Also "on zombie players should spawn in sanctuary": on the branch the fallback to tentspawns is gone (measured on 2026.12.27.2, flat map: 300 draws, 0 outside; the miss is the fallback when the square has no floor) | DONE (f35f8ce; the agent's dev/test.sh, Mac, Alpine and dev/smoke.sh exit 0 on the final tree; a live scripted run of each mode; not played by a person, zombie_basic's difficulty not judged) |
-| 71 | Babel on HaLongBabel (owner, 28 Dec: "bots are having a bad time solving map HaLongBabel"; "some bots are not moving on tops, there are multiple cliffs between spawn and babebl platform, some bot spawn at bottom, some spawn on top, they never get a quick route to paltform"). Measured (babelgames -n 8 -g mix -m, the mode's own stairs): 0 of 16 teams a whole stair, team 1 lays 0 blocks, "no route" 4.4 men at once; the tent is at the foot of a mesa 55 high, a pillar, a sea channel | (1) where a stair starts: DONE (2e79aa0, tools 5e3ff18, engine 62a7a0e); digging not built (a run lies in the team's own protected area); (2) men cut off above or below a whole stair: DOING (agent, .claude/worktrees/struct) |
+| 71 | Babel on HaLongBabel (owner, 28 Dec: "bots are having a bad time solving map HaLongBabel"; "some bots are not moving on tops, there are multiple cliffs between spawn and babebl platform, some bot spawn at bottom, some spawn on top, they never get a quick route to paltform"). Measured (babelgames -n 8 -g mix -m, the mode's own stairs): 0 of 16 teams a whole stair, team 1 lays 0 blocks, "no route" 4.4 men at once; the tent is at the foot of a mesa 55 high, a pillar, a sea channel | (1) where a stair starts: DONE (2e79aa0, tools 5e3ff18, engine 62a7a0e); digging not built (a run lies in the team's own protected area); (2) men cut off above or below a whole stair: DONE (engine 5537668); left: guards posted under a one-way drop (bc_do_guard), its own fix, TODO |
 | 72 | zombie_sanctuary (owner, 29 Dec: "water should be around sanctuary, and flag must spawn with zombies around it far from spawn"): (1) a ring of water round the dry disc, the clearing its place; (2) the crate far out, the wave's zombies put out round it. Two fixes, numbers proposed by the agent with hordegames before/after | (1) DONE (ba9cacc; engine 095eb2b, 2a97c59), four dry ways cross the water: for the owner to judge; (2) DONE (5a5202b; engine 41716ec): the crate 160 off and 16 more a wave, the zombies up within 32 of it while it lies; whether they hold there by day is the owner's |
 | 73 | zombie_sanctuary (owner, 29 Dec: "yes zombies should hold around the crate until survivors come near for like hal or more of them. others will be roaming / trying to get into sanctuary"; "water in the map must be with damage and in green acid colour"): (1) half or more of a wave's zombies hold round the crate until survivors come near, the rest roam and press on the sanctuary; (2) the water round the sanctuary hurts and is acid green | (2) DONE (9ae6283; engine f0275e6): all the map's water, 20 a second, `zombie_sanctuary_acid`; (1) DONE (the guards' commit, engine zombie.bt): half guard within 48, the rest at the ways out |
 
@@ -1823,3 +1823,17 @@ DONE (commit), BLOCKED (on what).
   ngspades/mapgen as a map source (Python and numpy in the image, run
   outside the server), scripts fetched into /data/catalog from a URL or
   an index.
+- 2026-12-31: item 71 (2), engine 5537668 (local, not pushed): a goal that
+  capped searches get no nearer to, with a standing structure of the
+  team's own leading up to it, is gone to by its foot, on foot, before the
+  long search. Cliff scene 1 -> 10 of 10 men down. Same seeds, per game:
+  HaLong old stairs captures +1.00 +- 0.33, stale -1.94 points; HaLong
+  from nothing (32) kills +8.3 +- 3.7, stale -0.39; up at start (32)
+  nothing beyond noise; Soutskirt (32) captures -0.06 +- 0.37. Leaning
+  worse, within noise: Santorini (8) whole stairs 14 -> 12, captures 36 ->
+  31, cuts 18 -> 24; Groznii (8) teams on the platform 16 -> 12; -R 16 ->
+  10 on the platform; spiral whole 31 -> 26; HaLong falls +0.69 +- 0.39.
+  ctf, tdm, hordegames identical; perf round mean 0.57 -> 0.56 ms. Mine on
+  the merged tree: Mac suite 0, dev/test.sh 0; Alpine not run. Not seen
+  live. Next: bc_do_guard's guards under a one-way drop (about 4,500
+  man-seconds cut off in 24 HaLong games).
