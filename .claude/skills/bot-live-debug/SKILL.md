@@ -345,8 +345,9 @@ server does); `-A 1` holds the other team far off:
 A MAP OF CLIFFS, men left on a top: babelgames' `levels` lines give the
 men off their stair by level -- with its foot, over it or under it by more
 than a harmless drop, with a walk to it or cut off --, apart while a stair
-of theirs is whole and while none is, and what those over it or cut off ran (`-v`:
-each game's); `first part of a stair laid` is when the building began.
+of theirs is whole and while none is, and what those over it or cut off ran, with
+why a man has no route (`planning`, `at its goal`, `no way`; `-v`: each
+game's); `first part of a stair laid` is when the building began.
 
 Compare over the SAME seeds, and give the difference with its standard
 error. Over 32 games that error is about half a capture a game, so a
