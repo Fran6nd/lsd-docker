@@ -55,6 +55,13 @@
 --   botlink_set("place.<name>", "x y z" | "pid <n>" [, pid])   a place a
 --        tree names `@<name>`: a point, or where that player is; ""
 --        forgets it
+--   botlink_stands(blocks)      -- a way that opens for who takes it
+--        `blocks`, a list of {x=, y=, z=}: the engine is told they stand,
+--        for the map that is out or being loaded, whether they do or not,
+--        and is told of none of them laid or taken. Its bots then plan a
+--        way over a drawbridge that is there by the time they walk on it,
+--        and would find none over one that is not. {} ends it: it is told
+--        which of them stand. The map's own end does too.
 --   botlink_on(name, function(pid, words) end), botlink_off(name)
 --        what a tree's `do tell <name> [words...]` calls
 --   botlink_order(pid, {order=, pos=, target=, secs=})
@@ -311,12 +318,22 @@ local function sound(pid, x, y, z, kind)
 	push(6, pid, s, 16);
 end
 
-local function block_event(pos, type, from)
-	local by = resolve_by(from);
+-- the blocks told to stand (botlink_stands), and which voxels they are
+local stands, is_told = {}, {};
+local function voxel(pos) return pos.x + 512 * pos.y + 262144 * pos.z; end
+
+local function push_block(pos, type, by)
 	local e = ev_block;
 	e.x, e.y, e.z, e.action, e.by = pos.x, pos.y, pos.z, type, by;
 	e.color = type == 0 and color_int(get_map_block_color(pos)) or 0;
 	push(2, by, e, 12);
+end
+
+local function block_event(pos, type, from)
+	-- (one block laid or taken: a blast has others with it)
+	if (type <= 1 and is_told[voxel(pos)]) then return; end
+	local by = resolve_by(from);
+	push_block(pos, type, by);
 	-- (a block a round broke -- a destroy by a man with his gun in hand, a
 	-- client's or a bot's -- is no dig: a DIG "by" him here would place him
 	-- at the block; his noise is the shot, heard where he stands)
@@ -575,10 +592,26 @@ local function send_map()
 	ffi.fill(e.path, 256, 0);
 	ffi.copy(e.path, string.sub(path, 1, 255));
 	push(1, NO_PLAYER, e, 260);
+	for _, at in ipairs(stands) do push_block(at, 0, NO_PLAYER); end
+end
+
+function botlink_stands(blocks)
+	local said = f ~= nil and attached and not loading;     -- while a map loads it is told after the map
+	if (said) then
+		for _, at in ipairs(stands) do
+			if (not is_solid(at)) then push_block(at, 1, NO_PLAYER); end
+		end
+	end
+	stands, is_told = blocks, {};
+	for _, at in ipairs(blocks) do
+		is_told[voxel(at)] = true;
+		if (said) then push_block(at, 0, NO_PLAYER); end
+	end
 end
 
 function mod.after.prepare_map_load()
 	loading = true;
+	stands, is_told = {}, {};
 end
 
 -- WHAT THIS MAP'S WATER DOES. On some maps wading costs health every
@@ -1467,7 +1500,7 @@ function mod.on_unload()
 		f = nil;
 	end
 	attached = false;
-	for _, name in ipairs({"botlink_add", "botlink_remove", "botlink_set", "botlink_order",
+	for _, name in ipairs({"botlink_add", "botlink_remove", "botlink_set", "botlink_order", "botlink_stands",
 	                       "botlink_alive", "botlink_stats"}) do
 		_G[name] = nil;
 	end

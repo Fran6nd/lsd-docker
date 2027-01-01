@@ -401,8 +401,12 @@ the map, and they fetch it through the zombies and bring it home.
   level, all round the sanctuary, and a dry shore two blocks wide at its
   edge. Four **bridges** carry the ways on over it, five blocks wide, with a
   block of air between them and the water: one walks up on them and down
-  again, a block, without a jump, and nobody builds or digs on them. One may
-  as well wade, slower than on land, and jumps to get out; so do the
+  again, a block, without a jump, and nobody builds or digs on them. They are
+  closed: only their ends are there, on the land. A survivor who steps on an
+  end opens it, block after block ahead of him, half a second for the whole;
+  five seconds after the last survivor has left it, it closes as it came, but
+  for what somebody, or a crate, is still on. A zombie opens none, and crosses one
+  that is open. One may as well wade, slower than on land, and jumps to get out; so do the
   zombies. A ring of 2 or less is all shore, with no bridge. Nothing hurts a survivor in the disc,
   at whatever height: no zombie, no blast, no fall into it, no water that
   hurts. Every survivor, person or bot, begins every life in it. No zombie
@@ -473,7 +477,9 @@ local place = sanctuary.lay{safe = 1, shut = 2, size = 16, margin = 8, acid = 20
 
 and takes it back with `sanctuary.lift()` in its `on_unload`. The clearing,
 the water, the bridges and the ways out, who spawns, builds and is hurt there, and what the
-bots are told of it then follow. `sanctuary.holds(pos)` and
+bots are told of it then follow, and so does the opening of the bridges, to
+the team that is safe. Who opens one is said in one place, `opens`, and for how
+long in one constant, `KEEP_OPEN`. `sanctuary.holds(pos)` and
 `sanctuary.clears(pos)` say whether a position is in it or in the clearing;
 `sanctuary.burn()`, called once a second, hurts who was kept out and is in it.
 `place` has its middle, its radii, whether the water hurts, and the land one

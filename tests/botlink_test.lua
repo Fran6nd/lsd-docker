@@ -993,6 +993,37 @@ built_each = real_built_each;
 step(1);
 engine_events();
 
+print("\n9a''. blocks that come and go, told to stand (botlink_stands)");
+local function blocks_told()
+	local list = {};
+	for _, e in ipairs(engine_events()) do
+		if (e.type == 1) then list[#list + 1] = "map"; end
+		if (e.type == 2) then local v = as(e, "bl_ev_block"); list[#list + 1] = (v.action == 0 and "+" or "-") .. v.x; end
+	end
+	return table.concat(list, " ");
+end
+botlink_stands{{x = 200, y = 130, z = 40}, {x = 201, y = 130, z = 40}};
+check(blocks_told() == "+200 +201", "two blocks that are not there are told to stand");
+for x = 200, 202 do block_action({x = x, y = 130, z = 40}, 0, 0); end
+for x = 201, 202 do block_action({x = x, y = 130, z = 40}, 1, 0); end
+check(blocks_told() == "+202 -202", "laid and taken, nothing more is told of them, and all of the next one");
+E.header.engine_pid = 4245;
+step(1);
+check(blocks_told() == "map +200 +201", "an engine that comes late is told of them after the map");
+botlink_stands({});
+check(blocks_told() == "-201", "ended: it is told which of them is not there");
+botlink_stands{{x = 201, y = 130, z = 40}};
+engine_events();
+prepare_map_load();
+botlink_stands{{x = 203, y = 130, z = 40}};
+check(blocks_told() == "", "while a map loads nothing is told");
+finish_map_load();
+check(blocks_told() == "map +203", "then the map, and those of the new one alone");
+prepare_map_load(); finish_map_load();
+check(blocks_told() == "map", "and none on the next, where nobody asked");
+SOLID[key(200, 130, 40)] = nil;
+engine_events();
+
 print("\n9b. what a bot holds, and what each item is for, reach the engine");
 local INV;
 function inventory_listen(name, l) INV = l; end

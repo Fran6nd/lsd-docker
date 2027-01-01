@@ -291,7 +291,7 @@ run(2);
 local mesa, over_sea, shore, wet, near, seen_it = 0, 0, 0, 0, 0, 0;
 for wave = 1, 9 do
 	local c = intel[2];
-	if (c.x > 240 and c.x < 270) then mesa = mesa + 1; end
+	if (c.x > 241 and c.x < 270) then mesa = mesa + 1; end
 	if (c.x > 400) then over_sea = over_sea + 1; end
 	if (c.x < 60) then shore = shore + 1; end
 	if (c.z >= 63) then wet = wet + 1; end
@@ -341,6 +341,20 @@ local function bridged(dx, dy)
 	local function out(a) return a >= 7 and a <= 14 or a >= -15 and a <= -8; end
 	return out(dx) and math.abs(dy) <= 2 or out(dy) and math.abs(dx) <= 2;
 end
+-- the rows on the land, which are there when it is closed too
+local function bridge_end(dx, dy)
+	local function last(a) return a == 7 or a == 14 or a == -15 or a == -8; end
+	return bridged(dx, dy) and (last(dx) and math.abs(dy) <= 2 or last(dy) and math.abs(dx) <= 2);
+end
+-- a survivor on each of them in turn: open for five seconds more (who opens
+-- them, and how, is sanctuary_test's)
+local function open_bridges()
+	for _, at in ipairs{{207, 256}, {192, 256}, {200, 263}, {200, 248}} do
+		at_pid[0] = {x = at[1] + 0.5, y = at[2] + 0.5, z = FLOOR - 1 - 2.251};
+		for _ = 1, 30 do step(1 / 60); end
+	end
+	at_pid[0] = HOME;
+end
 -- how many voxels stand over the floor in the disc of that radius round x, y,
 -- but for the bridges
 local function standing(x0, y0, r)
@@ -370,20 +384,23 @@ local function walks_out(dx, dy)
 	end
 	return feet == 50;
 end
+check(not walks_out(1, 0) and not walks_out(0, -1), "its bridges closed there is no way out but through the water");
+open_bridges();
 check(walks_out(1, 0) and walks_out(-1, 0) and walks_out(0, 1) and walks_out(0, -1), "a way out on each side, from the tent over the water and up onto the land, without a jump");
 check(not walks_out(1, 1), "(and cliffs elsewhere)");
 local function gate(i, x, y, z) return told_of("place.gate" .. i) == string.format("%.2f %.2f %.2f", x + 0.5, y + 0.5, z - 2.251); end
 check(gate(1, 223, 256, 54) and gate(2, 176, 256, 54) and gate(3, 200, 279, 54) and gate(4, 200, 232, 54),
 	"the zombies are told the four, eight blocks up each, on the slope and not on the rock");
 -- how the clearing lies, one column wrong or more: dry in the disc of r and on
--- the shore of two at the edge, water all round between, and the bridges over it
-local function wrong_ground(r, clear)
+-- the shore of two at the edge, water all round between, and the bridges over
+-- it, open or not
+local function wrong_ground(r, clear, open)
 	local wrong, wet = 0, 0;
 	for x = 200 - clear, 199 + clear do for y = 256 - clear, 255 + clear do
 		local d = (x + 0.5 - 200)^2 + (y + 0.5 - 256)^2;
 		if (d <= clear * clear) then
 			local water = d > r * r and d <= (clear - 2)^2;
-			local top, over = get_floor({x = x, y = y, z = 11}), bridged(x - 200, y - 256);
+			local top, over = get_floor({x = x, y = y, z = 11}), (open and bridged or bridge_end)(x - 200, y - 256);
 			if (water) then wet = wet + 1; end
 			if (over and top ~= FLOOR - 1) then wrong = wrong + 1; end
 			if (over) then top = get_floor({x = x, y = y, z = FLOOR}); end
@@ -395,7 +412,9 @@ end
 zombie_sanctuary_acid = 0;
 new_map(0, 1);
 local wrong, wet = wrong_ground(8, 16);
-check(wrong == 0 and wet > 350, "water all round it, but for a shore two blocks wide; over it four bridges, a block of air under them, their ends on the land");
+check(wrong == 0 and wet > 350, "water all round it, but for a shore two blocks wide; over it the ends of four bridges, on the land");
+open_bridges();
+check(wrong_ground(8, 16, true) == 0, "and open, the four of them, a block of air under them");
 local function laid(x, y, z) return T.laid[vox({x = x, y = y, z = z})] or {r = 0, g = 0, b = 0}; end
 local blue, under, sand, wood = laid(208, 264, 63), laid(210, 256, 63), laid(215, 256, FLOOR), laid(210, 256, FLOOR - 1);
 check(blue.b > blue.r and under.b == blue.b and sand.r > sand.b, "the bottom of it blue, with no acid (a client draws the water in it), under a bridge too, the shore sand");
@@ -414,7 +433,9 @@ check(waded(), "one gets out of the water on every side of it");
 local rock = T.land;
 T.land = function(p) return p.z >= 55 and flat(p, {x = 200, y = 256}) < 5; end
 new_map(0);
-check(wrong_ground(8, 16) == 0 and waded(), "in the open sea the same: the sanctuary, the bridges and the shore laid in it");
+wrong = wrong_ground(8, 16);
+open_bridges();
+check(wrong == 0 and wrong_ground(8, 16, true) == 0 and waded(), "in the open sea the same: the sanctuary, the bridges and the shore laid in it");
 T.land = rock;
 T.put_tent = {x = 5, y = 509};
 new_map(0);

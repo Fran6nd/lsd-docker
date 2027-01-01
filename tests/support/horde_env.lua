@@ -51,6 +51,7 @@ end
 function get_time() return T.now; end
 function is_connected(pid) return players[pid] ~= nil; end
 function is_joined(pid) return players[pid] ~= nil and players[pid].joined; end
+function get_inputs(pid) return players[pid].keys or 0; end
 function is_alive(pid) return players[pid] ~= nil and players[pid].alive; end
 function get_team(pid) return players[pid].team; end
 function get_next_team(pid) return players[pid].team; end
@@ -98,6 +99,8 @@ function get_position(pid)      -- a table of its own each time, as the core's: 
 	local p = at_pid[pid] or {x = 200.5, y = 200.5, z = 40};
 	return {x = p.x, y = p.y, z = p.z};
 end
+T.stands = {};        -- what the engine is told stands
+function botlink_stands(blocks) T.stands = blocks; end
 function botlink_set(key, value, pid) settings[#settings + 1] = {key, value, pid}; end
 function team_balance_noop() end
 
@@ -146,7 +149,9 @@ T.on_rm, T.on_build, T.on_cull, T.on_map_done = function() return 0; end, functi
 function server.block_action_rm(pos) return T.on_rm(pos); end
 function server.block_action_cull() T.on_cull(); end
 function server.finish_cull() end
-function server.block_action(pos) T.on_build(pos); end
+function server.block_action(pos, type, from)
+	if (type == 0) then T.on_build(pos); else block_action_cull(pos, block_action_rm(pos, type, from)); end
+end
 function server.on_disconnect(pid) end
 function server.finish_map_load() T.on_map_done(); end
 T.on_pickup, T.on_capture, T.on_drop = function() end, function() end, function() end;      -- the waves' sections keep the intels
@@ -288,8 +293,8 @@ function T.with_map(home)
 	T.on_build = function(pos) T.laid[vox(pos)] = ink; end
 	T.on_rm = function(pos)
 		if (not is_solid(pos)) then return 0; end
-		assert(T.serving and pos.z < 63 and T.map_done == 0, "cut as the server, over the map's bottom, before the map is given out");
-		T.gone[vox(pos)] = true;
+		assert(T.serving and pos.z < 63 and (T.map_done == 0 or pos.z == 61), "cut as the server, over the map's bottom, before the map is given out (a bridge's block: whenever)");
+		T.gone[vox(pos)], T.laid[vox(pos)] = true, nil;
 		T.edits_as_server = T.edits_as_server + 1;
 		return 1;
 	end

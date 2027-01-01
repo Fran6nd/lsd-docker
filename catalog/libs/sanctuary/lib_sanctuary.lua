@@ -9,7 +9,7 @@
 --   sanctuary.lay(rules) -> the place      and from then on it is kept, until
 --                           the next one laid, or:
 --   sanctuary.lift()        no sanctuary any more: for the mode's on_unload.
---                           The blocks stay as they are
+--                           The blocks stay as they are, a bridge's too
 --
 --   the rules, all of them numbers:
 --     safe      the team whose place it is, where its tent stands
@@ -44,9 +44,17 @@
 -- THE BRIDGES carry the ways out on over the water, a deck each, five blocks
 -- wide, with one block of air between it and the water. So it is a block over
 -- the floors it joins, which a man walks up and down without a jump; it rests
--- on them with a row at each end, or it would hang on nothing and fall. With
--- no dry way home a bot's search for one looks at half the map before it
--- wades. Nobody builds or digs on one, nor over it.
+-- on them with a row at each end. Nobody builds or digs on one, nor over it.
+--
+-- They are CLOSED: but for its ends, a bridge is not there. One of the safe
+-- team who steps on an end opens it (`opens`, the one place that says who
+-- does), and it is there until KEEP_OPEN seconds after the last of them has
+-- left it. One shut out opens none, and crosses one that is open. Its span is
+-- laid ONE BLOCK A TICK, sixty a second, from the end it was opened at: twelve
+-- rows of it a second, ahead of who runs on it. It is taken a block a tick
+-- too, the last laid first, so that what is left always holds on to that end;
+-- no block is taken from under anybody, nor from under an intel, which would
+-- fall in the water, and none laid where somebody is: it waits.
 --
 -- WHO IS IN IT. Nothing hurts one of the safe team who is in the disc, at
 -- whatever height, and he always spawns there. One of the team shut out may
@@ -57,8 +65,10 @@
 --
 -- THE BOT ENGINE is told it (lib_botlink) as a zone with no entry for the team
 -- shut out: they go round it, and who is in it is nobody to them. The water is
--- no part of it: they wade there as anybody. And the four ways out are told as
--- places of a tree, `@gate1` to `@gate4`.
+-- no part of it: they wade there as anybody. The four ways out are told as
+-- places of a tree, `@gate1` to `@gate4`. And the bridges are told as open
+-- (botlink_stands), which they are to who walks on one: told that they are
+-- not there, no bot finds a way out or home.
 --
 -- THE ACID. All the water of the map, round the sanctuary or not, is acid
 -- green and hurts both teams: the map's own water_damage, set until the place
@@ -67,6 +77,7 @@
 -- be (pour_water).
 local mod = init_mod();
 require "lib_bulk_destroy";
+local bit = require("bit");
 
 local EYE = 2.251;           -- a standing man's eye over his floor
 local MAP_SIZE = 512;
@@ -100,6 +111,11 @@ local WATER_COLOR = {r = 44, g = 92, b = 120};     -- the bottom's under the wat
 local ACID_COLOR = {r = 110, g = 220, b = 30};
 local SHORE_COLOR = {r = 194, g = 178, b = 128};
 local BRIDGE_COLOR = {r = 120, g = 82, b = 48};
+local KEEP_OPEN = 5;         -- seconds a bridge stays after the last who may open it has left it
+local KEY_CROUCH = 32;
+local FEET, FEET_CROUCHED = 2.25, 1.35;             -- a body's feet under its position
+local HALF_BODY = 0.45;
+local JUMP = 3;              -- he is still over a bridge so high up
 
 -- is the column in the water round the sanctuary: not on the shore at the
 -- clearing's edge
@@ -172,9 +188,18 @@ local function lay_floor(z, color, is_there)
 	end);
 end
 
--- A BRIDGE of this place: its blocks {x, y, z} in order, row after row from
--- the sanctuary to the shore: the water's rows, and one more at each end that
--- lies on the floor. nil where no water is in the way.
+-- A BRIDGE of this place, nil where no water is in the way:
+--
+--   blocks      all of it, {x, y, z} in order, row after row from the
+--               sanctuary to the shore: the water's rows, and one more at each
+--               end that lies on the floor
+--   x0 y0 x1 y1 the ground it takes
+--   along_x     does it go along x; `across`: how far its middle is out of the
+--               sanctuary's
+--   span        those of its blocks that come and go (close_bridges), in order
+--   laid        how many of the span are there, from the sanctuary's end on or,
+--               `from_shore`, from the other
+--   closes      when it does
 local function plan_bridge(way)
 	local first, last;
 	for out = 1, math.ceil(home.clear) do
@@ -183,33 +208,133 @@ local function plan_bridge(way)
 		end
 	end
 	if (first == nil) then return nil; end
+	local ax, ay = on_way(way, first - 1, -WAY_HALF);
+	local bx, by = on_way(way, last + 1, WAY_HALF);
 	local blocks = {};
+	local bridge = {blocks = blocks, span = {}, laid = 0, from_shore = false, closes = 0, along_x = way[1] ~= 0, across = (first + last) / 2,
+		x0 = math.min(ax, bx), y0 = math.min(ay, by), x1 = math.max(ax, bx) + 1, y1 = math.max(ay, by) + 1};
 	for out = first - 1, last + 1 do
 		for side = -WAY_HALF, WAY_HALF do
 			local x, y = on_way(way, out, side);
 			blocks[#blocks + 1] = {x = x, y = y, z = DECK};
 		end
 	end
-	return blocks;
+	return bridge;
 end
 
--- the four of them: `home.bridges`, and `home.bridged`, the columns they take
+-- the four of them, whole: `home.bridges`, and `home.bridged`, how many of
+-- them take a column
 local function lay_bridges()
 	home.bridges, home.bridged = {}, {};
 	local anon = get_anon_pid();
 	set_block_color(anon, BRIDGE_COLOR);
 	for _, way in ipairs(WAYS) do
-		local blocks = plan_bridge(way);
-		home.bridges[#home.bridges + 1] = blocks;
-		for _, at in ipairs(blocks or {}) do
-			home.bridged[at.y * MAP_SIZE + at.x] = true;
+		local bridge = plan_bridge(way);
+		home.bridges[#home.bridges + 1] = bridge;
+		for _, at in ipairs(bridge ~= nil and bridge.blocks or {}) do
+			local column = at.y * MAP_SIZE + at.x;
+			home.bridged[column] = (home.bridged[column] or 0) + 1;
 			block_action(at, 0, anon);
 		end
 	end
 end
 
 local function on_bridge(x, y)
-	return home.bridged[math.floor(y) * MAP_SIZE + math.floor(x)] == true;
+	return home.bridged[math.floor(y) * MAP_SIZE + math.floor(x)] ~= nil;
+end
+
+-- The span of each taken away: its blocks over the water, but for the corner
+-- that two bridges of a small sanctuary share, which stays as their ends do.
+local function close_bridges()
+	local spans = {};
+	bdestroy_session(function()
+		for _, bridge in ipairs(home.bridges) do
+			for _, at in ipairs(bridge.blocks) do
+				if (is_wet(at.x, at.y) and home.bridged[at.y * MAP_SIZE + at.x] == 1) then
+					bridge.span[#bridge.span + 1], spans[#spans + 1] = at, at;
+					bdestroy_block_action(at, 1);
+				end
+			end
+		end
+	end);
+	botlink_stands(spans);
+end
+
+-- is a body there over some of that ground
+local function is_over(at, x0, y0, x1, y1)
+	return at.x + HALF_BODY > x0 and at.x - HALF_BODY < x1 and at.y + HALF_BODY > y0 and at.y - HALF_BODY < y1;
+end
+
+local function feet_of(pid, at)
+	return at.z + (bit.band(get_inputs(pid), KEY_CROUCH) ~= 0 and FEET_CROUCHED or FEET);
+end
+
+-- do those feet stand on a deck, or go over it in a jump
+local function is_up(feet)
+	return feet > DECK - JUMP and feet < DECK + 0.5;
+end
+
+-- WHO OPENS A BRIDGE, and holds it open: one of the safe team, on it
+local function opens(pid, at, bridge)
+	return get_team(pid) == home.safe and is_over(at, bridge.x0, bridge.y0, bridge.x1, bridge.y1) and is_up(feet_of(pid, at));
+end
+
+local function is_there(pid)
+	return is_connected(pid) and is_alive(pid);
+end
+
+-- does an intel lie on that block
+local function has_intel(block)
+	local intels = get_intelloc();
+	for team = 1, 2 do
+		local at = intels[team];
+		if (type(at) == "table" and math.floor(at.x) == block.x and math.floor(at.y) == block.y and is_up(at.z)) then return true; end
+	end
+	return false;
+end
+
+-- is something in the way of that block: a body where it would be laid, or
+-- feet or an intel on it as it would be taken
+local function in_the_way(block, laying)
+	if (not laying and has_intel(block)) then return true; end
+	for pid in piditer(PID_BROADCAST) do
+		local at = is_there(pid) and get_position(pid);
+		if (at and is_over(at, block.x, block.y, block.x + 1, block.y + 1)) then
+			local feet = feet_of(pid, at);
+			if (laying and feet > DECK + 0.05 or not laying and is_up(feet)) then return true; end
+		end
+	end
+	return false;
+end
+
+-- the next block of its span laid, or taken, if there is one to be
+local function move_bridge(bridge, laying)
+	local n = laying and bridge.laid + 1 or bridge.laid;
+	local block = bridge.span[bridge.from_shore and #bridge.span + 1 - n or n];
+	if (block == nil or in_the_way(block, laying)) then return; end
+	local anon = get_anon_pid();
+	if (laying) then set_block_color(anon, BRIDGE_COLOR); end
+	block_action(block, laying and 0 or 1, anon);
+	bridge.laid = laying and n or n - 1;
+end
+
+function mod.after.tick()
+	if (home == nil or #home.bridges == 0) then return; end
+	local now = get_time();
+	for pid in piditer(PID_BROADCAST) do
+		local at = is_there(pid) and get_position(pid);
+		for _, bridge in ipairs(home.bridges) do
+			if (at and opens(pid, at, bridge)) then
+				if (bridge.laid == 0) then
+					bridge.from_shore = math.abs(bridge.along_x and at.x - home.x or at.y - home.y) > bridge.across;
+				end
+				bridge.closes = now + KEEP_OPEN;
+			end
+		end
+	end
+	for _, bridge in ipairs(home.bridges) do
+		server_edit(move_bridge, bridge, now < bridge.closes);
+	end
 end
 
 -- The clearing cut round the safe team's tent, kept whole inside the map, and
@@ -302,7 +427,8 @@ end
 
 local function lay(rules)
 	server_edit(lay_ground, rules);
-	server_edit(pour_water, rules.acid);
+	server_edit(pour_water, rules.acid);          -- over the bridges: the land is where they lead
+	server_edit(close_bridges);
 	return home;
 end
 
@@ -441,6 +567,7 @@ end
 local function lift()
 	if (home == nil) then return; end
 	home = nil;
+	botlink_stands({});
 	botlink_set("zone", "clear");
 	forget_gates();
 	if (drain_acid()) then
