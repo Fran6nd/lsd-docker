@@ -1851,3 +1851,8 @@ DONE (commit), BLOCKED (on what).
   `guard @held` / `@gateN` was not checked. Mine: Mac suite 0; Alpine not
   run. Not seen live. The owner did not state: guards keep off their
   team's structures.
+- 2027-01-01: release 2027.01.01.1 (the Alpine suite once on the release
+  tree: gcc refused the guard's post, "may be used uninitialized"; fixed,
+  engine 91a38fa, then Alpine 0 and Mac 0; dev/release.sh, dev/test.sh 0;
+  aos-bots main and master pushed): item 71's two engine fixes, the climb
+  that stands and the guards' posts. Not seen live, not run on x86.
