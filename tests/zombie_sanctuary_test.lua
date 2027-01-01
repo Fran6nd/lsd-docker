@@ -615,6 +615,6 @@ check(entry:is_a(C.Gamemode) and entry.rider == "zombie_sanctuary", "the catalog
 check(asked.zombie_sanctuary_waves == 10 and asked.zombie_sanctuary_size == 16, "the waves and the sanctuary's size");
 check(asked.zombie_sanctuary_wave_secs == zombie_sanctuary_wave_secs and asked.zombie_sanctuary_lives == zombie_sanctuary_lives,
 	"a wave's time and the lives");
-check(needs.horde and needs.walk, "and it needs the horde and lib_walk");
+check(needs.horde and needs.sanctuary, "and it needs the horde and lib_sanctuary");
 
 T.done();

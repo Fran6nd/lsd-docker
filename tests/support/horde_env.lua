@@ -221,6 +221,7 @@ load_mod("catalog/extensions/teams_and_scores/lib_teams_and_scores.lua");
 load_mod("catalog/libs/walk/lib_walk.lua");
 package.loaded.lib_bulk_destroy = load_mod("lsd/scripts/lib_bulk_destroy.lua");
 local lib = load_mod("catalog/libs/horde/lib_horde.lua");
+load_mod("catalog/libs/sanctuary/lib_sanctuary.lua");
 
 -- the gamemode `id`, over the library
 function T.load(id)

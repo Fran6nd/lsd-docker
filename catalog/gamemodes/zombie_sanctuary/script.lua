@@ -4,7 +4,7 @@ return Gamemode {
 	summary = "People against bots armed with spades only: each wave, a crate to fetch and bring back to the one sanctuary where nothing hurts them, in time and before they are all dead; the last one home wins, three waves lost lose.",
 	base = "ctf",
 	rider = "zombie_sanctuary",
-	requires = {"horde", "walk"},
+	requires = {"horde", "sanctuary"},
 	questions = {
 		{key = "zombie_sanctuary_waves", type = "number", default = 10, min = 1, max = 100,
 			ask = "Waves of zombies, each with a crate to bring back to the sanctuary"},

@@ -9,7 +9,7 @@
 | bots | `Bot` | server-side players | guards, battle_bots |
 | tools | `Tool` | everything else | votekick, vote_map, vote_peace, map_bans, tips, rewards, inventory, esp_demo, headless, time_limit, ... |
 | demos | `Demo` | set a server up to show something off, not to run for good | demo_reward (every reward free and unlimited) |
-| libs | `Library` | what the others need; installed with them, not listed | ext, ext_policy, bot, shot_detect, player_effect, map_layout, block_filter, stairs, walk, callouts, blast, babel_protect, ask_player, vote, team_lock, horde, resupply |
+| libs | `Library` | what the others need; installed with them, not listed | ext, ext_policy, bot, shot_detect, player_effect, map_layout, block_filter, stairs, walk, sanctuary, callouts, blast, babel_protect, ask_player, vote, team_lock, horde, resupply |
 
 A player effect forced on in setup is everybody's (`<id>_everyone = true`).
 A gamemode can hand one out instead, per player, for a time, until death
@@ -387,7 +387,7 @@ quick setup, or `lsdctl play zombie_sanctuary random 30 night` for a casual game
 against up to 30 at once in the dark. What the zombies are and do, the
 night, the teams and the points are [the horde](#the-horde)'s.
 
-The survivors spawn in one **sanctuary**. Each **wave** puts a crate out on
+The survivors spawn in one **sanctuary** (the library of that name, [below](#the-sanctuary)). Each **wave** puts a crate out on
 the map, and they fetch it through the zombies and bring it home.
 
 - **The sanctuary** is a disc `zombie_sanctuary_size` (16) blocks across,
@@ -457,6 +457,26 @@ shows him as a flashlight does.
 
 A game begins with a map; on a server the mode is loaded onto while it runs
 there is none until the next.
+
+## The sanctuary
+
+The safe place of [Zombie sanctuary](#zombie-sanctuary) is a library,
+`sanctuary` (`lib_sanctuary`), for any gamemode that wants one: it knows of no
+zombie, wave or crate. A mode says whose it is and who is kept out as it lays
+it, from its own `mod.late.before.finish_map_load`:
+
+```lua
+local place = sanctuary.lay{safe = 1, shut = 2, size = 16, margin = 8, acid = 20};
+```
+
+and takes it back with `sanctuary.lift()` in its `on_unload`. The clearing,
+the water and the ways out, who spawns, builds and is hurt there, and what the
+bots are told of it then follow. `sanctuary.holds(pos)` and
+`sanctuary.clears(pos)` say whether a position is in it or in the clearing;
+`sanctuary.burn()`, called once a second, hurts who was kept out and is in it.
+`place` has its middle, its radii, whether the water hurts, and the land one
+walks to from it. The settings are the mode's, under its own names, and so is
+what players are told; the top of `lib_sanctuary.lua` has the whole of it.
 
 ## The horde
 

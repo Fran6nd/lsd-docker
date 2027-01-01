@@ -278,14 +278,14 @@ wait_up "after gamemode zombie_sanctuary"
 docker exec "$NAME" lsdctl map generate High 20 >/dev/null || fail "map generate"
 docker exec "$NAME" lsdctl map load High >/dev/null || fail "map load High"
 i=0
-until docker logs "$NAME" 2>&1 | grep -q "zombie_sanctuary: the sanctuary is at .*: [1-9][0-9]* blocks cleared"; do
+until docker logs "$NAME" 2>&1 | grep -q "sanctuary: it is at .*: [1-9][0-9]* blocks cleared"; do
 	i=$((i + 1))
 	[ $i -lt 30 ] || fail "zombie_sanctuary: nothing cleared on High"
 	sleep 1
 done
 sanct=$(docker exec "$NAME" lsdctl exec 'exec local t = get_tentloc()[1]; log("SANCT|" .. t.z .. "|" .. get_floor({x = t.x, y = t.y, z = 0}) .. "|" .. get_floor({x = t.x + 8, y = t.y + 8, z = 0}) .. "|" .. get_floor({x = t.x + 15, y = t.y, z = 0}) .. "|" .. tostring(get_floor({x = t.x + 17, y = t.y + 17, z = 0}) < 62) .. "|" .. tostring(get_map_meta().water_damage) .. "|" .. get_map_block_color({x = t.x + 8, y = t.y + 8, z = 63}).g .. "|")')
 echo "$sanct" | grep -q "SANCT|62|62|63|62|true|20|220|" || fail "zombie_sanctuary: no sanctuary cleared: $sanct"
-docker logs "$NAME" 2>&1 | grep "zombie_sanctuary: the sanctuary is at" | tail -1
+docker logs "$NAME" 2>&1 | grep "sanctuary: it is at" | tail -1
 docker logs "$NAME" 2>&1 | grep "zombie_sanctuary: [1-9][0-9]* places for a crate" | tail -1 | grep . || fail "zombie_sanctuary: nowhere for a crate"
 docker exec "$NAME" lsdctl map rm High >/dev/null || fail "map rm High"
 echo "ok: zombie_sanctuary clears its sanctuary and finds where its crates may be"
