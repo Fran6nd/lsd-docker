@@ -46,7 +46,7 @@ getcfg("zombie_sanctuary_lives", 3, "Waves the survivors may lose (the time up, 
 getcfg("zombie_sanctuary_run", 160, "Blocks from the sanctuary to the first wave's crate.");
 getcfg("zombie_sanctuary_run_growth", 16, "Blocks farther each wave's crate is than the one before's (as far as the land goes).");
 getcfg("zombie_sanctuary_size", 16, "Blocks across of the sanctuary, the safe disc at the foot of the map where the survivors' tent was (6 at least, to hold the tent). Read as a map begins.");
-getcfg("zombie_sanctuary_margin", 8, "Blocks kept clear, up to the sky, round the sanctuary, where nobody builds: water, but for a dry shore two blocks wide at its edge and the four ways out. Read as a map begins.");
+getcfg("zombie_sanctuary_margin", 8, "Blocks kept clear, up to the sky, round the sanctuary, where nobody builds: water, a bridge over it on each side, and a dry shore two blocks wide at its edge. Read as a map begins.");
 getcfg("zombie_sanctuary_acid", 20, "Health a second lost in the water, all the map's, which is acid and green (0: plain water). A map with a water_damage of its own keeps its own. Read as a map begins.");
 
 local SURVIVORS, ZOMBIES, EYE = horde.SURVIVORS, horde.ZOMBIES, horde.EYE;

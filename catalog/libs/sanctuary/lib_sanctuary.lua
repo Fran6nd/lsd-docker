@@ -39,9 +39,14 @@
 -- map (FLOOR: no player digs there). Everything over it and `margin` blocks
 -- round it is taken away, up to the sky: THE CLEARING, with a way out cut on
 -- each of its four sides. The clearing is THE WATER, a ring of the map's sea
--- round the disc, a dry SHORE round that, and the ways out carried on over the
--- water, dry: with no way home by land a bot's search for one looks at half
--- the map before it wades.
+-- all round the disc, and a dry SHORE round that.
+--
+-- THE BRIDGES carry the ways out on over the water, a deck each, five blocks
+-- wide, with one block of air between it and the water. So it is a block over
+-- the floors it joins, which a man walks up and down without a jump; it rests
+-- on them with a row at each end, or it would hang on nothing and fall. With
+-- no dry way home a bot's search for one looks at half the map before it
+-- wades. Nobody builds or digs on one, nor over it.
 --
 -- WHO IS IN IT. Nothing hurts one of the safe team who is in the disc, at
 -- whatever height, and he always spawns there. One of the team shut out may
@@ -84,6 +89,7 @@ local FLOOR = 62;            -- the sanctuary's: the lowest a man stands on dry 
 local BODY = 3;              -- blocks of air a standing man needs over his floor
 local SHORE = 2;             -- blocks of the clearing's edge that stay dry: out of the water a man climbs no higher than FLOOR
 local WAY_HALF = 2;          -- a way out is so many blocks wide each side of its middle one
+local DECK = FLOOR - 1;      -- a bridge's blocks: a block of air under them, then the water
 local WAY_IN = 3;            -- it begins so many blocks inside the clearing, whose edge is round
 local WAYS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};   -- toward which it goes, dx, dy
 local GATE_OFF = 8;          -- blocks out of the clearing its gate is
@@ -93,12 +99,20 @@ local SAFE_COLOR = {r = 214, g = 224, b = 232};    -- the sanctuary's floor
 local WATER_COLOR = {r = 44, g = 92, b = 120};     -- the bottom's under the water: a client draws the water in it
 local ACID_COLOR = {r = 110, g = 220, b = 30};
 local SHORE_COLOR = {r = 194, g = 178, b = 128};
+local BRIDGE_COLOR = {r = 120, g = 82, b = 48};
 
 -- is the column in the water round the sanctuary: not on the shore at the
--- clearing's edge, nor on a way out, which goes on to the sanctuary
+-- clearing's edge
 local function is_wet(x, y)
-	return in_disc(x, y, home.clear - SHORE) and not in_disc(x, y, home.r)
-		and math.abs(x - home.x) > WAY_HALF and math.abs(y - home.y) > WAY_HALF;
+	return in_disc(x, y, home.clear - SHORE) and not in_disc(x, y, home.r);
+end
+
+-- the column `out` blocks from the middle toward a way, the first 1, and
+-- `side` beside the way's own line
+local function on_way(way, out, side)
+	local dx, dy = way[1], way[2];
+	return dx ~= 0 and (dx > 0 and home.x + out - 1 or home.x - out) or home.x + side,
+		dy ~= 0 and (dy > 0 and home.y + out - 1 or home.y - out) or home.y + side;
 end
 
 local function each_column(r, fn)
@@ -129,17 +143,16 @@ local function ground_top(x, y)
 	return z;
 end
 
--- A WAY OUT, toward dx, dy: a slope a man walks up, a block higher each
+-- A WAY OUT: a slope a man walks up, a block higher each
 -- block out, open to the sky, until it comes out on the ground.
-local function cut_way(dx, dy)
+local function cut_way(way)
 	local n = 0;
 	for step = 1 - WAY_IN, FLOOR do
 		local floor = FLOOR - math.max(0, step);
 		local out = math.ceil(home.clear) + step;
 		local row, buried = {}, false;
 		for side = -WAY_HALF, WAY_HALF do
-			local x = dx ~= 0 and (dx > 0 and home.x + out - 1 or home.x - out) or home.x + side;
-			local y = dy ~= 0 and (dy > 0 and home.y + out - 1 or home.y - out) or home.y + side;
+			local x, y = on_way(way, out, side);
 			if (x < 0 or y < 0 or x >= MAP_SIZE or y >= MAP_SIZE) then return n; end
 			row[#row + 1] = {x, y};
 			buried = buried or ground_top(x, y) < floor;
@@ -159,6 +172,46 @@ local function lay_floor(z, color, is_there)
 	end);
 end
 
+-- A BRIDGE of this place: its blocks {x, y, z} in order, row after row from
+-- the sanctuary to the shore: the water's rows, and one more at each end that
+-- lies on the floor. nil where no water is in the way.
+local function plan_bridge(way)
+	local first, last;
+	for out = 1, math.ceil(home.clear) do
+		for side = -WAY_HALF, WAY_HALF do
+			if (is_wet(on_way(way, out, side))) then first, last = first or out, out; end
+		end
+	end
+	if (first == nil) then return nil; end
+	local blocks = {};
+	for out = first - 1, last + 1 do
+		for side = -WAY_HALF, WAY_HALF do
+			local x, y = on_way(way, out, side);
+			blocks[#blocks + 1] = {x = x, y = y, z = DECK};
+		end
+	end
+	return blocks;
+end
+
+-- the four of them: `home.bridges`, and `home.bridged`, the columns they take
+local function lay_bridges()
+	home.bridges, home.bridged = {}, {};
+	local anon = get_anon_pid();
+	set_block_color(anon, BRIDGE_COLOR);
+	for _, way in ipairs(WAYS) do
+		local blocks = plan_bridge(way);
+		home.bridges[#home.bridges + 1] = blocks;
+		for _, at in ipairs(blocks or {}) do
+			home.bridged[at.y * MAP_SIZE + at.x] = true;
+			block_action(at, 0, anon);
+		end
+	end
+end
+
+local function on_bridge(x, y)
+	return home.bridged[math.floor(y) * MAP_SIZE + math.floor(x)] == true;
+end
+
 -- The clearing cut round the safe team's tent, kept whole inside the map, and
 -- the tent put on its floor. What hung on what is gone falls with it: the
 -- server's own collapse, at the end of the session.
@@ -173,10 +226,11 @@ local function lay_ground(rules)
 	local n = 0;
 	bdestroy_session(function()
 		each_column(clear, function(x, y) n = n + open_column(x, y, is_wet(x, y) and SEA or FLOOR); end);
-		for _, d in ipairs(WAYS) do n = n + cut_way(d[1], d[2]); end
+		for _, way in ipairs(WAYS) do n = n + cut_way(way); end
 	end);
 	lay_floor(FLOOR, SAFE_COLOR, function(x, y) return in_disc(x, y, r); end);
 	lay_floor(FLOOR, SHORE_COLOR, function(x, y) return not in_disc(x, y, r) and not is_wet(x, y); end);
+	lay_bridges();
 	move_tent(home.safe, {x = home.x, y = home.y, z = FLOOR});
 	log("sanctuary: it is at %d, %d: %d blocks cleared", home.x, home.y, n);
 end
@@ -277,10 +331,13 @@ local function in_tent_room(pos)
 	return x >= home.x - 1 and x <= home.x and y >= home.y - 1 and y <= home.y and z >= FLOOR - BODY and z < FLOOR;
 end
 
--- a place to stand in the sanctuary, drawn: there is always the tent's room
+-- a place to stand in the sanctuary, drawn, off the bridges: there is always
+-- the tent's room
 local function sanctuary_place()
 	local places = {};
-	each_column(home.r, function(x, y) places[#places + 1] = lowest_place(x, y); end);
+	each_column(home.r, function(x, y)
+		if (not on_bridge(x, y)) then places[#places + 1] = lowest_place(x, y); end
+	end);
 	return places[math.random(#places)];
 end
 
@@ -317,10 +374,10 @@ function mod.tent_in_range(pos, tent)
 end
 
 -- in the clearing nobody edits, nor does the world: but the safe team, in the
--- sanctuary, clear of the tent
+-- sanctuary, clear of the tent and of the bridges' ends
 function mod.may_edit_block(who, pos, type)
 	if (home ~= nil and in_disc(pos.x, pos.y, home.clear)
-	    and not (holds(pos) and not in_tent_room(pos) and who ~= nil and get_team(who) == home.safe)) then
+	    and not (holds(pos) and not in_tent_room(pos) and not on_bridge(pos.x, pos.y) and who ~= nil and get_team(who) == home.safe)) then
 		return false;
 	end
 	return mod.next.may_edit_block(who, pos, type);
@@ -348,11 +405,9 @@ end
 -- out of the clearing, nearer where that is water or past the map's edge; the
 -- shore is neither
 local function tell_gates()
-	for i, d in ipairs(WAYS) do
+	for i, way in ipairs(WAYS) do
 		for off = GATE_OFF, 0, -1 do
-			local out = math.ceil(home.clear) - 1 + off;
-			local x = home.x + d[1] * out - (d[1] < 0 and 1 or 0);
-			local y = home.y + d[2] * out - (d[2] < 0 and 1 or 0);
+			local x, y = on_way(way, math.ceil(home.clear) + off, 0);
 			local z = x >= 0 and y >= 0 and x < MAP_SIZE and y < MAP_SIZE and ground_top(x, y) or SEA;
 			if (z < SEA) then
 				botlink_set("place.gate" .. i, string.format("%.2f %.2f %.2f", x + 0.5, y + 0.5, z - EYE));

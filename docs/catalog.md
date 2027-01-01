@@ -398,10 +398,12 @@ the map, and they fetch it through the zombies and bring it home.
   sky, and a way out is cut on each of its four sides, a slope of a block up
   each block out until it meets the land. Where the land is high that is a
   pit, with cliffs between the ways. That ring is **water**, the map's own
-  level, but for a dry shore two blocks wide at its edge and the four ways
-  out, five blocks wide, which go on over it to the sanctuary. One may as
-  well wade, slower than on land, and jumps to get out; so do the zombies.
-  A ring of 2 or less is all shore. Nothing hurts a survivor in the disc,
+  level, all round the sanctuary, and a dry shore two blocks wide at its
+  edge. Four **bridges** carry the ways on over it, five blocks wide, with a
+  block of air between them and the water: one walks up on them and down
+  again, a block, without a jump, and nobody builds or digs on them. One may
+  as well wade, slower than on land, and jumps to get out; so do the
+  zombies. A ring of 2 or less is all shore, with no bridge. Nothing hurts a survivor in the disc,
   at whatever height: no zombie, no blast, no fall into it, no water that
   hurts. Every survivor, person or bot, begins every life in it. No zombie
   goes in, or goes for anybody who is in it; one that is in it all the same
@@ -470,7 +472,7 @@ local place = sanctuary.lay{safe = 1, shut = 2, size = 16, margin = 8, acid = 20
 ```
 
 and takes it back with `sanctuary.lift()` in its `on_unload`. The clearing,
-the water and the ways out, who spawns, builds and is hurt there, and what the
+the water, the bridges and the ways out, who spawns, builds and is hurt there, and what the
 bots are told of it then follow. `sanctuary.holds(pos)` and
 `sanctuary.clears(pos)` say whether a position is in it or in the clearing;
 `sanctuary.burn()`, called once a second, hurts who was kept out and is in it.

@@ -335,12 +335,19 @@ print("\n8. the sanctuary: cleared to the sky as the map loads, before anybody h
 T.land = function(p)
 	return p.z >= 50 or (p.x == 205 and p.z >= 30) or (p.z == 10 and math.abs(p.x - 200) < 40 and math.abs(p.y - 256) < 40);
 end
--- how many voxels stand over the floor in the disc of that radius round x, y
+-- the bridges of a sanctuary of 8 in a clearing of 16: on each side five wide,
+-- over the six rows of water and a row of land at each end; dx, dy from the middle
+local function bridged(dx, dy)
+	local function out(a) return a >= 7 and a <= 14 or a >= -15 and a <= -8; end
+	return out(dx) and math.abs(dy) <= 2 or out(dy) and math.abs(dx) <= 2;
+end
+-- how many voxels stand over the floor in the disc of that radius round x, y,
+-- but for the bridges
 local function standing(x0, y0, r)
 	local n = 0;
 	for x = x0 - r - 1, x0 + r do for y = y0 - r - 1, y0 + r do
 		if ((x + 0.5 - x0)^2 + (y + 0.5 - y0)^2 <= r * r) then
-			for z = 0, FLOOR - 1 do if (is_solid({x = x, y = y, z = z})) then n = n + 1; end end
+			for z = 0, FLOOR - 1 do if (is_solid({x = x, y = y, z = z}) and not (z == FLOOR - 1 and bridged(x - x0, y - y0))) then n = n + 1; end end
 		end
 	end end
 	return n;
@@ -354,30 +361,33 @@ check(T.map_done == 1, "then the map is given to the clients and the bots");
 check(T.tent.x == 200 and T.tent.y == 256 and T.tent.z == FLOOR, "the tent on its floor, where it stood");
 -- a man's walk: up a block as he goes, no jump
 local function walks_out(dx, dy)
-	local x, y, feet = 200 + (dx < 0 and -16 or dx * 15), 256 + (dy < 0 and -16 or dy * 15), FLOOR;
-	for _ = 1, 40 do
+	local x, y, feet = 200, 256, FLOOR;
+	for _ = 1, 56 do
 		x, y = x + dx, y + dy;
 		local top = get_floor({x = x, y = y, z = 11});        -- under the rock
-		if (feet - top > 1) then return false; end
+		if (math.abs(feet - top) > 1) then return false; end
 		feet = top;
 	end
 	return feet == 50;
 end
-check(walks_out(1, 0) and walks_out(-1, 0) and walks_out(0, 1) and walks_out(0, -1), "a way out on each side, up onto the land");
+check(walks_out(1, 0) and walks_out(-1, 0) and walks_out(0, 1) and walks_out(0, -1), "a way out on each side, from the tent over the water and up onto the land, without a jump");
 check(not walks_out(1, 1), "(and cliffs elsewhere)");
 local function gate(i, x, y, z) return told_of("place.gate" .. i) == string.format("%.2f %.2f %.2f", x + 0.5, y + 0.5, z - 2.251); end
 check(gate(1, 223, 256, 54) and gate(2, 176, 256, 54) and gate(3, 200, 279, 54) and gate(4, 200, 232, 54),
 	"the zombies are told the four, eight blocks up each, on the slope and not on the rock");
 -- how the clearing lies, one column wrong or more: dry in the disc of r and on
--- the shore of two at the edge, water between, but on the four ways out
+-- the shore of two at the edge, water all round between, and the bridges over it
 local function wrong_ground(r, clear)
 	local wrong, wet = 0, 0;
 	for x = 200 - clear, 199 + clear do for y = 256 - clear, 255 + clear do
-		local d, on_way = (x + 0.5 - 200)^2 + (y + 0.5 - 256)^2, math.abs(x - 200) <= 2 or math.abs(y - 256) <= 2;
+		local d = (x + 0.5 - 200)^2 + (y + 0.5 - 256)^2;
 		if (d <= clear * clear) then
-			local water = d > r * r and d <= (clear - 2)^2 and not on_way;
+			local water = d > r * r and d <= (clear - 2)^2;
+			local top, over = get_floor({x = x, y = y, z = 11}), bridged(x - 200, y - 256);
 			if (water) then wet = wet + 1; end
-			if (get_floor({x = x, y = y, z = 11}) ~= (water and 63 or FLOOR)) then wrong = wrong + 1; end
+			if (over and top ~= FLOOR - 1) then wrong = wrong + 1; end
+			if (over) then top = get_floor({x = x, y = y, z = FLOOR}); end
+			if (top ~= (water and 63 or FLOOR)) then wrong = wrong + 1; end
 		end
 	end end
 	return wrong, wet;
@@ -385,9 +395,11 @@ end
 zombie_sanctuary_acid = 0;
 new_map(0, 1);
 local wrong, wet = wrong_ground(8, 16);
-check(wrong == 0 and wet > 250, "water round it, but for a shore two blocks wide and the four ways out");
-local blue, sand = T.laid[vox({x = 208, y = 264, z = 63})], T.laid[vox({x = 212, y = 256, z = FLOOR})];
-check(blue ~= nil and blue.b > blue.r and sand ~= nil and sand.r > sand.b, "the bottom of it blue, with no acid (a client draws the water in it), the ways out sand");
+check(wrong == 0 and wet > 350, "water all round it, but for a shore two blocks wide; over it four bridges, a block of air under them, their ends on the land");
+local function laid(x, y, z) return T.laid[vox({x = x, y = y, z = z})] or {r = 0, g = 0, b = 0}; end
+local blue, under, sand, wood = laid(208, 264, 63), laid(210, 256, 63), laid(215, 256, FLOOR), laid(210, 256, FLOOR - 1);
+check(blue.b > blue.r and under.b == blue.b and sand.r > sand.b, "the bottom of it blue, with no acid (a client draws the water in it), under a bridge too, the shore sand");
+check(wood.r > wood.b and wood.r < sand.r, "and the bridges a colour of their own");
 -- the clearing's columns walked to from the sanctuary, and back
 local function waded()
 	local n, all = 0, 0;
@@ -402,7 +414,7 @@ check(waded(), "one gets out of the water on every side of it");
 local rock = T.land;
 T.land = function(p) return p.z >= 55 and flat(p, {x = 200, y = 256}) < 5; end
 new_map(0);
-check(wrong_ground(8, 16) == 0 and waded(), "in the open sea the same: the sanctuary, the ways and the shore laid in it");
+check(wrong_ground(8, 16) == 0 and waded(), "in the open sea the same: the sanctuary, the bridges and the shore laid in it");
 T.land = rock;
 T.put_tent = {x = 5, y = 509};
 new_map(0);
@@ -489,6 +501,8 @@ local b, d = may(0, 203, 256, 60);
 check(b == true and d == true, "a survivor builds in the sanctuary, and takes down");
 check(refused(0, 200, 256, 61) and refused(0, 199, 255, 59) and may(0, 200, 256, 58) == true and may(0, 201, 256, 61) == true,
 	"but not where the tent stands, a body high");
+check(refused(0, 207, 256, 61) and refused(0, 207, 258, 60) and refused(0, 212, 256, 61) and refused(digger, 212, 256, 61) and refused(nil, 212, 256, 61)
+	and may(0, 206, 259, 61) == true, "nor on a bridge, nor over it, its end in the sanctuary neither");
 check(refused(0, 214, 256, 60) and refused(0, 209, 256, 20), "and not in the ring: it stays clear");
 b, d = may(0, 216, 256, 49);
 check(b == true and d == true, "past it he builds as anywhere");
